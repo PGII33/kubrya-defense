@@ -1,0 +1,396 @@
+import {
+  BoxGeometry, Color, DirectionalLight, DoubleSide, DynamicDrawUsage, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
+  MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, RingGeometry, Scene, Vector3, WebGLRenderer,
+} from "three";
+import { pathLength, pointAt } from "../core/path";
+import { enemyPosition, levelOf } from "../core/sim";
+import type { Content, Enemy, GameEvent, GameState } from "../core/types";
+import { Effects } from "./effects";
+import { bakeIsland } from "./island";
+import { MODELS } from "./models";
+import { meshOf } from "./voxel";
+
+const ROAD_Y = -0.25;
+const PAD_Y = 0.25;
+const MAX_BARS = 160;
+const MAX_SHOTS = 128;
+const COLORS: Record<string, string[]> = {
+  theiere: ["#4c9a90", "#efbf46", "#3a7d75"],
+  chaussette: ["#f5f2ea", "#ec5b4c"],
+  machoire: ["#563873", "#fff3d2", "#a63d5e", "#ff9b3d"],
+};
+
+interface Actor { group: Group; parts: Mesh<BoxGeometry, MeshLambertMaterial>[]; flash: number; action: number; level: number }
+export interface StageRect { left: number; top: number; width: number; height: number }
+
+/** Affiche l'état du jeu. Ne décide d'aucune règle et ne modifie jamais l'état. */
+export class View {
+  private renderer: WebGLRenderer;
+  private scene = new Scene();
+  private camera = new PerspectiveCamera(32, 1, 0.5, 120);
+  private effects: Effects;
+  private towers = new Map<number, Actor>();
+  private enemies = new Map<number, Actor>();
+  private core = meshOf(MODELS.noyau!);
+  private sun = new DirectionalLight("#fff0d0", 2.6);
+  private bars = new InstancedMesh(new BoxGeometry(1, 1, 0.01), new MeshBasicMaterial({ depthTest: false }), MAX_BARS);
+  private shots = new InstancedMesh(new BoxGeometry(0.14, 0.14, 0.14), new MeshLambertMaterial({ color: "#6d6676" }), MAX_SHOTS);
+  private pips = new InstancedMesh(new BoxGeometry(0.12, 0.12, 0.12), new MeshLambertMaterial({ color: "#ffd24d", emissive: "#6b4a00" }), 80);
+  private range = new Mesh(new RingGeometry(0.965, 1, 72), new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.9, side: DoubleSide, depthTest: false }));
+  private marker = new Mesh(new RingGeometry(0.62, 0.74, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: "#ffd24d", side: DoubleSide, depthTest: false }));
+  private matrix = new Matrix4();
+  private time = 0;
+  private coreHit = 0;
+  private shake = 0;
+  private cameraBase = new Vector3();
+  private slow = 0;
+  private frames = 0;
+  private slowWindows = 0;
+  private quality = 0;
+
+  constructor(private canvas: HTMLCanvasElement, private content: Content) {
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+    this.renderer.shadowMap.enabled = true;
+    this.scene.add(new HemisphereLight("#ffffff", "#5d7a6a", 2));
+    this.sun.position.set(-5, 11, 6);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(1536, 1536);
+    this.sun.shadow.normalBias = 0.03;
+    Object.assign(this.sun.shadow.camera, { left: -9, right: 9, top: 8, bottom: -8, near: 1, far: 30 });
+    this.scene.add(this.sun);
+
+    const island = meshOf(bakeIsland(content.map));
+    const origin = this.world(0, 0);
+    island.position.set(origin.x - 0.125, 0, origin.z - 0.125);
+    island.castShadow = true;
+    this.scene.add(island);
+    const end = pointAt(content.map.path, pathLength(content.map.path));
+    this.core.position.copy(this.world(end.x, end.y));
+    this.scene.add(this.core);
+
+    for (const mesh of [this.bars, this.shots, this.pips]) {
+      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      this.scene.add(mesh);
+    }
+    for (let i = 0; i < MAX_BARS; i++) this.bars.setColorAt(i, new Color("#ffffff"));
+    this.bars.renderOrder = 5;
+    for (const mesh of [this.range, this.marker]) {
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.renderOrder = 4;
+      mesh.visible = false;
+      this.scene.add(mesh);
+    }
+    this.effects = new Effects(this.scene);
+  }
+
+  private world(x: number, y: number, height = 0): Vector3 {
+    return new Vector3(x - (this.content.map.width - 1) / 2, height, y - (this.content.map.height - 1) / 2);
+  }
+
+  /** Portraits des personnages, rendus une fois au démarrage. */
+  portraits(ids: string[], size = 160): Record<string, string> {
+    const scene = new Scene();
+    scene.add(new HemisphereLight("#ffffff", "#8a93a8", 2.6));
+    const light = new DirectionalLight("#fff0d0", 2.4);
+    light.position.set(-2, 3, 4);
+    scene.add(light);
+    const camera = new PerspectiveCamera(28, 1, 0.1, 20);
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(size, size, false);
+    const result: Record<string, string> = {};
+    for (const id of ids) {
+      const actor = this.actor(id);
+      actor.group.rotation.y = 0.45;
+      scene.add(actor.group);
+      const boss = id === "machoire";
+      camera.position.set(0, boss ? 1.6 : 0.9, boss ? 4.6 : 2.6);
+      camera.lookAt(0, boss ? 0.85 : 0.5, 0);
+      this.renderer.render(scene, camera);
+      result[id] = this.canvas.toDataURL();
+      scene.remove(actor.group);
+    }
+    return result;
+  }
+
+  /** Cadre l'île dans la zone libre de l'écran ; en portrait, la caméra tourne d'un quart de tour. */
+  frame(stage: StageRect) {
+    const { innerWidth: w, innerHeight: h, devicePixelRatio: ratio } = window;
+    this.renderer.setPixelRatio(Math.min(ratio, [2, 1.25, 1][this.quality]!));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    const portrait = stage.height > stage.width;
+    const { width, height } = this.content.map;
+    const [hw, hd] = [width / 2 + 0.35, height / 2 + 0.35];
+    const corners = [-hw, hw].flatMap((x) => [-hd, hd].flatMap((z) => [-0.4, 0.7].map((y) => new Vector3(x, y, z))));
+    const tilt = portrait ? 1.08 : 0.98;
+    const back = new Vector3(portrait ? Math.cos(tilt) : 0, Math.sin(tilt), portrait ? 0 : Math.cos(tilt));
+    const target = new Vector3();
+    const want = {
+      x: ((stage.left + stage.width / 2) / w) * 2 - 1, y: 1 - ((stage.top + stage.height / 2) / h) * 2,
+      w: (stage.width / w) * 2, h: (stage.height / h) * 2,
+    };
+    let distance = 20;
+    const point = new Vector3();
+    for (let i = 0; i < 24; i++) {
+      this.camera.position.copy(back).multiplyScalar(distance).add(target);
+      this.camera.lookAt(target);
+      this.camera.updateMatrixWorld();
+      let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+      for (const corner of corners) {
+        point.copy(corner).project(this.camera);
+        x0 = Math.min(x0, point.x); x1 = Math.max(x1, point.x);
+        y0 = Math.min(y0, point.y); y1 = Math.max(y1, point.y);
+      }
+      const half = Math.tan((this.camera.fov * Math.PI) / 360) * distance;
+      const right = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+      const up = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+      target.addScaledVector(right, ((x0 + x1) / 2 - want.x) * half * this.camera.aspect * 0.8);
+      target.addScaledVector(up, ((y0 + y1) / 2 - want.y) * half * 0.8);
+      distance *= Math.max((x1 - x0) / want.w, (y1 - y0) / want.h) ** 0.8;
+    }
+    this.cameraBase.copy(this.camera.position);
+  }
+
+  /** Position à l'écran, en pixels CSS, d'un point de la carte. */
+  screen(x: number, y: number, height = 0.4): { x: number; y: number } {
+    const p = this.world(x, y, height).project(this.camera);
+    return { x: ((p.x + 1) / 2) * window.innerWidth, y: ((1 - p.y) / 2) * window.innerHeight };
+  }
+
+  /** Emplacement le plus proche du doigt, ou null. */
+  pick(px: number, py: number): number | null {
+    let best: number | null = null;
+    const a = this.screen(0, 0), b = this.screen(1, 0);
+    let bestDistance = Math.max(26, Math.hypot(a.x - b.x, a.y - b.y) * 0.85);
+    this.content.map.slots.forEach(([x, y], slot) => {
+      const p = this.screen(x, y, 0.45);
+      const d = Math.hypot(p.x - px, p.y - py);
+      if (d < bestDistance) [best, bestDistance] = [slot, d];
+    });
+    return best;
+  }
+
+  select(slot: number | null, range: number) {
+    this.marker.visible = slot !== null;
+    this.range.visible = slot !== null && range > 0;
+    if (slot === null) return;
+    const [x, y] = this.content.map.slots[slot]!;
+    this.marker.position.copy(this.world(x, y, PAD_Y + 0.02));
+    this.range.position.copy(this.world(x, y, 0.05));
+    this.range.scale.setScalar(range || 1);
+  }
+
+  handle(state: GameState, events: GameEvent[]) {
+    for (const event of events) {
+      if ("enemy" in event) {
+        const p = this.world(event.x, event.y, 0.2);
+        const boss = !!this.content.enemies[event.enemy]!.boss;
+        if (event.type === "touche") this.effects.burst(p.x, p.y, p.z, COLORS[event.enemy]!, 2, 1, 0.06);
+        else {
+          this.effects.burst(p.x, p.y, p.z, COLORS[event.enemy]!, boss ? 90 : 11, boss ? 4 : 1.8, boss ? 0.22 : 0.1);
+          if (boss) this.shake = 0.6;
+        }
+      } else if (event.type === "fuite") {
+        this.coreHit = 1;
+        this.shake = 0.35;
+        const p = this.core.position;
+        this.effects.burst(p.x, 0.5, p.z, ["#6ff0e4", "#ffffff"], 14, 2.4);
+      } else if ("tower" in event) {
+        const tower = state.towers.find((t) => t.id === event.tower);
+        const actor = this.towers.get(event.tower);
+        if (actor) actor.action = 1;
+        if (!tower) continue;
+        const [x, y] = this.content.map.slots[tower.slot]!;
+        const p = this.world(x, y, PAD_Y);
+        if (event.type === "onde") this.effects.ring(p.x, 0.05, p.z, levelOf(this.content, tower).range, ["#b6e36c", "#7fbf4d", "#e9ffc0"]);
+        else if (event.type === "pose") this.effects.burst(p.x, p.y, p.z, ["#a9afc0", "#ffffff"], 12);
+        else if (event.type === "amelioration") this.effects.burst(p.x, p.y + 0.5, p.z, ["#ffd24d", "#fff6df"], 22, 2.4);
+        else if (event.type === "recolte") this.effects.burst(p.x, p.y + 0.9, p.z, ["#ffd24d"], 5, 1.2);
+        else if (event.type === "morsure") {
+          this.effects.burst(p.x, p.y + 0.4, p.z, ["#a63d5e", "#fff3d2", "#563873"], 26, 2.6, 0.13);
+          this.shake = 0.3;
+          for (const enemy of state.enemies) if (this.content.enemies[enemy.type]!.boss) this.enemies.get(enemy.id)!.action = 1;
+        }
+      }
+    }
+  }
+
+  private actor(type: string): Actor {
+    const parts = (type === "machoire" ? ["machoire-bas", "machoire-haut"] : [type]).map((id) => meshOf(MODELS[id]!));
+    const group = new Group();
+    group.add(...parts);
+    return { group, parts, flash: 0, action: 0, level: 0 };
+  }
+
+  /** Crée et retire les modèles pour suivre une liste de l'état. */
+  private sync(actors: Map<number, Actor>, items: { id: number; type: string }[]) {
+    const alive = new Set(items.map((item) => item.id));
+    for (const [id, actor] of actors)
+      if (!alive.has(id)) {
+        this.scene.remove(actor.group);
+        for (const part of actor.parts) part.material.dispose();
+        actors.delete(id);
+      }
+    for (const { id, type } of items)
+      if (!actors.has(id)) {
+        const actor = this.actor(type);
+        actor.group.rotation.y = this.cameraAngle();
+        actors.set(id, actor);
+        this.scene.add(actor.group);
+      }
+  }
+
+  /** Crée ou retire les modèles pour correspondre à l'état. */
+  follow(state: GameState) {
+    this.sync(this.towers, state.towers);
+    this.sync(this.enemies, state.enemies);
+  }
+
+  /** alpha : avancement entre l'avant-dernier et le dernier pas de simulation. */
+  render(previous: GameState, state: GameState, alpha: number, dt: number, moving: boolean) {
+    this.time += dt;
+    this.follow(state);
+    const before = new Map(previous.enemies.map((e) => [e.id, e]));
+    const positions = new Map<number, Vector3>();
+    let bar = 0;
+
+    for (const enemy of state.enemies) {
+      const actor = this.enemies.get(enemy.id)!;
+      const old = before.get(enemy.id) ?? enemy;
+      const dist = old.dist + (enemy.dist - old.dist) * alpha;
+      const at = enemyPosition(this.content, { dist, lane: enemy.lane });
+      const position = this.world(at.x, at.y, ROAD_Y);
+      positions.set(enemy.id, position);
+      if (enemy.hp < old.hp) actor.flash = 1;
+      actor.flash = Math.max(0, actor.flash - dt * 7);
+      actor.action = Math.max(0, actor.action - dt * 2.5);
+      actor.group.position.copy(position);
+      this.pose(actor, enemy, dist, Math.atan2(at.dx, at.dy), dt, moving);
+      bar = this.bar(enemy, position, bar);
+    }
+    this.bars.count = bar;
+    this.bars.instanceMatrix.needsUpdate = true;
+    this.bars.instanceColor!.needsUpdate = true;
+
+    let pip = 0;
+    for (const tower of state.towers) {
+      const actor = this.towers.get(tower.id)!;
+      const [x, y] = this.content.map.slots[tower.slot]!;
+      const position = this.world(x, y, PAD_Y);
+      const kind = this.content.towers[tower.type]!.attack;
+      actor.action = Math.max(0, actor.action - dt * 4);
+      actor.group.position.copy(position);
+      const hop = kind === "tir" ? 0.06 : 0.16;
+      const squash = actor.action * hop;
+      const scale = 1 + tower.level * 0.07;
+      actor.group.scale.set(scale * (1 + squash), scale * (1 - squash + Math.sin(this.time * 2.4 + tower.id) * 0.012), scale * (1 + squash));
+      if (kind === "tir") {
+        const shot = state.projectiles.filter((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < 0.2).at(-1);
+        const target = shot && positions.get(shot.targetId);
+        if (target) actor.group.rotation.y = Math.atan2(target.x - position.x, target.z - position.z);
+      } else actor.group.rotation.y = this.cameraAngle() + Math.sin(this.time * 0.8 + tower.id) * 0.25;
+      const stunned = tower.stun > 0;
+      actor.group.rotation.z = stunned ? 0.3 + Math.sin(this.time * 14) * 0.06 : 0;
+      actor.parts[0]!.material.color.set(stunned ? "#77708c" : "#ffffff");
+      for (let i = 0; i <= tower.level; i++) {
+        const offset = (i - tower.level / 2) * 0.17;
+        const angle = this.cameraAngle();
+        this.matrix.makeRotationY(angle).setPosition(
+          position.x + Math.cos(angle) * offset + Math.sin(angle) * 0.52, PAD_Y - 0.08, position.z - Math.sin(angle) * offset + Math.cos(angle) * 0.52);
+        this.pips.setMatrixAt(pip++, this.matrix);
+      }
+    }
+    this.pips.count = pip;
+    this.pips.instanceMatrix.needsUpdate = true;
+
+    const oldShots = new Map(previous.projectiles.map((p) => [p.id, p]));
+    const shots = state.projectiles.slice(0, MAX_SHOTS);
+    shots.forEach((shot, i) => {
+      const old = oldShots.get(shot.id) ?? shot;
+      const p = this.world(old.x + (shot.x - old.x) * alpha, old.y + (shot.y - old.y) * alpha, 0.35);
+      this.matrix.makeRotationY(this.time * 12 + shot.id).setPosition(p);
+      this.shots.setMatrixAt(i, this.matrix);
+    });
+    this.shots.count = shots.length;
+    this.shots.instanceMatrix.needsUpdate = true;
+
+    this.coreHit = Math.max(0, this.coreHit - dt * 2.5);
+    this.core.visible = state.coreHp > 0;
+    this.core.rotation.y = this.time * 0.7;
+    this.core.position.y = 0.05 + Math.sin(this.time * 1.8) * 0.07;
+    this.core.scale.setScalar(1 + this.coreHit * 0.25);
+    this.core.material.emissive.set(this.coreHit > 0 ? "#ff3b30" : "#1c8f88").multiplyScalar(this.coreHit > 0 ? this.coreHit : 0.6);
+    this.marker.scale.setScalar(1 + Math.sin(this.time * 5) * 0.04);
+
+    this.effects.update(dt);
+    this.shake = Math.max(0, this.shake - dt);
+    const amount = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : this.shake * 0.3;
+    this.camera.position.copy(this.cameraBase);
+    this.camera.position.x += (Math.random() - 0.5) * amount;
+    this.camera.position.y += (Math.random() - 0.5) * amount;
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  private cameraAngle = () => Math.atan2(this.cameraBase.x, this.cameraBase.z);
+
+  private pose(actor: Actor, enemy: Enemy, dist: number, heading: number, dt: number, moving: boolean) {
+    const turn = Math.atan2(Math.sin(heading - actor.group.rotation.y), Math.cos(heading - actor.group.rotation.y));
+    actor.group.rotation.y += actor.level ? turn * Math.min(1, dt * 10) : turn;
+    actor.level = 1;
+    if (enemy.type === "machoire") {
+      const open = moving ? 0.5 + Math.sin(this.time * 4) * 0.5 : 0.5;
+      const gape = Math.max(open * 0.16, Math.sin(actor.action * Math.PI) * 0.75);
+      actor.parts[1]!.position.y = 0.72 + gape * 0.55;
+      actor.parts[1]!.rotation.x = -gape * 0.5;
+    } else if (enemy.type === "chaussette") {
+      actor.group.position.y += Math.abs(Math.sin(dist * 5 + enemy.id)) * 0.2;
+      actor.group.rotation.x = Math.sin(dist * 10 + enemy.id * 2) * 0.12;
+    } else actor.group.rotation.z = Math.sin(dist * 9 + enemy.id) * 0.11;
+    for (const part of actor.parts) {
+      part.material.emissive.set("#ffffff").multiplyScalar(actor.flash * 0.55);
+      part.material.color.set(enemy.slowTicks > 0 ? "#b4e37d" : "#ffffff");
+    }
+  }
+
+  /** Barre de vie face à la caméra : un fond puis un remplissage. Masquée tant que l'ennemi est intact. */
+  private bar(enemy: Enemy, position: Vector3, index: number): number {
+    const boss = !!this.content.enemies[enemy.type]!.boss;
+    if ((enemy.hp >= enemy.maxHp && !boss) || index + 2 > MAX_BARS) return index;
+    const width = boss ? 1.7 : 0.6, thick = boss ? 0.16 : 0.09;
+    const ratio = Math.max(0, enemy.hp / enemy.maxHp);
+    const right = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+    const center = position.clone().setY(boss ? 2.1 : enemy.type === "theiere" ? 0.78 : 0.68);
+    const put = (length: number, height: number, shift: number, color: string) => {
+      const p = center.clone().addScaledVector(right, shift);
+      this.matrix.makeRotationFromQuaternion(this.camera.quaternion).scale(new Vector3(length, height, 1)).setPosition(p);
+      this.bars.setMatrixAt(index, this.matrix);
+      this.bars.setColorAt(index++, BAR.set(color));
+    };
+    put(width + 0.06, thick + 0.06, 0, "#1d2433");
+    put(width * ratio, thick, (-width * (1 - ratio)) / 2, ratio > 0.5 ? "#7ee06a" : ratio > 0.25 ? "#ffd24d" : "#ff6a55");
+    return index;
+  }
+
+  /** Baisse la qualité si l'appareil ne suit pas. Renvoie vrai s'il faut recadrer. */
+  adapt(dt: number): boolean {
+    if (this.quality >= 2 || dt > 0.25) return false;
+    this.frames++;
+    this.slow += dt;
+    if (this.slow < 3) return false;
+    const fps = this.frames / this.slow;
+    this.frames = this.slow = 0;
+    // Deux mesures lentes de suite : un simple à-coup ne suffit pas.
+    this.slowWindows = fps < 38 ? this.slowWindows + 1 : 0;
+    if (this.slowWindows < 2) return false;
+    this.slowWindows = 0;
+    this.quality++;
+    if (this.quality === 2) this.sun.castShadow = false;
+    return true;
+  }
+
+  info = () => ({ calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles, quality: this.quality });
+}
+const BAR = new Color();
