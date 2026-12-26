@@ -1,0 +1,8 @@
+[
+  { "id": "theiere", "name": "Théière maudite", "nature": "dense", "hp": 42, "speed": 0.85, "reward": 8, "coreDamage": 1, "slowResist": 0, "boss": null },
+  { "id": "chaussette", "name": "Chaussette perdue", "nature": "creux", "hp": 17, "speed": 1.5, "reward": 4, "coreDamage": 1, "slowResist": 0, "boss": null },
+  {
+    "id": "machoire", "name": "Mâchoire de Gloutombre", "nature": "creux", "hp": 250, "speed": 0.45, "reward": 200, "coreDamage": 20, "slowResist": 0.6,
+    "boss": { "biteEvery": 6, "biteRange": 2.6, "biteStun": 4, "spitEvery": 7, "spitEnemy": "chaussette", "spitCount": 3 }
+  }
+]

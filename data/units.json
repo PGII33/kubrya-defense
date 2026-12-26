@@ -1,6 +1,12 @@
 [
   { "id": "pip", "name": "Pip", "faction": "sans-monde", "rarity": "brut", "role": "degats", "nature": "vif", "evolvesTo": "pip-cometes" },
   { "id": "pip-cometes", "name": "Tireur de comètes", "faction": "sans-monde", "rarity": "taille", "role": "degats", "nature": "vif", "evolvesTo": null },
+  { "id": "mousso", "name": "Mousso", "faction": "sylvemousse", "rarity": "taille", "role": "controle", "nature": "dense", "evolvesTo": "mont-mousso" },
+  { "id": "mont-mousso", "name": "Mont Mousso", "faction": "sylvemousse", "rarity": "poli", "role": "controle", "nature": "dense", "evolvesTo": null },
+  { "id": "boulon", "name": "Boulon", "faction": "rouagiers", "rarity": "poli", "role": "economie", "nature": "creux", "evolvesTo": "canon-tournesol" },
+  { "id": "canon-tournesol", "name": "Canon tournesol", "faction": "rouagiers", "rarity": "grave", "role": "economie", "nature": "creux", "evolvesTo": null },
   { "id": "theiere", "name": "Théière maudite", "faction": "bibelots", "rarity": "brut", "role": "degats", "nature": "dense", "evolvesTo": "ebouillanteuse" },
-  { "id": "ebouillanteuse", "name": "Ébouillanteuse", "faction": "bibelots", "rarity": "taille", "role": "degats", "nature": "dense", "evolvesTo": null }
+  { "id": "ebouillanteuse", "name": "Ébouillanteuse", "faction": "bibelots", "rarity": "taille", "role": "degats", "nature": "dense", "evolvesTo": null },
+  { "id": "chaussette", "name": "Chaussette perdue", "faction": "bibelots", "rarity": "brut", "role": "degats", "nature": "creux", "evolvesTo": "reine-orphelines" },
+  { "id": "reine-orphelines", "name": "Reine des orphelines", "faction": "bibelots", "rarity": "taille", "role": "degats", "nature": "creux", "evolvesTo": null }
 ]
