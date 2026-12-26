@@ -1,9 +1,9 @@
 # Étapes
 
-1. **Prototype solo** : 1 carte, Pip, Mousso et Boulon, théières et chaussettes, 15 vagues, un boss, améliorations en partie.
-2. **Coop** de 2 à 4 joueurs : serveur Node.js avec Colyseus, reconnexion.
-3. **Progression** : comptes, PostgreSQL, Prismes, gacha, capture, collection, évolutions.
-4. **Contenu** : autres personnages, cartes, boss, équilibrage.
+1. **Prototype solo** : fait (0.1.0).
+2. **Progression locale** : menus, collection, gacha, butin, évolutions, 8 niveaux en 2 thèmes. Fait (0.2.0), avancé à la demande de Micky.
+3. **Coop** de 2 à 4 joueurs : serveur Node.js avec Colyseus, reconnexion.
+4. **Comptes** : PostgreSQL, progression et tirages vérifiés par le serveur, reprise de la sauvegarde locale.
+5. **Contenu** : autres thèmes et boss, bonus de faction, Runiques et Primordiaux, son, équilibrage.
 
-État : étape 1 jouable, à valider par Micky avant de commencer l'étape 2.
-Équilibrage : des robots jouent des parties entières dans `tests/balance.test.ts` (équipes décrites dans `tests/bot.ts`).
+Les versions sont décrites dans `CHANGELOG.md`. Équilibrage : des robots jouent chaque niveau dans `tests/balance.test.ts` (équipes dans `tests/bot.ts`).

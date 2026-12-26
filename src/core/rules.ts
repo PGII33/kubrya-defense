@@ -5,32 +5,29 @@ export type Nature = "vif" | "dense" | "creux";
 export type Role = "degats" | "controle" | "soutien" | "economie";
 export type Faction = "sylvemousse" | "rouagiers" | "abyssaires" | "orpheons" | "bibelots" | "sans-monde";
 
-export interface UnitDef {
-  id: string;
-  name: string;
-  faction: Faction;
-  rarity: Rarity;
-  role: Role;
-  nature: Nature;
-  evolvesTo: string | null;
-}
-
 /** Taux du gacha en pourcentage. Les Bruts s'obtiennent en jouant. */
 export const GACHA_RATES: Record<Rarity, number> = {
   brut: 0, taille: 60, poli: 28, grave: 10, runique: 1.8, primordial: 0.2,
 };
-export const COPIES_TO_EVOLVE = 5;
 
-const BEATS: Record<Nature, Nature> = { vif: "dense", dense: "creux", creux: "vif" };
+/** Taux réels : une rareté sans personnage est retirée, et le reste ramené à 100 %. */
+export function activeRates(available: Iterable<Rarity>): { rarity: Rarity; rate: number }[] {
+  const present = new Set(available);
+  const kept = RARITIES.filter((rarity) => present.has(rarity) && GACHA_RATES[rarity] > 0);
+  const total = kept.reduce((sum, rarity) => sum + GACHA_RATES[rarity], 0);
+  return kept.map((rarity) => ({ rarity, rate: (GACHA_RATES[rarity] / total) * 100 }));
+}
+
+export const BEATS: Record<Nature, Nature> = { vif: "dense", dense: "creux", creux: "vif" };
 export const natureMultiplier = (attacker: Nature, target: Nature): number =>
   BEATS[attacker] === target ? 1.25 : 1;
 
-/** Tire une rareté à partir d'un nombre dans [0, 1[ fourni par l'appelant. */
-export function rollRarity(roll: number): Rarity {
-  let left = roll * 100;
-  for (const rarity of RARITIES) {
-    left -= GACHA_RATES[rarity];
-    if (left < 0) return rarity;
+/** Tire dans une liste pondérée, à partir d'un nombre dans [0, 1[ fourni par l'appelant. */
+export function pickWeighted<T>(items: T[], weight: (item: T) => number, roll: number): T {
+  let left = roll * items.reduce((sum, item) => sum + weight(item), 0);
+  for (const item of items) {
+    left -= weight(item);
+    if (left < 0) return item;
   }
-  return "taille";
+  return items[items.length - 1]!;
 }

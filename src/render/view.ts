@@ -1,26 +1,39 @@
 import {
-  BoxGeometry, Color, DirectionalLight, DoubleSide, DynamicDrawUsage, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
+  Box3, BoxGeometry, Color, DirectionalLight, DoubleSide, DynamicDrawUsage, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
   MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, RingGeometry, Scene, Vector3, WebGLRenderer,
 } from "three";
 import { pathLength, pointAt } from "../core/path";
-import { enemyPosition, levelOf } from "../core/sim";
-import type { Content, Enemy, GameEvent, GameState } from "../core/types";
+import { BRANCH_LEVEL, enemyPosition, levelOf } from "../core/sim";
+import type { Content, Enemy, GameEvent, GameState, ThemeDef } from "../core/types";
 import { Effects } from "./effects";
 import { bakeIsland } from "./island";
-import { MODELS } from "./models";
+import { MODELS, PARTS } from "./models";
 import { meshOf } from "./voxel";
 
+const FLY_HEIGHT = 0.45;
 const ROAD_Y = -0.25;
 const PAD_Y = 0.25;
 const MAX_BARS = 160;
 const MAX_SHOTS = 128;
 const COLORS: Record<string, string[]> = {
+  "theiere-2": ["#8f3560", "#efbf46", "#fff3d2"],
+  parapluie: ["#4f78c4", "#f0c850"],
+  "parapluie-2": ["#a83246", "#f0c850", "#4a1f33"],
+  chandelle: ["#fbf3dc", "#ff9b3d", "#ffe58a"],
+  oeil: ["#f4ece0", "#9a4fd0", "#6b3f8c", "#d9566a"],
   theiere: ["#4c9a90", "#efbf46", "#3a7d75"],
   chaussette: ["#f5f2ea", "#ec5b4c"],
   machoire: ["#563873", "#fff3d2", "#a63d5e", "#ff9b3d"],
 };
 
-interface Actor { group: Group; parts: Mesh<BoxGeometry, MeshLambertMaterial>[]; flash: number; action: number; level: number }
+/** Couleurs des projectiles et de leurs effets, par personnage. */
+const SHOTS: Record<string, string[]> = {
+  pip: ["#6d6676", "#ffd24d", "#ff9b3d"], theiere: ["#8fd8ea", "#dff6fb", "#ffffff"], chaussette: ["#ec5b4c", "#f5f2ea"], parapluie: ["#cfe6ff", "#8fb8ee"],
+  chandelle: ["#ff9b3d", "#ffe58a"], mousso: ["#b6e36c", "#7fbf4d", "#e9ffc0"], coucou: ["#ffd24d", "#fff3d2"], boulon: ["#5a3b2a", "#ffd24d"],
+  maestro: ["#ffe58a", "#a9f0d0"], minuit: ["#c9b8ff", "#fff3d2"], nilo: ["#7ffbe6", "#ffffff"],
+};
+
+interface Actor { group: Group; parts: Mesh<BoxGeometry, MeshLambertMaterial>[]; flash: number; action: number; level: number; type: string }
 export interface StageRect { left: number; top: number; width: number; height: number }
 
 /** Affiche l'état du jeu. Ne décide d'aucune règle et ne modifie jamais l'état. */
@@ -29,12 +42,17 @@ export class View {
   private scene = new Scene();
   private camera = new PerspectiveCamera(32, 1, 0.5, 120);
   private effects: Effects;
+  private content!: Content;
+  private world3d = new Group();
+  private island: ReturnType<typeof meshOf> | null = null;
+  private hemisphere = new HemisphereLight("#ffffff", "#5d7a6a", 2);
   private towers = new Map<number, Actor>();
+  private allies = new Map<number, Actor>();
   private enemies = new Map<number, Actor>();
   private core = meshOf(MODELS.noyau!);
   private sun = new DirectionalLight("#fff0d0", 2.6);
   private bars = new InstancedMesh(new BoxGeometry(1, 1, 0.01), new MeshBasicMaterial({ depthTest: false }), MAX_BARS);
-  private shots = new InstancedMesh(new BoxGeometry(0.14, 0.14, 0.14), new MeshLambertMaterial({ color: "#6d6676" }), MAX_SHOTS);
+  private shots = new InstancedMesh(new BoxGeometry(0.14, 0.14, 0.14), new MeshLambertMaterial({ emissive: "#333333" }), MAX_SHOTS);
   private pips = new InstancedMesh(new BoxGeometry(0.12, 0.12, 0.12), new MeshLambertMaterial({ color: "#ffd24d", emissive: "#6b4a00" }), 80);
   private range = new Mesh(new RingGeometry(0.965, 1, 72), new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.9, side: DoubleSide, depthTest: false }));
   private marker = new Mesh(new RingGeometry(0.62, 0.74, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: "#ffd24d", side: DoubleSide, depthTest: false }));
@@ -48,10 +66,10 @@ export class View {
   private slowWindows = 0;
   private quality = 0;
 
-  constructor(private canvas: HTMLCanvasElement, private content: Content) {
+  constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
     this.renderer.shadowMap.enabled = true;
-    this.scene.add(new HemisphereLight("#ffffff", "#5d7a6a", 2));
+    this.scene.add(this.hemisphere, this.world3d);
     this.sun.position.set(-5, 11, 6);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1536, 1536);
@@ -59,13 +77,6 @@ export class View {
     Object.assign(this.sun.shadow.camera, { left: -9, right: 9, top: 8, bottom: -8, near: 1, far: 30 });
     this.scene.add(this.sun);
 
-    const island = meshOf(bakeIsland(content.map));
-    const origin = this.world(0, 0);
-    island.position.set(origin.x - 0.125, 0, origin.z - 0.125);
-    island.castShadow = true;
-    this.scene.add(island);
-    const end = pointAt(content.map.path, pathLength(content.map.path));
-    this.core.position.copy(this.world(end.x, end.y));
     this.scene.add(this.core);
 
     for (const mesh of [this.bars, this.shots, this.pips]) {
@@ -74,6 +85,7 @@ export class View {
       mesh.count = 0;
       this.scene.add(mesh);
     }
+    for (let i = 0; i < MAX_SHOTS; i++) this.shots.setColorAt(i, new Color("#ffffff"));
     for (let i = 0; i < MAX_BARS; i++) this.bars.setColorAt(i, new Color("#ffffff"));
     this.bars.renderOrder = 5;
     for (const mesh of [this.range, this.marker]) {
@@ -83,6 +95,28 @@ export class View {
       this.scene.add(mesh);
     }
     this.effects = new Effects(this.scene);
+  }
+
+  /** Change de niveau : nouvelle île, plus aucun personnage. */
+  load(content: Content, theme: ThemeDef) {
+    this.content = content;
+    if (this.island) {
+      this.world3d.remove(this.island);
+      this.island.geometry.dispose();
+      this.island.material.dispose();
+      this.island.dispose();
+    }
+    this.follow({ towers: [], enemies: [], allies: [] });
+    this.island = meshOf(bakeIsland(content.map, theme));
+    const origin = this.world(0, 0);
+    this.island.position.set(origin.x - 0.125, 0, origin.z - 0.125);
+    this.world3d.add(this.island);
+    const end = pointAt(content.map.path, pathLength(content.map.path));
+    this.core.position.copy(this.world(end.x, end.y));
+    this.hemisphere.intensity = theme.light;
+    this.sun.color.set(theme.sun);
+    this.effects.clear();
+    this.coreHit = this.shake = 0;
   }
 
   private world(x: number, y: number, height = 0): Vector3 {
@@ -104,9 +138,13 @@ export class View {
       const actor = this.actor(id);
       actor.group.rotation.y = 0.45;
       scene.add(actor.group);
-      const boss = id === "machoire";
-      camera.position.set(0, boss ? 1.6 : 0.9, boss ? 4.6 : 2.6);
-      camera.lookAt(0, boss ? 0.85 : 0.5, 0);
+      // Cadre selon la taille réelle du modèle.
+      const box = new Box3().setFromObject(actor.group);
+      const size = box.getSize(new Vector3());
+      const center = box.getCenter(new Vector3());
+      const distance = Math.max(size.y, Math.hypot(size.x, size.z) * 0.85) * 2.25 + size.z / 2;
+      camera.position.set(center.x, center.y + distance * 0.16, center.z + distance);
+      camera.lookAt(center);
       this.renderer.render(scene, camera);
       result[id] = this.canvas.toDataURL();
       scene.remove(actor.group);
@@ -121,8 +159,10 @@ export class View {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    const portrait = stage.height > stage.width;
     const { width, height } = this.content.map;
+    // Le sens qui montre l'île en plus grand, en tenant compte de la perspective.
+    const fit = (across: number, deep: number) => Math.min(stage.width / across, stage.height / (deep * 0.95));
+    const portrait = fit(height, width) > fit(width, height);
     const [hw, hd] = [width / 2 + 0.35, height / 2 + 0.35];
     const corners = [-hw, hw].flatMap((x) => [-hd, hd].flatMap((z) => [-0.4, 0.7].map((y) => new Vector3(x, y, z))));
     const tilt = portrait ? 1.08 : 0.98;
@@ -187,12 +227,17 @@ export class View {
     for (const event of events) {
       if ("enemy" in event) {
         const p = this.world(event.x, event.y, 0.2);
-        const boss = !!this.content.enemies[event.enemy]!.boss;
-        if (event.type === "touche") this.effects.burst(p.x, p.y, p.z, COLORS[event.enemy]!, 2, 1, 0.06);
+        const def = this.content.enemies[event.enemy]!;
+        const colors = COLORS[def.model]!;
+        if (def.flying) p.y += FLY_HEIGHT;
+        if (event.type === "touche") this.effects.burst(p.x, p.y, p.z, colors, 2, 1, 0.06);
         else {
-          this.effects.burst(p.x, p.y, p.z, COLORS[event.enemy]!, boss ? 90 : 11, boss ? 4 : 1.8, boss ? 0.22 : 0.1);
-          if (boss) this.shake = 0.6;
+          this.effects.burst(p.x, p.y, p.z, colors, def.boss ? 90 : def.coreDamage > 1 ? 30 : 11, def.boss ? 4 : 1.8, def.boss ? 0.22 : 0.1);
+          if (def.boss) this.shake = 0.6;
         }
+      } else if (event.type === "explosion") {
+        const p = this.world(event.x, event.y, 0.15);
+        this.effects.ring(p.x, p.y, p.z, event.radius, SHOTS[event.from]!.slice(1), 0.28);
       } else if (event.type === "fuite") {
         this.coreHit = 1;
         this.shake = 0.35;
@@ -205,7 +250,7 @@ export class View {
         if (!tower) continue;
         const [x, y] = this.content.map.slots[tower.slot]!;
         const p = this.world(x, y, PAD_Y);
-        if (event.type === "onde") this.effects.ring(p.x, 0.05, p.z, levelOf(this.content, tower).range, ["#b6e36c", "#7fbf4d", "#e9ffc0"]);
+        if (event.type === "onde") this.effects.ring(p.x, 0.05, p.z, levelOf(this.content, tower).range, SHOTS[tower.type]!);
         else if (event.type === "pose") this.effects.burst(p.x, p.y, p.z, ["#a9afc0", "#ffffff"], 12);
         else if (event.type === "amelioration") this.effects.burst(p.x, p.y + 0.5, p.z, ["#ffd24d", "#fff6df"], 22, 2.4);
         else if (event.type === "recolte") this.effects.burst(p.x, p.y + 0.9, p.z, ["#ffd24d"], 5, 1.2);
@@ -219,19 +264,25 @@ export class View {
   }
 
   private actor(type: string): Actor {
-    const parts = (type === "machoire" ? ["machoire-bas", "machoire-haut"] : [type]).map((id) => meshOf(MODELS[id]!));
+    const parts = (PARTS[type] ?? [type]).map((id) => meshOf(MODELS[id]!));
     const group = new Group();
     group.add(...parts);
-    if (parts[1]) parts[1].position.y = 1;
-    return { group, parts, flash: 0, action: 0, level: 0 };
+    if (type === "machoire") parts[1]!.position.y = 1;
+    if (type === "oeil") {
+      parts[1]!.position.y = 0.74;
+      parts[1]!.rotation.x = -2;
+    }
+    return { group, parts, flash: 0, action: 0, level: 0, type };
   }
 
   /** Crée et retire les modèles pour suivre une liste de l'état. */
   private sync(actors: Map<number, Actor>, items: { id: number; type: string }[]) {
     const alive = new Set(items.map((item) => item.id));
+    const types = new Map(items.map((item) => [item.id, item.type]));
     for (const [id, actor] of actors)
-      if (!alive.has(id)) {
-        this.scene.remove(actor.group);
+      // Une tour qui prend sa seconde branche change de modèle.
+      if (!alive.has(id) || types.get(id) !== actor.type) {
+        this.world3d.remove(actor.group);
         for (const part of actor.parts) part.material.dispose();
         actors.delete(id);
       }
@@ -240,14 +291,15 @@ export class View {
         const actor = this.actor(type);
         actor.group.rotation.y = this.cameraAngle();
         actors.set(id, actor);
-        this.scene.add(actor.group);
+        this.world3d.add(actor.group);
       }
   }
 
   /** Crée ou retire les modèles pour correspondre à l'état. */
-  follow(state: GameState) {
-    this.sync(this.towers, state.towers);
-    this.sync(this.enemies, state.enemies);
+  follow(state: Pick<GameState, "towers" | "enemies" | "allies">) {
+    this.sync(this.towers, state.towers.map((t) => ({ id: t.id, type: t.path === 1 && t.level >= BRANCH_LEVEL ? `${t.type}-2` : t.type })));
+    this.sync(this.enemies, state.enemies.map((e) => ({ id: e.id, type: this.content.enemies[e.type]!.model })));
+    this.sync(this.allies, state.allies.map((a) => ({ id: a.id, type: "orpheline" })));
   }
 
   /** alpha : avancement entre l'avant-dernier et le dernier pas de simulation. */
@@ -263,7 +315,7 @@ export class View {
       const old = before.get(enemy.id) ?? enemy;
       const dist = old.dist + (enemy.dist - old.dist) * alpha;
       const at = enemyPosition(this.content, { dist, lane: enemy.lane });
-      const position = this.world(at.x, at.y, ROAD_Y);
+      const position = this.world(at.x, at.y, ROAD_Y + (this.content.enemies[enemy.type]!.flying ? FLY_HEIGHT + Math.sin(this.time * 3 + enemy.id) * 0.06 : 0));
       positions.set(enemy.id, position);
       if (enemy.hp < old.hp) actor.flash = 1;
       actor.flash = Math.max(0, actor.flash - dt * 7);
@@ -281,7 +333,7 @@ export class View {
       const actor = this.towers.get(tower.id)!;
       const [x, y] = this.content.map.slots[tower.slot]!;
       const position = this.world(x, y, PAD_Y);
-      const kind = this.content.towers[tower.type]!.attack;
+      const kind = this.content.towers[tower.type]!.attack === "tir" ? "tir" : "onde";
       actor.action = Math.max(0, actor.action - dt * 4);
       actor.group.position.copy(position);
       const hop = kind === "tir" ? 0.06 : 0.16;
@@ -307,6 +359,16 @@ export class View {
     this.pips.count = pip;
     this.pips.instanceMatrix.needsUpdate = true;
 
+    const oldAllies = new Map(previous.allies.map((a) => [a.id, a]));
+    for (const ally of state.allies) {
+      const actor = this.allies.get(ally.id)!;
+      const old = oldAllies.get(ally.id) ?? ally;
+      const dist = Math.max(0, old.dist + (ally.dist - old.dist) * alpha);
+      const at = enemyPosition(this.content, { dist, lane: 0 });
+      actor.group.position.copy(this.world(at.x, at.y, ROAD_Y + Math.abs(Math.sin(dist * 6)) * 0.25));
+      actor.group.rotation.y = Math.atan2(-at.dx, -at.dy);
+    }
+
     const oldShots = new Map(previous.projectiles.map((p) => [p.id, p]));
     const shots = state.projectiles.slice(0, MAX_SHOTS);
     shots.forEach((shot, i) => {
@@ -314,9 +376,11 @@ export class View {
       const p = this.world(old.x + (shot.x - old.x) * alpha, old.y + (shot.y - old.y) * alpha, 0.35);
       this.matrix.makeRotationY(this.time * 12 + shot.id).setPosition(p);
       this.shots.setMatrixAt(i, this.matrix);
+      this.shots.setColorAt(i, TINT.set(SHOTS[shot.from]![shot.level.splash ? 1 : 0]!));
     });
     this.shots.count = shots.length;
     this.shots.instanceMatrix.needsUpdate = true;
+    this.shots.instanceColor!.needsUpdate = true;
 
     this.coreHit = Math.max(0, this.coreHit - dt * 2.5);
     this.core.visible = state.coreHp > 0;
@@ -346,13 +410,20 @@ export class View {
       const gape = Math.max(open * 0.16, Math.sin(actor.action * Math.PI) * 0.75);
       actor.parts[1]!.position.y = 0.72 + gape * 0.55;
       actor.parts[1]!.rotation.x = -gape * 0.5;
+    } else if (enemy.type === "oeil") {
+      // Paupière ouverte : repliée derrière l'œil. Fermée : elle couvre tout l'avant.
+      const goal = enemy.shieldTicks > 0 ? 0 : -2 - Math.sin(this.time * 2) * 0.05;
+      actor.parts[1]!.rotation.x += (goal - actor.parts[1]!.rotation.x) * Math.min(1, dt * 14);
+      actor.group.rotation.z = Math.sin(dist * 5) * 0.07;
     } else if (enemy.type === "chaussette") {
       actor.group.position.y += Math.abs(Math.sin(dist * 5 + enemy.id)) * 0.2;
       actor.group.rotation.x = Math.sin(dist * 10 + enemy.id * 2) * 0.12;
     } else actor.group.rotation.z = Math.sin(dist * 9 + enemy.id) * 0.11;
+    const boss = enemy.type in PARTS;
+    const tint = enemy.freezeTicks > 0 ? "#8fc4ff" : enemy.burnTicks > 0 ? (boss ? "#ffe0c8" : "#ffb38a") : enemy.slowTicks > 0 ? (boss ? "#d3efc0" : "#b4e37d") : "#ffffff";
     for (const part of actor.parts) {
       part.material.emissive.set("#ffffff").multiplyScalar(actor.flash * 0.55);
-      part.material.color.set(enemy.slowTicks > 0 ? (enemy.type === "machoire" ? "#d3efc0" : "#b4e37d") : "#ffffff");
+      part.material.color.set(tint);
     }
   }
 
@@ -363,7 +434,7 @@ export class View {
     const width = boss ? 1.7 : 0.6, thick = boss ? 0.16 : 0.09;
     const ratio = Math.max(0, enemy.hp / enemy.maxHp);
     const right = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
-    const center = position.clone().setY(boss ? 2.1 : enemy.type === "theiere" ? 0.78 : 0.68);
+    const center = position.clone().setY(position.y + (boss ? 2.3 : this.content.enemies[enemy.type]!.coreDamage > 1 ? 1.25 : 1));
     const put = (length: number, height: number, shift: number, color: string) => {
       const p = center.clone().addScaledVector(right, shift);
       this.matrix.makeRotationFromQuaternion(this.camera.quaternion).scale(new Vector3(length, height, 1)).setPosition(p);
@@ -395,3 +466,4 @@ export class View {
   info = () => ({ calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles, quality: this.quality });
 }
 const BAR = new Color();
+const TINT = new Color();

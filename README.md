@@ -1,6 +1,6 @@
 # Kubrya Defense
 
-Tower defense gacha coopératif en voxel, dans le navigateur. Projet privé entre amis, en cours de création.
+Tower defense gacha coopératif en voxel, dans le navigateur. Projet entre amis, en cours de création.
 
 **Jouer : https://pgii33.github.io/kubrya-defense/** (mis à jour à chaque fusion sur `main`)
 
@@ -14,5 +14,6 @@ Ouvre http://localhost:5173. Sur un téléphone relié au même Wi-Fi, ouvre l'a
 
 - [Univers](docs/univers.md)
 - [Règles](docs/regles.md)
+- [Versions](CHANGELOG.md)
 - [Étapes](docs/etapes.md)
 - [Prompt de démarrage](docs/prompt-demarrage.md)

@@ -1,0 +1,168 @@
+import { nextRandom } from "./rng";
+import { activeRates, pickWeighted, RARITIES, type Rarity } from "./rules";
+import type { Catalog, GameState, LevelDef, TeamMember, TowerDef } from "./types";
+
+export const TEAM_SIZE = 5;
+export const COPIES_TO_EVOLVE = 5;
+export const PULL_COST = 100;
+/** Un Gravé est garanti au plus tard à ce tirage. */
+export const PITY = 40;
+const FIRST_CLEAR_PRISMES = 100;
+const DROP_COLLE = 2;
+/** Colle nécessaire pour évoluer. */
+export const EVOLVE_COLLE: Record<Rarity, number> = { brut: 3, taille: 4, poli: 5, grave: 6, runique: 8, primordial: 10 };
+/** Prismes rendus pour un exemplaire devenu inutile. */
+export const REFUND: Record<Rarity, number> = { brut: 10, taille: 20, poli: 40, grave: 80, runique: 150, primordial: 300 };
+
+/** Progression d'un joueur entre les parties : sérialisable en JSON. */
+export interface Profile {
+  version: 1;
+  rng: number;
+  prismes: number; colle: number;
+  /** Tirages depuis le dernier Gravé. */
+  pity: number;
+  units: Record<string, { copies: number; evolved: boolean }>;
+  team: string[];
+  /** Meilleurs points de vie du Noyau par niveau gagné. */
+  cleared: Record<string, number>;
+}
+export interface Gain { id: string; isNew: boolean; refund: number }
+export interface Reward {
+  won: boolean; prismes: number; firstClear: boolean; colle: number;
+  /** Personnage capturé, ou null si le butin est de la colle ou en cas de défaite. */
+  drop: Gain | null;
+}
+
+export function newProfile(catalog: Catalog, seed: number): Profile {
+  const starters = Object.values(catalog.towers).filter((t) => t.sources.includes("depart")).map((t) => t.id);
+  return {
+    version: 1, rng: seed | 0, prismes: 0, colle: 0, pity: 0,
+    units: Object.fromEntries(starters.map((id) => [id, { copies: 1, evolved: false }])),
+    team: starters, cleared: {},
+  };
+}
+
+const copy = (p: Profile): Profile => structuredCloneJson(p);
+const structuredCloneJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+function random(profile: Profile): number {
+  const [value, seed] = nextRandom(profile.rng);
+  profile.rng = seed;
+  return value;
+}
+
+export function isUnlocked(catalog: Catalog, profile: Profile, levelId: string): boolean {
+  const index = catalog.levels.findIndex((l) => l.id === levelId);
+  return index === 0 || (index > 0 && catalog.levels[index - 1]!.id in profile.cleared);
+}
+export const teamOf = (profile: Profile): TeamMember[] =>
+  profile.team.map((id) => ({ id, evolved: profile.units[id]!.evolved }));
+
+function gain(catalog: Catalog, profile: Profile, id: string): Gain {
+  const owned = profile.units[id];
+  if (!owned) {
+    profile.units[id] = { copies: 1, evolved: false };
+    if (profile.team.length < TEAM_SIZE) profile.team.push(id);
+    return { id, isNew: true, refund: 0 };
+  }
+  if (!owned.evolved && owned.copies < COPIES_TO_EVOLVE) {
+    owned.copies++;
+    return { id, isNew: false, refund: 0 };
+  }
+  const refund = REFUND[catalog.towers[id]!.rarity];
+  profile.prismes += refund;
+  return { id, isNew: false, refund };
+}
+
+/** Prismes d'une défaite : au plus 60 % de la victoire, selon les vagues repoussées. */
+export const defeatPrismes = (level: LevelDef, wave: number): number =>
+  Math.floor((level.prismes * 0.6 * Math.max(0, wave - 1)) / level.waves.length);
+
+/** Donne les récompenses d'une partie terminée. */
+export function settle(catalog: Catalog, previous: Profile, levelId: string, state: GameState): { profile: Profile; reward: Reward } {
+  const profile = copy(previous);
+  const level = catalog.levels.find((l) => l.id === levelId)!;
+  if (state.phase !== "victoire") {
+    const prismes = state.phase === "defaite" ? defeatPrismes(level, state.wave) : 0;
+    profile.prismes += prismes;
+    return { profile, reward: { won: false, prismes, firstClear: false, colle: 0, drop: null } };
+  }
+  const firstClear = !(levelId in profile.cleared);
+  profile.cleared[levelId] = Math.max(profile.cleared[levelId] ?? 0, state.coreHp);
+  const prismes = level.prismes + (firstClear ? FIRST_CLEAR_PRISMES : 0);
+  let colle = firstClear ? 1 : 0;
+  const picked = pickWeighted(level.drops, (d) => d.weight, random(profile));
+  let drop: Gain | null = null;
+  if (picked.id === "colle") colle += DROP_COLLE;
+  else drop = gain(catalog, profile, picked.id);
+  profile.prismes += prismes;
+  profile.colle += colle;
+  return { profile, reward: { won: true, prismes, firstClear, colle, drop } };
+}
+
+export const gachaPool = (catalog: Catalog): TowerDef[] => Object.values(catalog.towers).filter((t) => t.sources.includes("gacha"));
+export const gachaRates = (catalog: Catalog) => activeRates(gachaPool(catalog).map((t) => t.rarity));
+
+/** Invoque 1 ou 10 personnages. Un tirage de 10 contient au moins un Poli. Renvoie null s'il manque des Prismes. */
+export function pull(catalog: Catalog, previous: Profile, count: 1 | 10): { profile: Profile; gains: Gain[] } | null {
+  if (previous.prismes < count * PULL_COST) return null;
+  const profile = copy(previous);
+  profile.prismes -= count * PULL_COST;
+  const pool = gachaPool(catalog);
+  const rates = gachaRates(catalog);
+  const rank = (rarity: Rarity) => RARITIES.indexOf(rarity);
+  const gains: Gain[] = [];
+  let best = 0;
+  for (let i = 0; i < count; i++) {
+    profile.pity++;
+    const least = profile.pity >= PITY ? "grave" : count === 10 && i === 9 && best < rank("poli") ? "poli" : "brut";
+    const allowed = rates.filter((r) => rank(r.rarity) >= rank(least));
+    const { rarity } = pickWeighted(allowed, (r) => r.rate, random(profile));
+    best = Math.max(best, rank(rarity));
+    if (rank(rarity) >= rank("grave")) profile.pity = 0;
+    const same = pool.filter((t) => t.rarity === rarity);
+    gains.push(gain(catalog, profile, same[Math.floor(random(profile) * same.length)]!.id));
+  }
+  return { profile, gains };
+}
+
+export function canEvolve(catalog: Catalog, profile: Profile, id: string): boolean {
+  const unit = profile.units[id];
+  return !!unit && !unit.evolved && unit.copies >= COPIES_TO_EVOLVE && profile.colle >= EVOLVE_COLLE[catalog.towers[id]!.rarity];
+}
+/** Fusionne les exemplaires : le personnage garde sa branche d'origine et débloque la seconde. */
+export function evolve(catalog: Catalog, previous: Profile, id: string): Profile {
+  if (!canEvolve(catalog, previous, id)) return previous;
+  const profile = copy(previous);
+  profile.colle -= EVOLVE_COLLE[catalog.towers[id]!.rarity];
+  profile.units[id] = { copies: 1, evolved: true };
+  return profile;
+}
+
+/** Ajoute ou retire un personnage de l'équipe, qui garde toujours au moins un membre. */
+export function toggleTeam(previous: Profile, id: string): Profile {
+  const { team } = previous;
+  if (team.includes(id)) return team.length > 1 ? { ...previous, team: team.filter((t) => t !== id) } : previous;
+  return id in previous.units && team.length < TEAM_SIZE ? { ...previous, team: [...team, id] } : previous;
+}
+
+/** Relit une sauvegarde sans jamais faire confiance à son contenu. Renvoie null si elle est illisible. */
+export function parseProfile(catalog: Catalog, text: string | null): Profile | null {
+  if (!text) return null;
+  try {
+    const raw = JSON.parse(text) as Partial<Profile>;
+    if (raw.version !== 1 || typeof raw.units !== "object" || !raw.units) return null;
+    const count = (value: unknown) => (Number.isFinite(value) ? Math.max(0, Math.floor(value as number)) : 0);
+    const profile = newProfile(catalog, Number(raw.rng) || 1);
+    for (const [id, unit] of Object.entries(raw.units))
+      if (id in catalog.towers) profile.units[id] = { copies: Math.min(COPIES_TO_EVOLVE, Math.max(1, count(unit?.copies))), evolved: unit?.evolved === true };
+    for (const level of catalog.levels) {
+      const best = raw.cleared?.[level.id];
+      if (best !== undefined) profile.cleared[level.id] = count(best);
+    }
+    const team = Array.isArray(raw.team) ? [...new Set(raw.team)].filter((id) => id in profile.units).slice(0, TEAM_SIZE) : [];
+    if (team.length) profile.team = team;
+    return Object.assign(profile, { prismes: count(raw.prismes), colle: count(raw.colle), pity: count(raw.pity) });
+  } catch {
+    return null;
+  }
+}

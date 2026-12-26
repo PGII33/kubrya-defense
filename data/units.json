@@ -1,12 +1,13 @@
 [
-  { "id": "pip", "name": "Pip", "faction": "sans-monde", "rarity": "brut", "role": "degats", "nature": "vif", "evolvesTo": "pip-cometes" },
-  { "id": "pip-cometes", "name": "Tireur de comètes", "faction": "sans-monde", "rarity": "taille", "role": "degats", "nature": "vif", "evolvesTo": null },
-  { "id": "mousso", "name": "Mousso", "faction": "sylvemousse", "rarity": "taille", "role": "controle", "nature": "dense", "evolvesTo": "mont-mousso" },
-  { "id": "mont-mousso", "name": "Mont Mousso", "faction": "sylvemousse", "rarity": "poli", "role": "controle", "nature": "dense", "evolvesTo": null },
-  { "id": "boulon", "name": "Boulon", "faction": "rouagiers", "rarity": "poli", "role": "economie", "nature": "creux", "evolvesTo": "canon-tournesol" },
-  { "id": "canon-tournesol", "name": "Canon tournesol", "faction": "rouagiers", "rarity": "grave", "role": "economie", "nature": "creux", "evolvesTo": null },
-  { "id": "theiere", "name": "Théière maudite", "faction": "bibelots", "rarity": "brut", "role": "degats", "nature": "dense", "evolvesTo": "ebouillanteuse" },
-  { "id": "ebouillanteuse", "name": "Ébouillanteuse", "faction": "bibelots", "rarity": "taille", "role": "degats", "nature": "dense", "evolvesTo": null },
-  { "id": "chaussette", "name": "Chaussette perdue", "faction": "bibelots", "rarity": "brut", "role": "degats", "nature": "creux", "evolvesTo": "reine-orphelines" },
-  { "id": "reine-orphelines", "name": "Reine des orphelines", "faction": "bibelots", "rarity": "taille", "role": "degats", "nature": "creux", "evolvesTo": null }
+  { "id": "pip", "name": "Pip", "short": "Pip", "faction": "sans-monde", "rarity": "brut", "role": "degats", "nature": "vif", "sources": [ "depart", "histoire" ], "lore": "Personne ne sait d'où il vient. Lui non plus, mais il vise bien." },
+  { "id": "theiere", "name": "Théière maudite", "short": "Théière", "faction": "bibelots", "rarity": "brut", "role": "degats", "nature": "dense", "sources": [ "histoire" ], "lore": "Oubliée sur le feu un mardi. Elle n'a toujours pas pardonné." },
+  { "id": "chaussette", "name": "Chaussette perdue", "short": "Chaussette", "faction": "bibelots", "rarity": "brut", "role": "degats", "nature": "creux", "sources": [ "histoire" ], "lore": "Elle cherche sa jumelle depuis la fin du monde. Et un peu avant." },
+  { "id": "parapluie", "name": "Parapluie rageur", "short": "Parapluie", "faction": "bibelots", "rarity": "brut", "role": "controle", "nature": "vif", "sources": [ "histoire" ], "lore": "On l'a laissé dans un train. Le train ne s'en est jamais remis." },
+  { "id": "chandelle", "name": "Chandelle", "short": "Chandelle", "faction": "bibelots", "rarity": "brut", "role": "degats", "nature": "creux", "sources": [ "histoire" ], "lore": "Douce, chaleureuse, et capable d'incendier une bibliothèque." },
+  { "id": "mousso", "name": "Mousso", "short": "Mousso", "faction": "sylvemousse", "rarity": "taille", "role": "controle", "nature": "dense", "sources": [ "depart", "gacha" ], "lore": "Un caillou très patient. Sa dernière colère date de l'ère glaciaire." },
+  { "id": "coucou", "name": "Coucou", "short": "Coucou", "faction": "rouagiers", "rarity": "taille", "role": "degats", "nature": "dense", "sources": [ "histoire", "gacha" ], "lore": "Une horloge qui sonne quand elle veut, sur qui elle veut." },
+  { "id": "boulon", "name": "Boulon", "short": "Boulon", "faction": "rouagiers", "rarity": "poli", "role": "economie", "nature": "creux", "sources": [ "depart", "gacha" ], "lore": "Robot jardinier. Il fait pousser des Gravats et refuse d'expliquer comment." },
+  { "id": "maestro", "name": "Maestro Grillon", "short": "Maestro", "faction": "orpheons", "rarity": "poli", "role": "soutien", "nature": "vif", "sources": [ "gacha" ], "lore": "Persuadé que la bataille est là pour accompagner son solo." },
+  { "id": "minuit", "name": "Madame Minuit", "short": "Minuit", "faction": "rouagiers", "rarity": "grave", "role": "controle", "nature": "dense", "sources": [ "gacha" ], "lore": "Elle n'est jamais en retard. C'est vous qui êtes en avance." },
+  { "id": "nilo", "name": "Nilo", "short": "Nilo", "faction": "abyssaires", "rarity": "grave", "role": "degats", "nature": "creux", "sources": [ "gacha" ], "lore": "Gardien d'un phare au fond d'une mer sans fond. Très bonne vue." }
 ]

@@ -1,56 +1,65 @@
-import { CONTENT } from "../src/content";
-import { canPlace, createGame, isOver, step, upgradeCost } from "../src/core/sim";
-import type { Command, GameState } from "../src/core/types";
-
-/** Emplacements du plus utile au moins utile. */
-const BEST = [4, 5, 8, 3, 9, 2, 10, 11, 6, 7, 1, 12, 13, 0];
-const FAR = [0, 13, 1];
+import { CATALOG, contentOf } from "../src/content";
+import { pathLength, pointAt } from "../src/core/path";
+import { BRANCH_LEVEL, canPlace, createGame, isOver, step, upgradeCost } from "../src/core/sim";
+import type { Command, Content, GameState, PathIndex } from "../src/core/types";
 
 export interface Plan {
   /** Ordre de pose, répété sur le dernier élément. */
   order: string[];
   /** Nombre maximal de tours avant de ne faire qu'améliorer. */
   towers: number;
-  /** Lance les vagues sans attendre. */
-  rush?: boolean;
+  /** Branche prise au niveau 3 (suppose les personnages évolués si 1). */
+  path?: PathIndex;
+}
+
+/** Emplacements triés du plus utile au moins utile : longueur de chemin à portée. */
+function rankSlots({ map }: Content): number[] {
+  const cover = map.slots.map(([x, y]) => {
+    let n = 0;
+    for (let d = 0; d < pathLength(map.path); d += 0.25) {
+      const p = pointAt(map.path, d);
+      if ((p.x - x) ** 2 + (p.y - y) ** 2 <= 2.3 ** 2) n++;
+    }
+    return n;
+  });
+  return map.slots.map((_, i) => i).sort((a, b) => cover[b]! - cover[a]! || a - b);
 }
 
 /** Joueur automatique simple : pose dans l'ordre, puis améliore la tour la moins chère à améliorer. */
-export function decide(state: GameState, plan: Plan): Command[] {
+export function decide(content: Content, state: GameState, plan: Plan, slots = rankSlots(content)): Command[] {
   const commands: Command[] = [];
   if (state.tick % 15 === 0) {
     const count = state.towers.length;
     const type = plan.order[Math.min(count, plan.order.length - 1)]!;
+    const path = plan.path ?? 0;
     const cheapest = state.towers
-      .map((t) => ({ id: t.id, cost: upgradeCost(CONTENT, t) }))
+      .map((t) => ({ id: t.id, cost: upgradeCost(content, t, t.level + 1 === BRANCH_LEVEL ? path : t.path) }))
       .filter((t): t is { id: number; cost: number } => t.cost !== null)
       .sort((a, b) => a.cost - b.cost)[0];
-    const price = CONTENT.towers[type]!.levels[0]!.cost;
-    if (count < plan.towers && (!cheapest || price <= cheapest.cost + 20)) {
-      const slot = (type === "boulon" ? FAR : BEST).find((s) => canPlace(CONTENT, state, s, type));
-      if (slot !== undefined) commands.push({ type: "poser", slot, tower: type });
-    } else if (cheapest && state.gravats >= cheapest.cost) commands.push({ type: "ameliorer", id: cheapest.id });
+    const price = content.towers[type]!.base[0]!.cost;
+    const free = (type === "boulon" ? [...slots].reverse() : slots).filter((s) => !state.towers.some((t) => t.slot === s));
+    if (count < plan.towers && free.length && (!cheapest || price <= cheapest.cost + 20)) {
+      if (canPlace(content, state, free[0]!, type)) commands.push({ type: "poser", slot: free[0]!, tower: type });
+    } else if (cheapest && state.gravats >= cheapest.cost) commands.push({ type: "ameliorer", id: cheapest.id, path });
   }
-  if (state.phase === "preparation" && (plan.rush || state.wave === 0) && state.tick > 90) commands.push({ type: "lancerVague" });
+  if (state.wave === 0 && state.tick > 90) commands.push({ type: "lancerVague" });
   return commands;
 }
 
-export function play(plan: Plan, seed = 1, log?: (state: GameState) => void): GameState {
-  let state = createGame(CONTENT, seed);
-  for (let i = 0; i < 30 * 60 * 30 && !isOver(state); i++) {
-    const wave = state.wave;
-    state = step(CONTENT, state, decide(state, plan));
-    if (state.wave !== wave) log?.(state);
-  }
+export function play(levelId: string, plan: Plan, seed = 1): GameState {
+  const content = contentOf(levelId);
+  const slots = rankSlots(content);
+  const team = [...new Set(plan.order)].map((id) => ({ id, evolved: plan.path === 1 }));
+  let state = createGame(content, team, seed);
+  for (let i = 0; i < 30 * 60 * 30 && !isOver(state); i++) state = step(content, state, decide(content, state, plan, slots));
   return state;
 }
+export const LEVELS = CATALOG.levels.map((l) => l.id);
 
-export const PLANS: Record<string, Plan> = {
-  rien: { order: ["pip"], towers: 0 },
-  unPip: { order: ["pip"], towers: 1 },
+export const PLANS = {
   quePip: { order: ["pip"], towers: 14 },
-  queMousso: { order: ["mousso"], towers: 14 },
-  mixte: { order: ["pip", "pip", "mousso", "boulon", "pip", "mousso", "pip", "boulon", "pip", "mousso", "pip", "pip", "mousso"], towers: 13 },
-  mixteSansBoulon: { order: ["pip", "pip", "mousso", "pip", "mousso", "pip", "pip", "mousso", "pip", "pip", "mousso"], towers: 13 },
-  boulonTot: { order: ["pip", "boulon", "pip", "boulon", "mousso", "boulon", "pip", "mousso", "pip", "pip", "mousso", "pip"], towers: 12 },
-};
+  /** Équipe de départ sans Boulon. */
+  sansBoulon: { order: ["pip", "pip", "mousso", "pip", "mousso", "pip", "pip", "mousso", "pip", "pip", "mousso"], towers: 13 },
+  /** Équipe de départ, Boulon posé tôt. */
+  depart: { order: ["pip", "boulon", "pip", "boulon", "mousso", "boulon", "pip", "mousso", "pip", "pip", "mousso", "pip"], towers: 12 },
+} satisfies Record<string, Plan>;

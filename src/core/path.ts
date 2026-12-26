@@ -22,3 +22,14 @@ export function pointAt(path: Point[], dist: number): { x: number; y: number; dx
   }
   throw new Error("Chemin vide");
 }
+
+/** Distance sur le chemin du point le plus proche, au quart de case près. */
+export function nearestDistance(path: Point[], from: { x: number; y: number }): number {
+  let best = 0, bestGap = Infinity;
+  for (let d = 0; d <= pathLength(path); d += 0.25) {
+    const p = pointAt(path, d);
+    const gap = (p.x - from.x) ** 2 + (p.y - from.y) ** 2;
+    if (gap < bestGap) [best, bestGap] = [d, gap];
+  }
+  return best;
+}

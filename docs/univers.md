@@ -24,17 +24,29 @@ Un **Sans-Monde** (Pip) compte comme membre de n'importe quelle faction.
 
 ## Personnages et évolutions
 
-| Personnage | Faction | Rang | Forme 1 | Forme 2 (rang au-dessus) |
+L'évolution débloque la seconde branche d'améliorations (voir `regles.md`). Le personnage garde son rang.
+
+| Personnage | Faction | Rang | Branche 1 | Branche 2 (évolution) |
 |---|---|---|---|---|
-| Pip | Sans-Monde | Brut | Tir simple | Tireur de comètes : tirs explosifs |
-| Théière maudite | Bibelots | Brut | Jet bouillant | Ébouillanteuse : brûlure de zone |
-| Chaussette perdue | Bibelots | Brut | Rapide, en groupe | Reine des orphelines : invoque |
-| Parapluie rageur | Bibelots | Brut | Volant | Ouragan : repousse |
-| Chandelle | Bibelots | Brut | Soigne ses voisins | Grand chandelier : 5 flammes |
-| Mousso | Sylvemousse | Taillé | Ralentit | Mont Mousso : spores empoisonnées |
-| Maestro Grillon | Orphéons | Poli | Accélère les tours | Soliste de minuit : augmente aussi leurs dégâts |
-| Boulon | Rouagiers | Poli | Produit des Gravats | Canon tournesol : tire aussi |
-| Madame Minuit | Rouagiers | Gravé | Fige un ennemi | Heure zéro : fige une zone |
-| Nilo | Abyssaires | Gravé | Longue portée | Hôte des abysses : 4 lanternes autonomes |
+| Pip | Sans-Monde | Brut | Lance-pierre : rebonds | Tireur de comètes : tirs explosifs |
+| Théière maudite | Bibelots | Brut | Infusée : jet bouillant | Ébouillanteuse : brûlure de zone |
+| Chaussette perdue | Bibelots | Brut | Solitaire : plusieurs cibles | Reine des orphelines : invoque |
+| Parapluie rageur | Bibelots | Brut | Averse : bourrasques | Ouragan : repousse loin |
+| Chandelle | Bibelots | Brut | Veilleuse : brûle longtemps | Grand chandelier : 5 flammes |
+| Mousso | Sylvemousse | Taillé | Caillou mousse : ralentit | Mont Mousso : spores empoisonnées |
+| Coucou | Rouagiers | Taillé | Pendule : tir très rapide | Grande sonnerie : frappe tout autour |
+| Maestro Grillon | Orphéons | Poli | Violoniste : accélère les tours | Soliste de minuit : augmente aussi leurs dégâts |
+| Boulon | Rouagiers | Poli | Robot jardinier : produit des Gravats | Canon tournesol : tire aussi |
+| Madame Minuit | Rouagiers | Gravé | Horlogère : fige un ennemi | Heure zéro : fige une zone |
+| Nilo | Abyssaires | Gravé | Gardien du phare : longue portée | Hôte des abysses : 4 lanternes |
 
 Les rangs affichés sur les planches de `references/` datent d'avant cette échelle : ce tableau fait foi.
+
+## Thèmes et boss
+
+| Thème | Ennemis | Boss |
+|---|---|---|
+| 1. L'Île mal mâchée (tuto) | Théières, chaussettes, Ébouillanteuse | La Mâchoire : mord les tours, recrache des chaussettes |
+| 2. Le Grenier des orages | Parapluies volants, chandelles qui soignent, Ouragan | L'Œil : hypnotise la meilleure tour, ferme la paupière |
+
+Chaque boss est un morceau de Gloutombre. Le boss final du jeu sera Gloutombre lui-même, une fois ses morceaux vaincus.
