@@ -1,40 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { CONTENT } from "../src/content";
-import { pathLength, pointAt } from "../src/core/path";
-import { applyCommands, createGame, earlyBonus, step, TICKS_PER_SECOND } from "../src/core/sim";
-import type { Command, GameState } from "../src/core/types";
+import { CATALOG, contentOf } from "../src/content";
+import { applyCommands, createGame, earlyBonus, enemyPosition, step, TICKS_PER_SECOND } from "../src/core/sim";
+import type { Command, Enemy, GameState } from "../src/core/types";
 import { decide, PLANS } from "./bot";
 
-const game = () => createGame(CONTENT, 7);
+const CONTENT = contentOf("1-4");
+const team = (evolved = false) => Object.keys(CATALOG.towers).map((id) => ({ id, evolved }));
+const game = (evolved = false): GameState => createGame(CONTENT, team(evolved), 7);
+const rich = (evolved = false): GameState => ({ ...game(evolved), gravats: 100_000 });
 const advance = (state: GameState, seconds: number) => {
   for (let i = 0; i < seconds * TICKS_PER_SECOND; i++) state = step(CONTENT, state);
   return state;
 };
-const rich = (): GameState => ({ ...game(), gravats: 10_000 });
 const poser = (slot: number, tower: string): Command => ({ type: "poser", slot, tower });
-
-describe("données", () => {
-  it("le chemin suit la grille et ne passe sous aucun emplacement", () => {
-    const { path, slots, width, height } = CONTENT.map;
-    const cells = new Set<string>();
-    for (let d = 0; d <= pathLength(path); d++) {
-      const { x, y } = pointAt(path, d);
-      expect(x >= 0 && x < width && y >= 0 && y < height).toBe(true);
-      cells.add(`${x},${y}`);
-    }
-    expect(cells.size).toBe(pathLength(path) + 1);
-    for (const [x, y] of slots) expect(cells.has(`${x},${y}`)).toBe(false);
-    expect(new Set(slots.map(String)).size).toBe(slots.length);
-  });
-  it("15 vagues, 5 niveaux par tour, et un boss seulement à la fin", () => {
-    expect(CONTENT.waves).toHaveLength(15);
-    for (const tower of Object.values(CONTENT.towers)) expect(tower.levels).toHaveLength(5);
-    CONTENT.waves.forEach((wave, i) => {
-      for (const group of wave.groups) expect(CONTENT.enemies[group.enemy]).toBeDefined();
-      expect(wave.groups.some((g) => CONTENT.enemies[g.enemy]!.boss)).toBe(i === 14);
-    });
-  });
+const enemy = (id: number, type: string, dist: number, hp = 1000): Enemy => ({
+  id, type, dist, hp, maxHp: 1000, lane: 0, slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, freezeTicks: 0, immuneTicks: 0,
+  stunIn: 60, spitIn: 9999, shieldIn: 9999, shieldTicks: 0,
 });
+/** Une vague en cours avec ces ennemis, et une tour au niveau et sur la branche voulus à la dalle 2, près du début du chemin. */
+const duel = (type: string, level: number, path: 0 | 1, enemies: Enemy[]): GameState => {
+  let state: GameState = { ...rich(true), phase: "vague", wave: 1, enemies, nextId: 500 };
+  state = applyCommands(CONTENT, state, [poser(2, type)]);
+  const id = state.towers[0]!.id;
+  for (let i = 0; i < level; i++) state = applyCommands(CONTENT, state, [{ type: "ameliorer", id, path }]);
+  return state;
+};
+const lost = (state: GameState) => state.enemies.map((e) => 1000 - e.hp);
 
 describe("construction", () => {
   it("poser coûte des Gravats et occupe l'emplacement", () => {
@@ -42,21 +33,31 @@ describe("construction", () => {
     expect(state.towers).toHaveLength(1);
     expect(state.gravats).toBe(CONTENT.map.startGravats - 50);
   });
-  it("ignore les commandes impossibles", () => {
+  it("ignore les commandes impossibles, dont une tour hors de l'équipe", () => {
     const poor = { ...game(), gravats: 10 };
-    const state = applyCommands(CONTENT, poor, [poser(4, "pip"), poser(99, "pip"), poser(1, "inconnu"), { type: "ameliorer", id: 5 }]);
-    expect(state).toEqual(poor);
+    expect(applyCommands(CONTENT, poor, [poser(4, "pip"), poser(99, "pip"), poser(1, "inconnu"), { type: "ameliorer", id: 5 }])).toEqual(poor);
+    const alone = createGame(CONTENT, [{ id: "pip", evolved: false }], 1);
+    expect(applyCommands(CONTENT, alone, [poser(1, "mousso")]).towers).toHaveLength(0);
   });
   it("améliore jusqu'au niveau 5 et rend 70 % à la revente", () => {
     let state = applyCommands(CONTENT, rich(), [poser(4, "pip")]);
     const id = state.towers[0]!.id;
     for (let i = 0; i < 8; i++) state = applyCommands(CONTENT, state, [{ type: "ameliorer", id }]);
-    expect(state.towers[0]!.level).toBe(4);
+    expect(state.towers[0]).toMatchObject({ level: 4, path: 0 });
     const { invested } = state.towers[0]!;
-    expect(invested).toBe(CONTENT.towers.pip!.levels.reduce((sum, l) => sum + l.cost, 0));
     state = applyCommands(CONTENT, state, [{ type: "revendre", id }]);
-    expect(state.towers).toHaveLength(0);
-    expect(state.gravats).toBe(10_000 - invested + Math.floor(invested * 0.7));
+    expect(state.gravats).toBe(100_000 - invested + Math.floor(invested * 0.7));
+  });
+  it("la seconde branche demande un personnage évolué, et le choix est définitif", () => {
+    const upgrade = (state: GameState, path: 0 | 1) => applyCommands(CONTENT, state, [{ type: "ameliorer", id: state.towers[0]!.id, path }]);
+    let basic = upgrade(applyCommands(CONTENT, rich(), [poser(4, "pip")]), 0);
+    expect(upgrade(basic, 1).towers[0]!.level).toBe(1);
+    basic = upgrade(basic, 0);
+    expect(basic.towers[0]).toMatchObject({ level: 2, path: 0 });
+    let evolved = upgrade(applyCommands(CONTENT, rich(true), [poser(4, "pip")]), 1);
+    expect(evolved.towers[0]).toMatchObject({ level: 1, path: 0 });
+    evolved = upgrade(upgrade(evolved, 1), 0);
+    expect(evolved.towers[0]).toMatchObject({ level: 3, path: 1 });
   });
   it("limite Boulon à 3", () => {
     expect(applyCommands(CONTENT, rich(), [0, 1, 2, 3].map((s) => poser(s, "boulon"))).towers).toHaveLength(3);
@@ -64,31 +65,97 @@ describe("construction", () => {
 });
 
 describe("combat", () => {
-  it("Pip bat une théière et gagne ses Gravats", () => {
-    let state = step(CONTENT, game(), [poser(4, "pip"), poser(2, "pip"), { type: "lancerVague" }]);
-    state = advance(state, 20);
+  it("vaincre donne des Gravats", () => {
+    const state = advance(step(CONTENT, game(), [poser(4, "pip"), poser(2, "pip"), { type: "lancerVague" }]), 20);
     expect(state.kills).toBeGreaterThan(0);
     expect(state.gravats).toBe(CONTENT.map.startGravats - 100 + state.kills * CONTENT.enemies.theiere!.reward);
   });
-  it("Mousso ralentit", () => {
-    const start = step(CONTENT, game(), [{ type: "lancerVague" }]);
-    const slowed = advance(applyCommands(CONTENT, start, [poser(2, "mousso")]), 6);
-    expect(slowed.enemies[0]!.dist).toBeLessThan(advance(start, 6).enemies[0]!.dist);
+  it("Mousso ralentit au sol mais ne touche pas un volant", () => {
+    const state = advance(duel("mousso", 0, 0, [enemy(1, "theiere", 2), enemy(2, "parapluie", 2)]), 1);
+    expect(state.enemies[0]!.slow).toBeGreaterThan(0);
+    expect(lost(state)[1]).toBe(0);
   });
-  it("Boulon ne produit que pendant une vague", () => {
+  it("Boulon ne produit que pendant une vague ; le Canon tournesol produit et tire", () => {
     const state = applyCommands(CONTENT, game(), [poser(0, "boulon")]);
     expect(advance(state, 12).gravats).toBe(state.gravats);
-    expect(advance(step(CONTENT, state, [{ type: "lancerVague" }]), 6).gravats).toBe(state.gravats + 6);
+    const cannon = duel("boulon", 2, 1, [enemy(1, "chandelle", 2)]);
+    const after = advance(cannon, 5.5);
+    expect(after.gravats).toBeGreaterThan(cannon.gravats);
+    expect(lost(after)[0]).toBeGreaterThan(0);
   });
-  it("la Mâchoire met une tour hors service et recrache des chaussettes", () => {
-    let state: GameState = { ...rich(), wave: 14, prepTicks: 300 };
-    state = step(CONTENT, state, [poser(2, "pip"), { type: "lancerVague" }]);
-    let bitten = false;
-    for (let i = 0; i < 30 * 30; i++) {
+  it("la comète explose sur le groupe, le caillou non", () => {
+    const group = () => [enemy(1, "chaussette", 2.6), enemy(2, "chaussette", 2.3)];
+    const hitBoth = (path: 0 | 1) => {
+      let state = duel("pip", 2, path, group());
+      for (let i = 0; i < 60; i++) {
+        state = step(CONTENT, state);
+        if (state.events.some((e) => e.type === "touche")) break;
+      }
+      return lost(state).filter((n) => n > 0).length;
+    };
+    expect(hitBoth(1)).toBe(2);
+    expect(hitBoth(0)).toBe(1);
+  });
+  it("Chandelle brûle après le coup", () => {
+    let state = duel("chandelle", 0, 0, [enemy(1, "theiere", 2)]);
+    state = advance(state, 0.6);
+    state.towers = [];
+    expect(lost(advance(state, 1))[0]).toBeGreaterThan(lost(state)[0]!);
+  });
+  it("Minuit fige, puis l'ennemi résiste un moment", () => {
+    let state = duel("minuit", 4, 0, [enemy(1, "theiere", 1.5)]);
+    let frozen = 0;
+    for (let i = 0; i < 30 * 4; i++) {
+      const before = state.enemies[0]!.dist;
       state = step(CONTENT, state);
-      bitten ||= state.events.some((e) => e.type === "morsure") && state.towers[0]!.stun > 0;
+      if (state.enemies[0]!.dist === before) frozen++;
     }
-    expect(bitten).toBe(true);
+    expect(frozen).toBeGreaterThan(30);
+    expect(frozen).toBeLessThan(70);
+  });
+  it("Ouragan fait reculer", () => {
+    let state = duel("parapluie", 2, 1, [enemy(1, "theiere", 2)]);
+    const start = state.enemies[0]!.dist;
+    state = advance(state, 0.1);
+    expect(state.enemies[0]!.dist).toBeLessThan(start - 0.5);
+  });
+  it("Maestro accélère ses voisines, et la Reine envoie des orphelines", () => {
+    const alone = duel("pip", 0, 0, [enemy(1, "theiere", 1)]);
+    const helped = applyCommands(CONTENT, alone, [poser(3, "maestro")]);
+    helped.towers[1]!.level = 4;
+    expect(lost(advance(helped, 3))[0]).toBeGreaterThan(lost(advance(alone, 3))[0]!);
+    const queen = advance(duel("chaussette", 2, 1, [enemy(1, "theiere", 0)]), 3);
+    expect(lost(queen)[0]).toBeGreaterThan(0);
+  });
+  it("la chandelle ennemie soigne ses voisins, sans se cumuler", () => {
+    const heal = (healers: number) => {
+      const state: GameState = { ...rich(), phase: "vague", wave: 1, enemies: [enemy(1, "theiere", 3, 500), ...Array.from({ length: healers }, (_, i) => enemy(i + 2, "chandelle", 3))] };
+      return advance(state, 0.5).enemies[0]!.hp;
+    };
+    expect(heal(0)).toBe(500);
+    expect(heal(1)).toBeGreaterThan(500);
+    expect(heal(3)).toBeCloseTo(heal(1));
+  });
+});
+
+describe("boss", () => {
+  it("la Mâchoire met la tour la plus proche hors service", () => {
+    const state = advance(duel("pip", 0, 0, [enemy(1, "machoire", 1)]), 2.2);
+    expect(state.towers[0]!.stun).toBeGreaterThan(0);
+  });
+  it("l'Œil choisit la tour la plus chère et encaisse mieux paupière fermée", () => {
+    let state = applyCommands(CONTENT, duel("pip", 0, 0, [enemy(1, "oeil", 3)]), [poser(3, "nilo")]);
+    state = advance(state, 2.2);
+    expect(state.towers.find((t) => t.type === "nilo")!.stun).toBeGreaterThan(0);
+    expect(state.towers.find((t) => t.type === "pip")!.stun).toBe(0);
+    const damage = (shieldTicks: number) => lost(advance(duel("pip", 0, 0, [{ ...enemy(1, "oeil", 2), shieldTicks }]), 0.7))[0]!;
+    expect(damage(300)).toBeLessThan(damage(0) * 0.3);
+  });
+  it("un boss croque une partie du Noyau puis recommence le chemin", () => {
+    const state = advance({ ...rich(), phase: "vague", wave: 15, enemies: [enemy(1, "machoire", 29.9)] }, 1);
+    expect(state.coreHp).toBe(12);
+    expect(state.phase).toBe("vague");
+    expect(state.enemies.find((e) => e.id === 1)!.dist).toBeLessThan(1);
   });
 });
 
@@ -97,9 +164,7 @@ describe("déroulé", () => {
     expect(advance(game(), 60).wave).toBe(0);
     const between: GameState = { ...game(), wave: 1, prepTicks: 12 * TICKS_PER_SECOND };
     expect(earlyBonus(CONTENT, between)).toBe(24);
-    const waited = advance(between, 13);
-    expect(waited.wave).toBe(2);
-    expect(waited.gravats).toBe(between.gravats);
+    expect(advance(between, 13)).toMatchObject({ wave: 2, gravats: between.gravats });
   });
   it("sans défense, le Noyau tombe et la partie se fige", () => {
     let state = game();
@@ -108,10 +173,12 @@ describe("déroulé", () => {
     expect(step(CONTENT, state, [poser(1, "pip")])).toEqual({ ...state, events: [] });
   });
   it("step ne modifie pas l'état reçu", () => {
-    let state = game();
-    for (let i = 0; i < 1500; i++) state = step(CONTENT, state, decide(state, PLANS.mixte!));
+    let state = game(true);
+    for (let i = 0; i < 1500; i++) state = step(CONTENT, state, decide(CONTENT, state, { order: Object.keys(CATALOG.towers), towers: 12, path: 1 }));
     const before = structuredClone(state);
     step(CONTENT, state, [{ type: "lancerVague" }]);
     expect(state).toEqual(before);
+    expect(enemyPosition(CONTENT, { dist: 0, lane: 0 })).toMatchObject({ x: 0, y: 1 });
+    expect(PLANS.depart.order).toContain("boulon");
   });
 });

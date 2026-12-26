@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import units from "../data/units.json";
+import towers from "../data/towers.json";
+import { CATALOG } from "../src/content";
+import { pathLength, pointAt } from "../src/core/path";
+import { MODELS } from "../src/render/models";
+
+describe("données", () => {
+  it("chaque personnage a ses caractéristiques, deux branches et une source", () => {
+    expect(towers.map((t) => t.id).sort()).toEqual(units.map((u) => u.id).sort());
+    for (const tower of Object.values(CATALOG.towers)) {
+      expect(tower.base).toHaveLength(2);
+      expect(tower.paths).toHaveLength(2);
+      for (const path of tower.paths) expect(path.levels).toHaveLength(3);
+      expect(tower.sources.length).toBeGreaterThan(0);
+      // Pas encore de Runique ni de Primordial.
+      expect(["brut", "taille", "poli", "grave"]).toContain(tower.rarity);
+      expect(tower.sources.includes("gacha") && tower.rarity === "brut").toBe(false);
+      expect(MODELS[tower.id] && MODELS[`${tower.id}-2`], tower.id).toBeDefined();
+    }
+  });
+  it.each(CATALOG.levels.map((l) => [l.id, l] as const))("niveau %s : chemin, dalles, vagues et butin valides", (_, level) => {
+    const { path, slots, width, height } = level.map;
+    const cells = new Set<string>();
+    for (let d = 0; d <= pathLength(path); d++) {
+      const { x, y } = pointAt(path, d);
+      expect(x >= 0 && x < width && y >= 0 && y < height).toBe(true);
+      cells.add(`${x},${y}`);
+    }
+    expect(cells.size).toBe(pathLength(path) + 1);
+    for (const [x, y] of slots) {
+      expect(cells.has(`${x},${y}`), `dalle ${x},${y}`).toBe(false);
+      expect(x >= 0 && x < width && y >= 0 && y < height).toBe(true);
+    }
+    expect(new Set(slots.map(String)).size).toBe(slots.length);
+    for (const wave of level.waves) for (const group of wave.groups) expect(CATALOG.enemies[group.enemy]).toBeDefined();
+    for (const drop of level.drops) expect(drop.id === "colle" || CATALOG.towers[drop.id]?.sources.includes("histoire"), drop.id).toBe(true);
+    expect(CATALOG.themes.some((t) => t.id === level.theme)).toBe(true);
+  });
+  it("chaque thème finit par son propre boss, et tout butin d'histoire s'obtient quelque part", () => {
+    const bosses = CATALOG.themes.map((theme) => {
+      const levels = CATALOG.levels.filter((l) => l.theme === theme.id);
+      const found = levels.map((l) => l.waves.flatMap((w) => w.groups.map((g) => g.enemy)).filter((id) => CATALOG.enemies[id]!.boss));
+      expect(found.slice(0, -1).flat()).toEqual([]);
+      expect(found.at(-1)).toHaveLength(1);
+      return found.at(-1)![0];
+    });
+    expect(new Set(bosses).size).toBe(bosses.length);
+    const drops = new Set(CATALOG.levels.flatMap((l) => l.drops.map((d) => d.id)));
+    for (const t of Object.values(CATALOG.towers)) expect(drops.has(t.id)).toBe(t.sources.includes("histoire"));
+  });
+});

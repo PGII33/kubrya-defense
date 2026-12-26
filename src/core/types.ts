@@ -1,38 +1,66 @@
-import type { Nature } from "./rules";
+import type { Faction, Nature, Rarity, Role } from "./rules";
 
 export type TargetMode = "premier" | "solide" | "proche";
-export type AttackKind = "tir" | "onde" | "recolte";
+/** aura : aide les tours voisines. invocation : envoie des alliés sur le chemin. aucune : ne fait que récolter. */
+export type AttackKind = "tir" | "onde" | "aura" | "invocation" | "aucune";
+/** depart : possédé d'office. histoire : butin des niveaux. gacha : Invocation. */
+export type Source = "depart" | "histoire" | "gacha";
+/** Branche d'amélioration choisie au niveau 3 : 0 = d'origine, 1 = débloquée par l'évolution. */
+export type PathIndex = 0 | 1;
 
+export interface UnitDef {
+  id: string; name: string; short: string;
+  faction: Faction; rarity: Rarity; role: Role; nature: Nature;
+  sources: Source[]; lore: string;
+}
 export interface TowerLevel {
   cost: number;
   range: number;
   /** Secondes entre deux actions. */
   cooldown: number;
   damage?: number;
+  /** Ennemis visés à la fois. */
+  targets?: number;
   bounces?: number;
-  slow?: number;
-  slowTime?: number;
-  income?: number;
-  perk?: string;
+  /** Rayon d'explosion, en cases. */
+  splash?: number;
+  slow?: number; slowTime?: number;
+  /** Dégâts par seconde, sur la durée. */
+  burn?: number; burnTime?: number;
+  freeze?: number;
+  /** Recul, en cases. */
+  push?: number;
+  income?: number; incomeEvery?: number;
+  haste?: number; boost?: number;
+  /** Coups que porte chaque allié invoqué. */
+  hits?: number;
 }
-export interface TowerDef {
-  id: string;
-  name: string;
-  nature: Nature;
+export interface TowerPath { name: string; attack: AttackKind; summary: string; levels: TowerLevel[] }
+export interface TowerDef extends UnitDef {
   attack: AttackKind;
   max: number | null;
-  summary: string;
-  levels: TowerLevel[];
+  /** N'atteint pas les ennemis volants. */
+  groundOnly: boolean;
+  tag: string; summary: string;
+  /** Niveaux 1 et 2, communs aux deux branches. */
+  base: TowerLevel[];
+  /** Niveaux 3 à 5. */
+  paths: TowerPath[];
 }
 export interface BossDef {
-  biteEvery: number; biteRange: number; biteStun: number;
+  stunEvery: number; stunRange: number; stunTime: number; prey: "proche" | "forte";
   spitEvery: number; spitEnemy: string; spitCount: number;
+  /** 0 : pas de bouclier. */
+  shieldEvery: number; shieldTime: number;
 }
 export interface EnemyDef {
-  id: string; name: string; nature: Nature;
+  id: string; name: string; model: string; nature: Nature; note: string;
   hp: number; speed: number; reward: number; coreDamage: number;
-  /** Part du ralentissement ignorée, de 0 à 1. */
+  /** Part du ralentissement, du gel et du recul ignorée, de 0 à 1. */
   slowResist: number;
+  flying: boolean;
+  /** Part des points de vie rendue aux voisins chaque seconde. */
+  heal: number;
   boss: BossDef | null;
 }
 export interface WaveDef {
@@ -40,11 +68,31 @@ export interface WaveDef {
   groups: { enemy: string; count: number; interval: number; delay: number }[];
 }
 export interface MapDef {
-  id: string; name: string; width: number; height: number;
+  width: number; height: number;
   coreHp: number; startGravats: number; prepTime: number; earlyBonusPerSecond: number; sellRatio: number;
   path: [number, number][];
   slots: [number, number][];
 }
+export interface LevelDef {
+  id: string; theme: string; name: string; story: string;
+  prismes: number;
+  /** Butin d'une victoire : un personnage ou « colle ». */
+  drops: { id: string; weight: number }[];
+  map: MapDef; waves: WaveDef[];
+}
+export interface ThemeDef {
+  id: string; name: string; story: string;
+  sky: string[]; ground: string[]; road: string[]; soil: string[]; slot: string[];
+  decor: "foret" | "grenier"; sun: string; light: number;
+}
+/** Tout ce que contient le jeu. */
+export interface Catalog {
+  towers: Record<string, TowerDef>;
+  enemies: Record<string, EnemyDef>;
+  levels: LevelDef[];
+  themes: ThemeDef[];
+}
+/** Ce dont une partie a besoin. */
 export interface Content {
   towers: Record<string, TowerDef>;
   enemies: Record<string, EnemyDef>;
@@ -52,11 +100,13 @@ export interface Content {
   map: MapDef;
 }
 
+export interface TeamMember { id: string; evolved: boolean }
 export interface Tower {
   id: number; type: string; slot: number;
   /** De 0 à 4 ; affiché de 1 à 5. */
   level: number;
-  cooldown: number; stun: number; target: TargetMode; invested: number;
+  path: PathIndex;
+  cooldown: number; harvest: number; stun: number; target: TargetMode; invested: number;
 }
 export interface Enemy {
   id: number; type: string; hp: number; maxHp: number;
@@ -64,16 +114,24 @@ export interface Enemy {
   dist: number;
   /** Décalage constant pour que les ennemis ne se superposent pas. */
   lane: number;
-  slow: number; slowTicks: number; biteIn: number; spitIn: number;
+  slow: number; slowTicks: number;
+  burn: number; burnTicks: number;
+  freezeTicks: number;
+  /** Après un gel ou un recul, l'ennemi y résiste un moment : pas de blocage infini. */
+  immuneTicks: number;
+  stunIn: number; spitIn: number; shieldIn: number; shieldTicks: number;
 }
 export interface Projectile {
-  id: number; x: number; y: number; targetId: number;
-  damage: number; nature: Nature; bounces: number; hit: number[];
+  id: number; from: string; x: number; y: number; targetId: number;
+  damage: number; nature: Nature; level: TowerLevel; bounces: number; hit: number[];
 }
+/** Allié invoqué : remonte le chemin et frappe ce qu'il croise. */
+export interface Ally { id: number; dist: number; hits: number; damage: number; nature: Nature; hit: number[] }
 export type GameEvent =
   | { type: "touche" | "vaincu"; x: number; y: number; enemy: string; gain: number }
+  | { type: "explosion"; x: number; y: number; radius: number; from: string }
   | { type: "fuite"; damage: number }
-  | { type: "tir" | "onde" | "pose" | "amelioration" | "morsure"; tower: number }
+  | { type: "tir" | "onde" | "pose" | "amelioration" | "morsure" | "invocation"; tower: number }
   | { type: "recolte"; tower: number; gain: number }
   | { type: "vague"; wave: number; bonus: number };
 
@@ -81,19 +139,21 @@ export type Phase = "preparation" | "vague" | "victoire" | "defaite";
 /** État complet d'une partie : sérialisable en JSON. */
 export interface GameState {
   tick: number; rng: number; phase: Phase;
+  team: TeamMember[];
   /** Nombre de vagues lancées. */
   wave: number;
   /** Pas restants avant le lancement automatique ; -1 : attend le joueur. */
   prepTicks: number;
   gravats: number; coreHp: number; kills: number; nextId: number;
-  towers: Tower[]; enemies: Enemy[]; projectiles: Projectile[];
+  towers: Tower[]; enemies: Enemy[]; projectiles: Projectile[]; allies: Ally[];
   spawnQueue: { at: number; enemy: string; hp: number }[];
   /** Ce qui s'est passé pendant le dernier pas, pour l'affichage. */
   events: GameEvent[];
 }
 export type Command =
   | { type: "poser"; slot: number; tower: string }
-  | { type: "ameliorer"; id: number }
+  /** path n'est lu qu'au passage au niveau 3. */
+  | { type: "ameliorer"; id: number; path?: PathIndex }
   | { type: "revendre"; id: number }
   | { type: "cibler"; id: number; target: TargetMode }
   | { type: "lancerVague" };

@@ -1,8 +1,10 @@
 [
-  { "id": "theiere", "name": "Théière maudite", "nature": "dense", "hp": 42, "speed": 0.85, "reward": 8, "coreDamage": 1, "slowResist": 0, "boss": null },
-  { "id": "chaussette", "name": "Chaussette perdue", "nature": "creux", "hp": 17, "speed": 1.5, "reward": 4, "coreDamage": 1, "slowResist": 0, "boss": null },
-  {
-    "id": "machoire", "name": "Mâchoire de Gloutombre", "nature": "creux", "hp": 250, "speed": 0.45, "reward": 200, "coreDamage": 20, "slowResist": 0.6,
-    "boss": { "biteEvery": 6, "biteRange": 2.6, "biteStun": 4, "spitEvery": 7, "spitEnemy": "chaussette", "spitCount": 3 }
-  }
+  { "id": "theiere", "name": "Théière maudite", "model": "theiere", "nature": "dense", "hp": 42, "speed": 0.85, "reward": 8, "coreDamage": 1, "slowResist": 0, "note": "Lente et solide.", "flying": false, "heal": 0, "boss": null },
+  { "id": "chaussette", "name": "Chaussette perdue", "model": "chaussette", "nature": "creux", "hp": 17, "speed": 1.5, "reward": 4, "coreDamage": 1, "slowResist": 0, "note": "Rapide, toujours en groupe.", "flying": false, "heal": 0, "boss": null },
+  { "id": "parapluie", "name": "Parapluie rageur", "model": "parapluie", "nature": "vif", "hp": 30, "speed": 1.05, "reward": 7, "coreDamage": 1, "slowResist": 0, "note": "Vole : les effets au sol passent dessous.", "flying": true, "heal": 0, "boss": null },
+  { "id": "chandelle", "name": "Chandelle", "model": "chandelle", "nature": "creux", "hp": 48, "speed": 0.8, "reward": 10, "coreDamage": 1, "slowResist": 0, "note": "Soigne ses voisins. À éteindre en premier.", "flying": false, "heal": 0.05, "boss": null },
+  { "id": "ebouillanteuse", "name": "Ébouillanteuse", "model": "theiere-2", "nature": "dense", "hp": 330, "speed": 0.6, "reward": 60, "coreDamage": 4, "slowResist": 0.3, "note": "Élite : une théière qui a bien trop infusé.", "flying": false, "heal": 0, "boss": null },
+  { "id": "ouragan", "name": "Ouragan", "model": "parapluie-2", "nature": "vif", "hp": 260, "speed": 0.75, "reward": 60, "coreDamage": 4, "slowResist": 0.3, "note": "Élite volante.", "flying": true, "heal": 0, "boss": null },
+  { "id": "machoire", "name": "Mâchoire de Gloutombre", "model": "machoire", "nature": "creux", "hp": 250, "speed": 0.45, "reward": 200, "coreDamage": 8, "slowResist": 0.6, "note": "Mord les tours proches et recrache des chaussettes.", "flying": false, "heal": 0, "boss": { "stunEvery": 6, "stunRange": 2.6, "stunTime": 4, "prey": "proche", "spitEvery": 7, "spitEnemy": "chaussette", "spitCount": 3, "shieldEvery": 0, "shieldTime": 0 } },
+  { "id": "oeil", "name": "Œil de Gloutombre", "model": "oeil", "nature": "dense", "hp": 260, "speed": 0.45, "reward": 250, "coreDamage": 8, "slowResist": 0.6, "note": "Hypnotise ta meilleure tour. Presque invincible quand il ferme la paupière.", "flying": false, "heal": 0, "boss": { "stunEvery": 8, "stunRange": 4, "stunTime": 4, "prey": "forte", "spitEvery": 9, "spitEnemy": "parapluie", "spitCount": 2, "shieldEvery": 7, "shieldTime": 2 } }
 ]
