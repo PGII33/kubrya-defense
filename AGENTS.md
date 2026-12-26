@@ -1,0 +1,19 @@
+# Consignes pour les agents
+
+Kubrya Defense : tower defense gacha coopératif en voxel, dans le navigateur (mobile et PC), entre amis.
+Réponds en français. Lis `docs/univers.md` et `docs/regles.md` avant de toucher au jeu.
+
+## Règles
+- Univers original : personnages, noms, cartes, sons et interface sont créés pour ce jeu.
+- `src/core/` contient les règles : fonctions pures et déterministes, sans DOM, Three.js, horloge ni `Math.random`
+  (l'aléatoire vient d'une graine). Ce code devra tourner tel quel sur un serveur.
+- `src/render/` affiche l'état du jeu et ne décide d'aucune règle.
+- Personnages, ennemis, vagues et cartes sont décrits dans `data/`, en JSON.
+- Un modèle voxel = un `InstancedMesh`. Objectif : 60 images/s sur PC, 30 sur un téléphone moyen.
+- Interface tactile d'abord : boutons d'au moins 44 px, portrait et paysage.
+- Une étape à la fois (`docs/etapes.md`). Ne commence pas la suivante sans validation de Micky.
+
+## Commandes
+`nix develop` puis `npm install`, `npm run dev`, `npm test`, `npm run build`.
+
+Avant de dire qu'une tâche est finie : tests, build, et essai réel du jeu.

@@ -1,0 +1,6 @@
+[
+  { "id": "pip", "name": "Pip", "faction": "sans-monde", "rarity": "brut", "role": "degats", "nature": "vif", "evolvesTo": "pip-cometes" },
+  { "id": "pip-cometes", "name": "Tireur de comètes", "faction": "sans-monde", "rarity": "taille", "role": "degats", "nature": "vif", "evolvesTo": null },
+  { "id": "theiere", "name": "Théière maudite", "faction": "bibelots", "rarity": "brut", "role": "degats", "nature": "dense", "evolvesTo": "ebouillanteuse" },
+  { "id": "ebouillanteuse", "name": "Ébouillanteuse", "faction": "bibelots", "rarity": "taille", "role": "degats", "nature": "dense", "evolvesTo": null }
+]
