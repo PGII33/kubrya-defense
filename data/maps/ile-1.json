@@ -1,0 +1,7 @@
+{
+  "id": "ile-1", "name": "L'Île mal mâchée",
+  "width": 12, "height": 8,
+  "coreHp": 20, "startGravats": 170, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7,
+  "path": [[0, 1], [9, 1], [9, 4], [2, 4], [2, 6], [11, 6]],
+  "slots": [[3, 0], [7, 0], [2, 2], [4, 3], [6, 2], [8, 3], [10, 2], [1, 5], [4, 5], [6, 5], [8, 5], [10, 4], [5, 7], [8, 7]]
+}

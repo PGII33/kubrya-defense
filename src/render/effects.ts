@@ -1,0 +1,73 @@
+import { BoxGeometry, Color, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, Scene } from "three";
+
+interface Particle { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; size: number; gravity: number }
+const MAX = 420;
+
+/** Petits cubes éphémères, tous dessinés en un seul appel. */
+export class Effects {
+  private particles: (Particle | null)[] = Array(MAX).fill(null);
+  private next = 0;
+  private mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial(), MAX);
+  private matrix = new Matrix4();
+  private color = new Color();
+
+  constructor(scene: Scene) {
+    this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    this.mesh.frustumCulled = false;
+    this.matrix.makeScale(0, 0, 0);
+    for (let i = 0; i < MAX; i++) {
+      this.mesh.setMatrixAt(i, this.matrix);
+      this.mesh.setColorAt(i, this.color);
+    }
+    scene.add(this.mesh);
+  }
+
+  private add(color: string, particle: Particle) {
+    this.particles[this.next] = particle;
+    this.mesh.setColorAt(this.next, this.color.set(color));
+    this.mesh.instanceColor!.needsUpdate = true;
+    this.next = (this.next + 1) % MAX;
+  }
+
+  burst(x: number, y: number, z: number, colors: string[], count: number, force = 1.6, size = 0.09) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = force * (0.4 + Math.random() * 0.6);
+      const life = 0.35 + Math.random() * 0.35;
+      this.add(colors[i % colors.length]!, {
+        x, y, z, vx: Math.cos(angle) * speed, vz: Math.sin(angle) * speed, vy: force * (0.8 + Math.random()),
+        life, max: life, size: size * (0.7 + Math.random() * 0.6), gravity: 7,
+      });
+    }
+  }
+
+  /** Anneau de spores qui s'étend jusqu'à la portée réelle de l'onde. */
+  ring(x: number, y: number, z: number, radius: number, colors: string[]) {
+    const count = Math.round(12 + radius * 4);
+    const life = 0.45;
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2;
+      this.add(colors[i % colors.length]!, {
+        x, y, z, vx: (Math.cos(angle) * radius) / life, vz: (Math.sin(angle) * radius) / life, vy: 0, life, max: life, size: 0.12, gravity: 0,
+      });
+    }
+  }
+
+  update(dt: number) {
+    let changed = false;
+    this.particles.forEach((p, i) => {
+      if (!p) return;
+      changed = true;
+      p.life -= dt;
+      p.vy -= p.gravity * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      const size = p.life > 0 ? p.size * Math.min(1, (p.life / p.max) * 2) : 0;
+      this.matrix.makeScale(size, size, size).setPosition(p.x, p.y, p.z);
+      this.mesh.setMatrixAt(i, this.matrix);
+      if (p.life <= 0) this.particles[i] = null;
+    });
+    if (changed) this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
