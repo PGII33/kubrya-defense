@@ -222,6 +222,7 @@ export class View {
     const parts = (type === "machoire" ? ["machoire-bas", "machoire-haut"] : [type]).map((id) => meshOf(MODELS[id]!));
     const group = new Group();
     group.add(...parts);
+    if (parts[1]) parts[1].position.y = 1;
     return { group, parts, flash: 0, action: 0, level: 0 };
   }
 
@@ -351,7 +352,7 @@ export class View {
     } else actor.group.rotation.z = Math.sin(dist * 9 + enemy.id) * 0.11;
     for (const part of actor.parts) {
       part.material.emissive.set("#ffffff").multiplyScalar(actor.flash * 0.55);
-      part.material.color.set(enemy.slowTicks > 0 ? "#b4e37d" : "#ffffff");
+      part.material.color.set(enemy.slowTicks > 0 ? (enemy.type === "machoire" ? "#d3efc0" : "#b4e37d") : "#ffffff");
     }
   }
 

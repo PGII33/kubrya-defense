@@ -5,4 +5,5 @@
 3. **Progression** : comptes, PostgreSQL, Prismes, gacha, capture, collection, évolutions.
 4. **Contenu** : autres personnages, cartes, boss, équilibrage.
 
-État : base du projet en place, étape 1 à faire.
+État : étape 1 jouable, à valider par Micky avant de commencer l'étape 2.
+Équilibrage : des robots jouent des parties entières dans `tests/balance.test.ts` (équipes décrites dans `tests/bot.ts`).
