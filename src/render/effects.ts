@@ -42,15 +42,19 @@ export class Effects {
   }
 
   /** Anneau de spores qui s'étend jusqu'à la portée réelle de l'onde. */
-  ring(x: number, y: number, z: number, radius: number, colors: string[]) {
+  ring(x: number, y: number, z: number, radius: number, colors: string[], life = 0.45) {
     const count = Math.round(12 + radius * 4);
-    const life = 0.45;
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * Math.PI * 2;
       this.add(colors[i % colors.length]!, {
         x, y, z, vx: (Math.cos(angle) * radius) / life, vz: (Math.sin(angle) * radius) / life, vy: 0, life, max: life, size: 0.12, gravity: 0,
       });
     }
+  }
+
+  clear() {
+    for (const particle of this.particles) if (particle) particle.life = 0;
+    this.update(0);
   }
 
   update(dt: number) {

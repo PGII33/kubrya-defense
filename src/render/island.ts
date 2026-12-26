@@ -1,4 +1,4 @@
-import type { MapDef } from "../core/types";
+import type { MapDef, ThemeDef } from "../core/types";
 import { pathLength, pointAt } from "../core/path";
 import { ball, bakeModel, type VoxelBox, type VoxelModel } from "./voxel";
 
@@ -6,7 +6,7 @@ import { ball, bakeModel, type VoxelBox, type VoxelModel } from "./voxel";
 const N = 4;
 
 /** Construit l'île entière en un seul modèle, à partir de la carte. Le dessus de l'herbe est à y = 0. */
-export function bakeIsland(map: MapDef): VoxelModel {
+export function bakeIsland(map: MapDef, theme: ThemeDef): VoxelModel {
   const boxes: VoxelBox[] = [];
   const noise = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
   // Une case (x, y) occupe les voxels de x*N - 1 à x*N + 2.
@@ -24,16 +24,18 @@ export function bakeIsland(map: MapDef): VoxelModel {
     for (let y = -1; y <= map.height; y++) {
       const edge = x < 0 || y < 0 || x === map.width || y === map.height;
       if (road.has(key(x, y))) {
-        boxes.push(cell(x, y, -3, -2, (x + y) % 2 ? "#dcbf87" : "#d4b57c"));
+        boxes.push(cell(x, y, -3, -2, theme.road[(x + y) & 1]!));
         continue;
       }
       // Bords grignotés : Gloutombre est passé par là.
       if (edge && noise(x, y) < 0.42) continue;
-      boxes.push(cell(x, y, -3, -1, (x + y) % 2 ? "#74b45c" : "#6cab56"));
+      boxes.push(cell(x, y, -3, -1, theme.ground[(x + y) & 1]!));
       const roll = noise(x + 31, y + 17);
       if (slots.has(key(x, y))) {
-        boxes.push(cell(x, y, 0, 0, "#8d93a6"));
-        boxes.push([x * N, x * N + 1, 0, 0, y * N, y * N + 1, "#a9afc0"]);
+        boxes.push(cell(x, y, 0, 0, theme.slot[0]!));
+        boxes.push([x * N, x * N + 1, 0, 0, y * N, y * N + 1, theme.slot[1]!]);
+      } else if (theme.decor === "grenier") {
+        boxes.push(...clutter(x * N, y * N, roll, x < 0 || y < 0));
       } else if ((x < 0 || y < 0) && roll < 0.6) {
         // Arbres seulement au fond, dans les deux orientations : ils ne cachent ni dalle ni ennemi.
         const [vx, vz] = [x * N, y * N];
@@ -56,9 +58,19 @@ export function bakeIsland(map: MapDef): VoxelModel {
         boxes.push([x, x + 1, y0, y1, z, z + 1, color]);
       }
   };
-  layer(0, -5, -4, "#94704f");
-  layer(3, -8, -6, "#7d5c44");
-  layer(7, -11, -9, "#6b4e40");
-  layer(12, -14, -12, "#58413a");
+  layer(0, -5, -4, theme.soil[0]!);
+  layer(3, -8, -6, theme.soil[1]!);
+  layer(7, -11, -9, theme.soil[2]!);
+  layer(12, -14, -12, theme.soil[3]!);
   return bakeModel(boxes, 1 / N, true);
+}
+
+/** Bric-à-brac du grenier : malles, livres et armoires. Le haut mobilier reste au fond pour ne rien cacher. */
+function clutter(x: number, z: number, roll: number, back: boolean): VoxelBox[] {
+  if (back && roll < 0.22) return [[x - 1, x + 2, 0, 7, z, z + 1, "#5d3b2c"], [x, x, 1, 6, z + 2, z + 2, "#7b523b"], [x + 1, x + 1, 1, 6, z + 2, z + 2, "#7b523b"], [x - 1, x + 2, 8, 8, z, z + 2, "#432a22"]];
+  if (back && roll < 0.42) return [[x, x, 0, 6, z, z, "#c9a24a"], [x - 1, x + 1, 7, 8, z - 1, z + 1, "#f2d58b"]];
+  if (roll < 0.12) return [[x, x + 1, 0, 1, z, z + 1, "#7b5a8a"], [x, x + 1, 1, 1, z, z, "#a587b5"]];
+  if (roll < 0.26) return [[x, x + 1, 0, 0, z, z, "#4f7a8f"], [x, x + 1, 1, 1, z, z, "#c98a4a"]];
+  if (roll < 0.36) return [[x + 1, x + 1, 0, 0, z, z, "#f2d58b"]];
+  return [];
 }
