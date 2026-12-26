@@ -6,6 +6,7 @@
     "story": "Cinq théières, un Noyau, et toi. Ça devrait aller.",
     "prismes": 60,
     "drops": [ { "id": "pip", "weight": 45 }, { "id": "theiere", "weight": 45 }, { "id": "colle", "weight": 10 } ],
+    "emblem": "theiere",
     "map": { "width": 10, "height": 6, "coreHp": 20, "startGravats": 150, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 7, 1 ], [ 7, 4 ], [ 2, 4 ] ], "slots": [ [ 2, 0 ], [ 5, 0 ], [ 1, 2 ], [ 3, 2 ], [ 5, 3 ], [ 6, 2 ], [ 8, 2 ], [ 4, 5 ], [ 6, 5 ] ] },
     "waves": [
       { "hp": 1, "groups": [ { "enemy": "theiere", "count": 5, "interval": 2, "delay": 0 } ] },
@@ -23,6 +24,7 @@
     "story": "Elles sont rapides, nombreuses, et dépareillées.",
     "prismes": 70,
     "drops": [ { "id": "pip", "weight": 35 }, { "id": "chaussette", "weight": 50 }, { "id": "colle", "weight": 15 } ],
+    "emblem": "chaussette",
     "map": { "width": 11, "height": 7, "coreHp": 20, "startGravats": 160, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 3 ], [ 3, 3 ], [ 3, 1 ], [ 8, 1 ], [ 8, 5 ], [ 1, 5 ] ], "slots": [ [ 2, 1 ], [ 4, 3 ], [ 5, 2 ], [ 7, 2 ], [ 7, 4 ], [ 5, 4 ], [ 2, 4 ], [ 9, 3 ], [ 6, 0 ], [ 4, 6 ] ] },
     "waves": [
       { "hp": 1, "groups": [ { "enemy": "chaussette", "count": 8, "interval": 0.9, "delay": 0 } ] },
@@ -42,6 +44,7 @@
     "story": "Quelqu'un a invité l'Ébouillanteuse. Elle n'aime pas attendre.",
     "prismes": 85,
     "drops": [ { "id": "pip", "weight": 30 }, { "id": "theiere", "weight": 30 }, { "id": "chaussette", "weight": 25 }, { "id": "colle", "weight": 15 } ],
+    "emblem": "ebouillanteuse",
     "map": { "width": 12, "height": 7, "coreHp": 20, "startGravats": 165, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 5 ], [ 2, 5 ], [ 2, 1 ], [ 6, 1 ], [ 6, 5 ], [ 10, 5 ], [ 10, 1 ] ], "slots": [ [ 1, 3 ], [ 3, 3 ], [ 4, 2 ], [ 5, 4 ], [ 7, 2 ], [ 7, 4 ], [ 8, 3 ], [ 9, 4 ], [ 9, 2 ], [ 11, 3 ], [ 4, 0 ], [ 8, 6 ] ] },
     "waves": [
       { "hp": 1, "groups": [ { "enemy": "theiere", "count": 6, "interval": 1.8, "delay": 0 } ] },
@@ -63,6 +66,7 @@
     "story": "Elle a déjà goûté cette île. Elle est revenue pour le dessert.",
     "prismes": 130,
     "drops": [ { "id": "pip", "weight": 25 }, { "id": "theiere", "weight": 25 }, { "id": "chaussette", "weight": 25 }, { "id": "coucou", "weight": 10 }, { "id": "colle", "weight": 15 } ],
+    "emblem": "machoire",
     "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 170, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 9, 1 ], [ 9, 4 ], [ 2, 4 ], [ 2, 6 ], [ 11, 6 ] ], "slots": [ [ 3, 0 ], [ 7, 0 ], [ 2, 2 ], [ 4, 3 ], [ 6, 2 ], [ 8, 3 ], [ 10, 2 ], [ 1, 5 ], [ 4, 5 ], [ 6, 5 ], [ 8, 5 ], [ 10, 4 ], [ 5, 7 ], [ 8, 7 ] ] },
     "waves": [
       { "hp": 1, "groups": [ { "enemy": "theiere", "count": 5, "interval": 2, "delay": 0 } ] },
@@ -89,6 +93,7 @@
     "story": "Des parapluies ouverts à l'intérieur. Le malheur assuré.",
     "prismes": 100,
     "drops": [ { "id": "pip", "weight": 15 }, { "id": "parapluie", "weight": 65 }, { "id": "colle", "weight": 20 } ],
+    "emblem": "parapluie",
     "map": { "width": 11, "height": 7, "coreHp": 20, "startGravats": 175, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 9, 1 ], [ 9, 3 ], [ 1, 3 ], [ 1, 5 ], [ 10, 5 ] ], "slots": [ [ 2, 2 ], [ 4, 2 ], [ 6, 2 ], [ 8, 2 ], [ 3, 4 ], [ 5, 4 ], [ 7, 4 ], [ 9, 4 ], [ 3, 0 ], [ 10, 2 ], [ 5, 6 ], [ 0, 4 ] ] },
     "waves": [
       { "hp": 1.2, "groups": [ { "enemy": "parapluie", "count": 6, "interval": 1.6, "delay": 0 } ] },
@@ -108,6 +113,7 @@
     "story": "Elles se tiennent chaud, elles se soignent, elles avancent.",
     "prismes": 115,
     "drops": [ { "id": "parapluie", "weight": 20 }, { "id": "chandelle", "weight": 60 }, { "id": "colle", "weight": 20 } ],
+    "emblem": "chandelle",
     "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 180, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 6 ], [ 4, 6 ], [ 4, 1 ], [ 8, 1 ], [ 8, 6 ], [ 11, 6 ] ], "slots": [ [ 2, 5 ], [ 3, 4 ], [ 3, 2 ], [ 5, 3 ], [ 5, 5 ], [ 6, 2 ], [ 6, 4 ], [ 7, 3 ], [ 7, 5 ], [ 9, 2 ], [ 9, 4 ], [ 10, 5 ], [ 2, 7 ], [ 6, 0 ] ] },
     "waves": [
       { "hp": 1.1, "groups": [ { "enemy": "chandelle", "count": 5, "interval": 1.8, "delay": 0 } ] },
@@ -129,6 +135,7 @@
     "story": "Fermez cette fenêtre. Fermez-la MAINTENANT.",
     "prismes": 130,
     "drops": [ { "id": "pip", "weight": 15 }, { "id": "parapluie", "weight": 35 }, { "id": "chandelle", "weight": 30 }, { "id": "colle", "weight": 20 } ],
+    "emblem": "ouragan",
     "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 185, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 5, 1 ], [ 5, 4 ], [ 2, 4 ], [ 2, 6 ], [ 9, 6 ], [ 9, 2 ], [ 11, 2 ] ], "slots": [ [ 3, 0 ], [ 3, 2 ], [ 4, 3 ], [ 6, 2 ], [ 6, 4 ], [ 3, 5 ], [ 4, 5 ], [ 6, 5 ], [ 8, 5 ], [ 8, 3 ], [ 10, 3 ], [ 10, 5 ], [ 1, 5 ], [ 7, 7 ] ] },
     "waves": [
       { "hp": 1.1, "groups": [ { "enemy": "parapluie", "count": 7, "interval": 1.4, "delay": 0 } ] },
@@ -152,6 +159,7 @@
     "story": "Il a roulé jusqu'au grenier. Il te voit. Il n'aime pas ce qu'il voit.",
     "prismes": 170,
     "drops": [ { "id": "pip", "weight": 15 }, { "id": "parapluie", "weight": 25 }, { "id": "chandelle", "weight": 30 }, { "id": "coucou", "weight": 12 }, { "id": "colle", "weight": 18 } ],
+    "emblem": "oeil",
     "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 190, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 3 ], [ 2, 3 ], [ 2, 1 ], [ 9, 1 ], [ 9, 6 ], [ 4, 6 ], [ 4, 3 ], [ 7, 3 ] ], "slots": [ [ 1, 2 ], [ 3, 2 ], [ 5, 2 ], [ 7, 2 ], [ 3, 4 ], [ 5, 4 ], [ 7, 5 ], [ 8, 3 ], [ 10, 3 ], [ 10, 5 ], [ 6, 4 ], [ 3, 6 ], [ 5, 0 ], [ 6, 7 ] ] },
     "waves": [
       { "hp": 1.1, "groups": [ { "enemy": "parapluie", "count": 6, "interval": 1.5, "delay": 0 } ] },

@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, Color, DirectionalLight, DoubleSide, DynamicDrawUsage, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
+  Box3, BoxGeometry, Color, DirectionalLight, DoubleSide, DynamicDrawUsage, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
   MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, RingGeometry, Scene, Vector3, WebGLRenderer,
 } from "three";
 import { pathLength, pointAt } from "../core/path";
@@ -138,9 +138,13 @@ export class View {
       const actor = this.actor(id);
       actor.group.rotation.y = 0.45;
       scene.add(actor.group);
-      const boss = id in PARTS;
-      camera.position.set(0, boss ? 1.6 : 0.9, boss ? 4.6 : 2.6);
-      camera.lookAt(0, boss ? 0.85 : 0.5, 0);
+      // Cadre selon la taille réelle du modèle.
+      const box = new Box3().setFromObject(actor.group);
+      const size = box.getSize(new Vector3());
+      const center = box.getCenter(new Vector3());
+      const distance = Math.max(size.y, Math.hypot(size.x, size.z) * 0.85) * 2.25 + size.z / 2;
+      camera.position.set(center.x, center.y + distance * 0.16, center.z + distance);
+      camera.lookAt(center);
       this.renderer.render(scene, camera);
       result[id] = this.canvas.toDataURL();
       scene.remove(actor.group);
@@ -155,8 +159,10 @@ export class View {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    const portrait = stage.height > stage.width;
     const { width, height } = this.content.map;
+    // Le sens qui montre l'île en plus grand, en tenant compte de la perspective.
+    const fit = (across: number, deep: number) => Math.min(stage.width / across, stage.height / (deep * 0.95));
+    const portrait = fit(height, width) > fit(width, height);
     const [hw, hd] = [width / 2 + 0.35, height / 2 + 0.35];
     const corners = [-hw, hw].flatMap((x) => [-hd, hd].flatMap((z) => [-0.4, 0.7].map((y) => new Vector3(x, y, z))));
     const tilt = portrait ? 1.08 : 0.98;
@@ -264,7 +270,7 @@ export class View {
     if (type === "machoire") parts[1]!.position.y = 1;
     if (type === "oeil") {
       parts[1]!.position.y = 0.74;
-      parts[1]!.rotation.x = -1.35;
+      parts[1]!.rotation.x = -2;
     }
     return { group, parts, flash: 0, action: 0, level: 0, type };
   }
@@ -406,7 +412,7 @@ export class View {
       actor.parts[1]!.rotation.x = -gape * 0.5;
     } else if (enemy.type === "oeil") {
       // Paupière ouverte : repliée derrière l'œil. Fermée : elle couvre tout l'avant.
-      const goal = enemy.shieldTicks > 0 ? 0 : -1.35 - Math.sin(this.time * 2) * 0.05;
+      const goal = enemy.shieldTicks > 0 ? 0 : -2 - Math.sin(this.time * 2) * 0.05;
       actor.parts[1]!.rotation.x += (goal - actor.parts[1]!.rotation.x) * Math.min(1, dt * 14);
       actor.group.rotation.z = Math.sin(dist * 5) * 0.07;
     } else if (enemy.type === "chaussette") {

@@ -16,4 +16,8 @@ Réponds en français. Lis `docs/univers.md` et `docs/regles.md` avant de touche
 ## Commandes
 `nix develop` puis `npm install`, `npm run dev`, `npm test`, `npm run build`.
 
+## Versions
+Avant de fusionner un changement visible en jeu : augmente la version de `package.json` et complète `CHANGELOG.md`, qui décrit la convention.
+Une sauvegarde existante doit rester lisible : si `Profile` (`src/core/profile.ts`) change, adapte `parseProfile` et ses tests.
+
 Avant de dire qu'une tâche est finie : tests, build, et essai réel du jeu.

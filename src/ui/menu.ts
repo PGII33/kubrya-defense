@@ -1,0 +1,197 @@
+import {
+  canEvolve, COPIES_TO_EVOLVE, evolve, EVOLVE_COLLE, gachaPool, gachaRates, isUnlocked, PITY, pull, PULL_COST, TEAM_SIZE, toggleTeam, type Gain, type Profile,
+} from "../core/profile";
+import { levelsOf } from "../core/sim";
+import type { Catalog, LevelDef, PathIndex, TowerDef } from "../core/types";
+import { FACTION, hint, RARITY, ROLE, statsOf, strongAgainst } from "./labels";
+import { closeSheet, openSheet } from "./sheet";
+
+type Tab = "histoire" | "tours" | "invocation";
+const TABS: [Tab, string][] = [["histoire", "Histoire"], ["tours", "Tours"], ["invocation", "Invocation"]];
+
+export interface MenuActions {
+  play(levelId: string): void;
+  change(profile: Profile): void;
+}
+
+/** Menus entre les parties. Toute la progression passe par les fonctions de core/profile. */
+export class Menu {
+  private root = document.querySelector<HTMLElement>("#menu")!;
+  private tab: Tab = "histoire";
+  private profile!: Profile;
+
+  constructor(private catalog: Catalog, private faces: Record<string, string>, private actions: MenuActions) {
+    this.root.addEventListener("click", (event) => {
+      const node = (event.target as Element).closest<HTMLElement>("[data-go]");
+      if (!node || node.getAttribute("aria-disabled") === "true") return;
+      const { go, arg } = node.dataset;
+      if (go === "tab") this.open(arg as Tab);
+      else if (go === "level") this.levelSheet(this.catalog.levels.find((l) => l.id === arg)!);
+      else if (go === "unit") this.unitSheet(this.catalog.towers[arg!]!);
+      else if (go === "pull") this.pull(Number(arg) as 1 | 10);
+    });
+  }
+
+  show(profile: Profile, tab: Tab = this.tab) {
+    this.profile = profile;
+    this.root.hidden = false;
+    this.open(tab);
+  }
+  hide() {
+    this.root.hidden = true;
+  }
+  private open(tab: Tab) {
+    const same = tab === this.tab;
+    const scroll = this.root.querySelector("main")?.scrollTop ?? 0;
+    this.tab = tab;
+    const body = { histoire: () => this.story(), tours: () => this.units(), invocation: () => this.gacha() }[tab]();
+    const ready = Object.keys(this.profile.units).some((id) => canEvolve(this.catalog, this.profile, id));
+    this.root.innerHTML = `<header><h1>Kubrya Defense</h1><div class="purse"><span class="gem" aria-label="${this.profile.prismes} Prismes">${this.profile.prismes}</span><span class="glue" aria-label="${this.profile.colle} pots de Colle">${this.profile.colle}</span></div></header>
+      <nav aria-label="Menus">${TABS.map(([id, label]) => `<button data-go="tab" data-arg="${id}"${id === tab ? ' aria-current="page"' : ""}>${label}${id === "tours" && ready ? '<i class="dot" title="Évolution disponible"></i>' : ""}</button>`).join("")}</nav>
+      <main tabindex="-1">${body}</main>`;
+    this.root.querySelector("main")!.scrollTop = same ? scroll : 0;
+  }
+  private update(profile: Profile) {
+    this.profile = profile;
+    this.actions.change(profile);
+    this.open(this.tab);
+  }
+
+  // Histoire
+  private story(): string {
+    return `<div class="themes">${this.catalog.themes.map((theme) => {
+      const levels = this.catalog.levels.filter((l) => l.theme === theme.id);
+      const open = isUnlocked(this.catalog, this.profile, levels[0]!.id);
+      return `<section class="theme" style="--sky:linear-gradient(${theme.sky.join(",")});--ground:${theme.ground[0]};--soil:${theme.soil[0]}">
+        <div class="band"><h2>${theme.name}</h2><p>${open ? theme.story : "Bats le boss précédent pour y monter."}</p></div>
+        <ol>${levels.map((level) => this.levelRow(level)).join("")}</ol></section>`;
+    }).join("")}</div><p class="version">Version ${__VERSION__}. Ta progression est gardée dans ce navigateur.</p>`;
+  }
+  private foes(level: LevelDef): string[] {
+    return [...new Set(level.waves.flatMap((w) => w.groups.map((g) => g.enemy)))];
+  }
+  private levelRow(level: LevelDef): string {
+    const open = isUnlocked(this.catalog, this.profile, level.id);
+    const best = this.profile.cleared[level.id];
+    const status = !open ? "Verrouillé" : best === undefined ? `${level.waves.length} vagues` : best >= level.map.coreHp ? "Parfait" : `Gagné, Noyau ${best} / ${level.map.coreHp}`;
+    return `<li><button class="level${best === undefined ? "" : " won"}" data-go="level" data-arg="${level.id}" aria-disabled="${!open}">
+      <b class="num">${level.id}</b><span class="what"><strong>${level.name}</strong><small>${status}</small></span>
+      <img src="${this.faces[this.catalog.enemies[level.emblem]!.model]}" alt="" class="${open ? "" : "shadow"}" /></button></li>`;
+  }
+  private levelSheet(level: LevelDef) {
+    const foes = this.foes(level).map((id) => {
+      const def = this.catalog.enemies[id]!;
+      return `<li><img src="${this.faces[def.model]}" alt="" /><div><b>${def.name}</b><span>${def.note}</span></div></li>`;
+    }).join("");
+    const total = level.drops.reduce((sum, d) => sum + d.weight, 0);
+    const drops = level.drops.map((d) => {
+      const unit = this.catalog.towers[d.id];
+      const known = unit && d.id in this.profile.units;
+      return `<li>${unit ? `<img src="${this.faces[d.id]}" alt="" class="${known ? "" : "shadow"}" />` : `<i class="glue big"></i>`}<span>${unit ? (known ? unit.short : "???") : "2 Colle"}<small>${Math.round((d.weight / total) * 100)} %</small></span></li>`;
+    }).join("");
+    openSheet(`<h1 id="screen-title">${level.name}</h1><p>${level.story}</p>
+      <h2>Ennemis</h2><ul class="foe-list">${foes}</ul>
+      <h2>Butin d'une victoire</h2><p class="note">${level.prismes} Prismes et un de ces butins.${level.id in this.profile.cleared ? "" : " Première victoire : 100 Prismes et 1 Colle de plus."}</p><ul class="drops">${drops}</ul>
+      <h2>Ton équipe</h2><div class="team-line">${this.profile.team.map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
+      <div class="two"><button class="btn" data-id="team">Changer d'équipe</button><button class="btn go" data-id="play">Jouer</button></div>
+      <button class="btn flat" data-id="close">Fermer</button>`, {
+      play: () => { closeSheet(); this.actions.play(level.id); },
+      team: () => { closeSheet(); this.open("tours"); },
+      close: closeSheet,
+    });
+    document.querySelector<HTMLElement>("#screen [data-id=play]")!.focus({ preventScroll: true });
+  }
+
+  // Tours
+  private face(id: string): string {
+    return this.faces[this.profile.units[id]?.evolved ? `${id}-2` : id]!;
+  }
+  private units(): string {
+    const { team, units } = this.profile;
+    const all = Object.values(this.catalog.towers);
+    const slots = Array.from({ length: TEAM_SIZE }, (_, i) => {
+      const id = team[i];
+      return id ? `<button class="slot r-${this.catalog.towers[id]!.rarity}" data-go="unit" data-arg="${id}"><img src="${this.face(id)}" alt="" /><b>${this.catalog.towers[id]!.short}</b></button>` : `<div class="slot empty">Libre</div>`;
+    }).join("");
+    const cards = all.map((unit) => {
+      const owned = units[unit.id];
+      if (!owned) return `<button class="unit missing" data-go="unit" data-arg="${unit.id}"><img src="${this.faces[unit.id]}" alt="" class="shadow" /><b>???</b><small>${hint(unit.sources)}</small></button>`;
+      const state = owned.evolved ? "Évolué" : canEvolve(this.catalog, this.profile, unit.id) ? "Évolution prête" : `${owned.copies} / ${COPIES_TO_EVOLVE}`;
+      return `<button class="unit r-${unit.rarity}" data-go="unit" data-arg="${unit.id}"><img src="${this.face(unit.id)}" alt="" /><b>${unit.short}</b><small>${state}</small>${team.includes(unit.id) ? '<em>Équipe</em>' : ""}</button>`;
+    }).join("");
+    return `<section class="team"><h2>Ton équipe</h2><div class="slots">${slots}</div></section>
+      <section><h2>Collection <span class="count">${Object.keys(units).length} sur ${all.length}</span></h2><div class="grid">${cards}</div></section>`;
+  }
+  private unitSheet(unit: TowerDef, path: PathIndex = this.profile.units[unit.id]?.evolved ? 1 : 0) {
+    const owned = this.profile.units[unit.id];
+    if (!owned) {
+      openSheet(`<div class="cast"><img src="${this.faces[unit.id]}" alt="" class="shadow" /></div><h1 id="screen-title">???</h1>
+        <p>Personne ne se souvient de lui. Pas encore.</p><dl><dt>Où le trouver</dt><dd>${hint(unit.sources)}</dd><dt>Rareté</dt><dd>${RARITY[unit.rarity]}</dd></dl>
+        <button class="btn" data-id="close">Fermer</button>`, { close: closeSheet });
+      return;
+    }
+    const inTeam = this.profile.team.includes(unit.id);
+    const full = this.profile.team.length >= TEAM_SIZE;
+    const glue = EVOLVE_COLLE[unit.rarity];
+    const branch = unit.paths[path]!;
+    const levels = levelsOf(unit, path);
+    const rows = levels.map((level, i) => statsOf(level, i < 2 ? unit.attack : branch.attack));
+    const labels = [...new Set(rows.flatMap((r) => r.map(([label]) => label)))];
+    const table = `<div class="scroll"><table><thead><tr><th scope="col">Niveau</th>${levels.map((_, i) => `<th scope="col">${i + 1}</th>`).join("")}</tr></thead>
+      <tbody><tr><th scope="row">Prix</th>${levels.map((l) => `<td>${l.cost}</td>`).join("")}</tr>${labels.map((label) =>
+        `<tr><th scope="row">${label}</th>${rows.map((r) => `<td>${r.find(([l]) => l === label)?.[1] ?? "–"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    const evolution = owned.evolved ? "" : `<div class="evolve"><p><b>Évolution</b> : débloque la branche « ${unit.paths[1]!.name} » au niveau 3.</p>
+      <div class="needs"><span class="${owned.copies >= COPIES_TO_EVOLVE ? "ok" : ""}">${owned.copies} / ${COPIES_TO_EVOLVE} exemplaires</span><span class="glue ${this.profile.colle >= glue ? "ok" : ""}">${this.profile.colle} / ${glue} Colle</span></div>
+      <button class="btn up" data-id="evolve" aria-disabled="${!canEvolve(this.catalog, this.profile, unit.id)}">Faire évoluer</button></div>`;
+    openSheet(`<div class="cast r-${unit.rarity}"><img src="${this.faces[path === 1 ? `${unit.id}-2` : unit.id]}" alt="" class="${path === 1 && !owned.evolved ? "shadow" : ""}" /></div>
+      <h1 id="screen-title">${unit.name}</h1><p class="tags"><b class="r-${unit.rarity}">${RARITY[unit.rarity]}</b> ${ROLE[unit.role]}, ${FACTION[unit.faction]}<br />${strongAgainst(unit.nature)}</p>
+      <p class="lore">${unit.lore}</p><p>${unit.summary}${unit.max ? ` ${unit.max} au maximum par partie.` : ""}</p>
+      <h2>À partir du niveau 3</h2>
+      <div class="segment" role="group" aria-label="Branche">${unit.paths.map((p, i) => `<button data-id="path${i}" aria-pressed="${i === path}">${p.name}${i === 1 && !owned.evolved ? " (évolution)" : ""}</button>`).join("")}</div>
+      <p class="branch">${branch.summary}</p>${table}${evolution}
+      <div class="two"><button class="btn" data-id="close">Fermer</button>
+      <button class="btn go" data-id="team" aria-disabled="${inTeam ? this.profile.team.length === 1 : full}">${inTeam ? "Retirer de l'équipe" : full ? "Équipe pleine" : "Mettre dans l'équipe"}</button></div>`, {
+      close: closeSheet,
+      path0: () => this.unitSheet(unit, 0),
+      path1: () => this.unitSheet(unit, 1),
+      team: () => { this.update(toggleTeam(this.profile, unit.id)); this.unitSheet(unit, path); },
+      evolve: () => {
+        this.update(evolve(this.catalog, this.profile, unit.id));
+        openSheet(`<div class="cast reveal r-${unit.rarity}"><img src="${this.faces[`${unit.id}-2`]}" alt="" /></div><h1 id="screen-title">${unit.name} a évolué !</h1>
+          <p>Au niveau 3, tu pourras maintenant choisir « ${unit.paths[1]!.name} » : ${unit.paths[1]!.summary}</p><button class="btn go" data-id="close">Superbe</button>`, { close: () => this.unitSheet(unit, 1) });
+      },
+    }, true);
+  }
+
+  // Invocation
+  private gacha(): string {
+    const { prismes, pity } = this.profile;
+    const pool = gachaPool(this.catalog);
+    const nb = (n: number) => n.toFixed(1).replace(".", ",");
+    const rates = gachaRates(this.catalog).map(({ rarity, rate }) => `<tr class="r-${rarity}"><th scope="row">${RARITY[rarity]}</th><td>${nb(rate)} %</td><td class="who">${
+      pool.filter((t) => t.rarity === rarity).map((t) => `<img src="${this.faces[t.id]}" alt="${t.id in this.profile.units ? t.short : "Inconnu"}" class="${t.id in this.profile.units ? "" : "shadow"}" />`).join("")}</td></tr>`).join("");
+    const button = (count: 1 | 10) => {
+      const cost = count * PULL_COST;
+      return `<button class="btn go" data-go="pull" data-arg="${count}" aria-disabled="${prismes < cost}">Invoquer ${count}<small>${prismes < cost ? `Il manque ${cost - prismes} Prismes` : `${cost} Prismes`}</small></button>`;
+    };
+    return `<section class="summon"><div class="altar"><img src="${this.faces.noyau}" alt="" /></div>
+      <h2>Reconstruire un noyau</h2><p>Des fragments flottent autour de l'île. En les assemblant, quelqu'un finit toujours par se réveiller.</p>
+      <div class="two">${button(1)}${button(10)}</div>
+      <p class="note">Gravé garanti dans ${PITY - pity} tirage${PITY - pity > 1 ? "s" : ""} au plus. Un tirage de 10 contient au moins un Poli.</p>
+      <h2>Taux</h2><table class="rates"><tbody>${rates}</tbody></table>
+      <p class="note">Les Bruts ne s'invoquent pas : ils se gagnent dans l'Histoire. Un exemplaire en trop rend des Prismes. Aucun achat en argent réel.</p></section>`;
+  }
+  private pull(count: 1 | 10) {
+    const result = pull(this.catalog, this.profile, count);
+    if (!result) return;
+    this.update(result.profile);
+    const card = (gain: Gain, i: number) => {
+      const unit = this.catalog.towers[gain.id]!;
+      return `<li class="r-${unit.rarity}" style="--i:${i}"><img src="${this.faces[unit.id]}" alt="" /><b>${unit.short}</b><small>${RARITY[unit.rarity]}</small><em>${gain.isNew ? "Nouveau" : gain.refund ? `+${gain.refund} Prismes` : "+1 exemplaire"}</em></li>`;
+    };
+    const again = this.profile.prismes >= count * PULL_COST;
+    openSheet(`<h1 id="screen-title">${result.gains.some((g) => g.isNew) ? "Quelqu'un se réveille !" : "Des visages connus"}</h1>
+      <ul class="pulls${count === 1 ? " one" : ""}">${result.gains.map(card).join("")}</ul>
+      <div class="two"><button class="btn" data-id="again" aria-disabled="${!again}">Encore ${count}</button><button class="btn go" data-id="close">Continuer</button></div>`, { close: closeSheet, again: () => this.pull(count) }, true);
+  }
+}

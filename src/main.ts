@@ -1,40 +1,75 @@
 import "@fontsource/lilita-one/latin-400.css";
 import "./ui/style.css";
-import { CONTENT } from "./content";
+import { CATALOG, contentOf } from "./content";
+import { isUnlocked, settle, teamOf, type Profile } from "./core/profile";
 import { applyCommands, createGame, isOver, levelOf, step, TICKS_PER_SECOND } from "./core/sim";
-import type { Command, GameEvent, GameState } from "./core/types";
+import type { Command, Content, GameEvent, GameState, LevelDef } from "./core/types";
+import { MODELS } from "./render/models";
 import { View } from "./render/view";
+import { loadProfile, newSeed, saveProfile } from "./save";
 import { Hud } from "./ui/hud";
-import { hideScreen, showEnd, showIntro, showPause } from "./ui/screens";
+import { Menu } from "./ui/menu";
+import { showEnd, showPause } from "./ui/screens";
+import { closeSheet, escapeSheet } from "./ui/sheet";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
+const app = document.querySelector<HTMLElement>("#app")!;
 const stage = document.querySelector<HTMLElement>("#stage")!;
 const floats = document.querySelector<HTMLElement>("#floats")!;
-const view = new View(canvas, CONTENT);
-const faces = view.portraits([...Object.keys(CONTENT.towers), ...Object.keys(CONTENT.enemies)]);
+const view = new View(canvas);
+const faces = view.portraits([...Object.keys(CATALOG.towers), ...Object.keys(CATALOG.towers).map((id) => `${id}-2`), "machoire", "oeil", "noyau"]
+  .filter((id) => id in MODELS || id === "machoire" || id === "oeil"));
 
-let state = createGame(CONTENT, newSeed());
-let previous = state;
+/** Tout ce qui n'existe que pendant une partie. */
+interface Match { level: LevelDef; content: Content; state: GameState; previous: GameState; accumulator: number; endDelay: number }
+let profile = loadProfile();
+let match: Match | null = null;
 let selected: number | null = null;
 let hovered: number | null = null;
 let previewRange: number | null = null;
-let paused = true;
-let started = false;
+let paused = false;
 let fast = false;
-let accumulator = 0;
-let endDelay = 0;
 
-function newSeed() {
-  return crypto.getRandomValues(new Uint32Array(1))[0]!;
-}
-
-const hud = new Hud(CONTENT, faces, {
+const hud = new Hud(faces, {
   send,
   close: () => select(null),
   togglePause: () => pause(!paused),
   toggleSpeed: () => { fast = !fast; },
   preview: (range) => { previewRange = range; },
 });
+const menu = new Menu(CATALOG, faces, { play, change: remember });
+
+function remember(next: Profile) {
+  profile = next;
+  saveProfile(next);
+}
+
+function play(levelId: string) {
+  const level = CATALOG.levels.find((l) => l.id === levelId)!;
+  const content = contentOf(levelId);
+  const theme = CATALOG.themes.find((t) => t.id === level.theme)!;
+  const state = createGame(content, teamOf(profile), newSeed());
+  match = { level, content, state, previous: state, accumulator: 0, endDelay: 0 };
+  document.body.style.setProperty("--sky", `linear-gradient(${theme.sky.join(",")})`);
+  view.load(content, theme);
+  hud.load(content);
+  select(null);
+  hovered = null;
+  paused = false;
+  closeSheet();
+  menu.hide();
+  app.hidden = false;
+  reframe();
+  hud.toast(`${level.id}  ${level.name}`, 2200);
+}
+
+function openMenu(tab?: "histoire" | "tours" | "invocation") {
+  match = null;
+  closeSheet();
+  app.hidden = true;
+  floats.replaceChildren();
+  menu.show(profile, tab);
+}
 
 function select(slot: number | null) {
   selected = slot;
@@ -43,12 +78,13 @@ function select(slot: number | null) {
 
 /** Les commandes s'appliquent entre deux pas de simulation. */
 function send(command: Command) {
-  state = applyCommands(CONTENT, state, [command]);
-  react(state.events);
+  if (!match) return;
+  match.state = applyCommands(match.content, match.state, [command]);
+  react(match, match.state.events);
   if (command.type === "revendre") select(null);
 }
 
-function react(events: GameEvent[]) {
+function react({ state, content, level }: Match, events: GameEvent[]) {
   if (!events.length) return;
   // Les modèles des nouvelles tours et des nouveaux ennemis doivent exister avant leurs effets.
   view.follow(state);
@@ -57,12 +93,12 @@ function react(events: GameEvent[]) {
     if (event.type === "vaincu") float(event.x, event.y, `+${event.gain}`);
     else if (event.type === "recolte") {
       const tower = state.towers.find((t) => t.id === event.tower);
-      if (tower) float(...CONTENT.map.slots[tower.slot]!, `+${event.gain}`);
+      if (tower) float(...content.map.slots[tower.slot]!, `+${event.gain}`);
     } else if (event.type === "fuite") hud.hurt();
     else if (event.type === "vague") {
-      const boss = event.wave === CONTENT.waves.length;
+      const boss = level.waves[event.wave - 1]!.groups.map((g) => content.enemies[g.enemy]!).find((e) => e.boss);
       const bonus = event.bonus ? ` (+${event.bonus} Gravats)` : "";
-      hud.toast(boss ? "La Mâchoire de Gloutombre a faim !" : `Vague ${event.wave}${bonus}`, boss ? 4000 : 1600);
+      hud.toast(boss ? `${boss.name} arrive !` : `Vague ${event.wave}${bonus}`, boss ? 4000 : 1600);
     }
   }
 }
@@ -79,20 +115,24 @@ function float(x: number, y: number, text: string) {
 }
 
 function pause(value: boolean) {
-  if (!started || isOver(state)) return;
+  if (!match || isOver(match.state)) return;
+  const { level } = match;
   paused = value;
-  if (paused) showPause(() => pause(false), restart);
-  else hideScreen();
+  if (paused) showPause(() => pause(false), () => play(level.id), () => openMenu("histoire"));
+  else closeSheet();
 }
 
-function restart() {
-  state = previous = createGame(CONTENT, newSeed());
-  accumulator = endDelay = 0;
-  select(null);
-  started = true;
-  paused = false;
-  hideScreen();
+function finish({ level, state }: Match) {
+  const index = CATALOG.levels.indexOf(level);
+  const next = CATALOG.levels[index + 1];
+  const result = lastReward!;
+  showEnd(CATALOG, level, state, result, result.drop ? profile.units[result.drop.id]!.copies : 0, faces, {
+    restart: () => play(level.id),
+    menu: () => openMenu("histoire"),
+    next: result.won && next && isUnlocked(CATALOG, profile, next.id) ? () => play(next.id) : null,
+  });
 }
+let lastReward: ReturnType<typeof settle>["reward"] | null = null;
 
 // Toucher : même geste à la souris et au doigt. Un glissement n'est pas un appui.
 let down: { x: number; y: number } | null = null;
@@ -100,65 +140,78 @@ canvas.addEventListener("pointerdown", (event) => {
   if (event.isPrimary) down = { x: event.clientX, y: event.clientY };
 });
 canvas.addEventListener("pointerup", (event) => {
-  if (!down || !event.isPrimary) return;
+  if (!down || !event.isPrimary || !match) return;
   const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y);
   down = null;
-  if (moved > 16) return;
+  if (moved > 16 || isOver(match.state)) return;
   const slot = view.pick(event.clientX, event.clientY);
   select(slot === selected ? null : slot);
 });
 canvas.addEventListener("pointercancel", () => { down = null; });
 canvas.addEventListener("pointermove", (event) => {
-  if (event.pointerType !== "mouse") return;
+  if (event.pointerType !== "mouse" || !match) return;
   hovered = view.pick(event.clientX, event.clientY);
   canvas.style.cursor = hovered === null ? "" : "pointer";
 });
 canvas.addEventListener("pointerleave", () => { hovered = null; });
 addEventListener("keydown", (event) => {
-  if (event.repeat || !started || isOver(state)) return;
-  if (event.key === "Escape" && selected !== null && !paused) select(null);
+  if (event.repeat) return;
+  if (event.key === "Escape" && escapeSheet()) return;
+  if (!match || isOver(match.state)) return;
+  if (event.key === "Escape" && selected !== null) select(null);
   else if (event.key === "Escape" || event.key.toLowerCase() === "p") pause(!paused);
 });
-document.addEventListener("visibilitychange", () => { if (document.hidden && !paused) pause(true); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && match && !paused) pause(true); });
 
-const reframe = () => view.frame(stage.getBoundingClientRect());
+const reframe = () => { if (match) view.frame(stage.getBoundingClientRect()); };
 new ResizeObserver(reframe).observe(stage);
 addEventListener("resize", reframe);
-reframe();
 
 const TICK = 1 / TICKS_PER_SECOND;
 let last = performance.now();
 function frame(now: number) {
+  requestAnimationFrame(frame);
   const real = (now - last) / 1000;
   const dt = Math.min(real, 0.1);
   last = now;
-  if (!paused && !isOver(state)) {
-    accumulator += dt * (fast ? 2 : 1);
-    while (accumulator >= TICK && !isOver(state)) {
-      accumulator -= TICK;
-      previous = state;
-      state = step(CONTENT, state);
-      react(state.events);
+  if (!match) return;
+  const { content } = match;
+  if (!paused && !isOver(match.state)) {
+    match.accumulator += dt * (fast ? 2 : 1);
+    while (match.accumulator >= TICK && !isOver(match.state)) {
+      match.accumulator -= TICK;
+      match.previous = match.state;
+      match.state = step(content, match.state);
+      react(match, match.state.events);
     }
-    if (isOver(state)) {
-      previous = state;
+    if (isOver(match.state)) {
+      match.previous = match.state;
+      match.endDelay = 1.6;
       select(null);
-      endDelay = 1.6;
+      // Enregistré tout de suite : fermer l'onglet ne fait pas perdre le butin.
+      const { profile: next, reward } = settle(CATALOG, profile, match.level.id, match.state);
+      lastReward = reward;
+      remember(next);
     }
-  } else if (endDelay > 0 && (endDelay -= dt) <= 0) showEnd(CONTENT, state, faces, restart);
+  } else if (match.endDelay > 0 && (match.endDelay -= dt) <= 0) finish(match);
 
+  const { state, previous, accumulator } = match;
   const shown = selected ?? hovered;
   const tower = shown === null ? undefined : state.towers.find((t) => t.slot === shown);
-  view.select(shown, tower ? levelOf(CONTENT, tower).range : selected === null ? 0 : previewRange ?? CONTENT.towers.pip!.levels[0]!.range);
+  view.select(shown, tower ? levelOf(content, tower).range : selected === null ? 0 : previewRange ?? content.towers[state.team[0]!.id]!.base[0]!.range);
   hud.update(state, selected, paused, fast);
   view.render(previous, state, isOver(state) ? 1 : accumulator / TICK, paused ? 0 : dt, !paused);
   if (!paused && view.adapt(real)) reframe();
-  requestAnimationFrame(frame);
 }
-showIntro(faces, restart);
+openMenu("histoire");
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV) {
   // Pour les essais automatiques seulement.
-  Object.assign(window, { kubrya: { state: (): GameState => state, set: (s: GameState) => { previous = state = s; }, send, view, content: CONTENT } });
+  Object.assign(window, {
+    kubrya: {
+      state: () => match?.state, set: (state: GameState) => { if (match) match.previous = match.state = state; }, content: () => match?.content, send, view, play,
+      profile: () => profile, setProfile: (next: Profile) => { remember(next); openMenu(); },
+    },
+  });
 }

@@ -76,6 +76,8 @@ export interface MapDef {
 export interface LevelDef {
   id: string; theme: string; name: string; story: string;
   prismes: number;
+  /** Ennemi montré dans le menu. */
+  emblem: string;
   /** Butin d'une victoire : un personnage ou « colle ». */
   drops: { id: string; weight: number }[];
   map: MapDef; waves: WaveDef[];
