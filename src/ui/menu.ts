@@ -1,9 +1,11 @@
 import {
   canEvolve, COPIES_TO_EVOLVE, evolve, EVOLVE_COLLE, gachaPool, gachaRates, isUnlocked, PITY, pull, PULL_COST, TEAM_SIZE, toggleTeam, type Gain, type Profile,
 } from "../core/profile";
+import { factionsOf, FACTION_STEPS } from "../core/factions";
+import { baseId, findLevel, HARD, isHard } from "../core/levels";
 import { levelsOf } from "../core/sim";
 import type { Catalog, LevelDef, PathIndex, TowerDef } from "../core/types";
-import { FACTION, hint, RARITY, ROLE, statsOf, strongAgainst } from "./labels";
+import { bonusText, FACTION, hint, RARITY, ROLE, statsOf, strongAgainst } from "./labels";
 import { closeSheet, openSheet } from "./sheet";
 
 type Tab = "histoire" | "tours" | "invocation";
@@ -62,7 +64,7 @@ export class Menu {
     return `<div class="themes">${this.catalog.themes.map((theme) => {
       const levels = this.catalog.levels.filter((l) => l.theme === theme.id);
       const open = isUnlocked(this.catalog, this.profile, levels[0]!.id);
-      return `<section class="theme" style="--sky:linear-gradient(${theme.sky.join(",")});--ground:${theme.ground[0]};--soil:${theme.soil[0]}">
+      return `<section class="theme" style="--sky:linear-gradient(${theme.sky.join(",")});--ground:${theme.card ?? theme.ground[0]};--soil:${theme.soil[0]}">
         <div class="band"><h2>${theme.name}</h2><p>${open ? theme.story : "Bats le boss précédent pour y monter."}</p></div>
         <ol>${levels.map((level) => this.levelRow(level)).join("")}</ol></section>`;
     }).join("")}</div><p class="version">Version ${__VERSION__}. Ta progression est gardée dans ce navigateur.</p>`;
@@ -74,30 +76,40 @@ export class Menu {
     const open = isUnlocked(this.catalog, this.profile, level.id);
     const best = this.profile.cleared[level.id];
     const status = !open ? "Verrouillé" : best === undefined ? `${level.waves.length} vagues` : best >= level.map.coreHp ? "Parfait" : `Gagné, Noyau ${best} / ${level.map.coreHp}`;
+    const hard = level.id + HARD in this.profile.cleared;
     return `<li><button class="level${best === undefined ? "" : " won"}" data-go="level" data-arg="${level.id}" aria-disabled="${!open}">
-      <b class="num">${level.id}</b><span class="what"><strong>${level.name}</strong><small>${status}</small></span>
+      <b class="num">${level.id}</b><span class="what"><strong>${level.name}</strong><small>${status}${hard ? ", Indigeste gagné" : ""}</small></span>
       <img src="${this.faces[this.catalog.enemies[level.emblem]!.model]}" alt="" class="${open ? "" : "shadow"}" /></button></li>`;
   }
   private levelSheet(level: LevelDef) {
+    const base = baseId(level.id);
+    const hard = isHard(level.id);
+    const hardOpen = isUnlocked(this.catalog, this.profile, base + HARD);
     const foes = this.foes(level).map((id) => {
       const def = this.catalog.enemies[id]!;
       return `<li><img src="${this.faces[def.model]}" alt="" /><div><b>${def.name}</b><span>${def.note}</span></div></li>`;
     }).join("");
     const total = level.drops.reduce((sum, d) => sum + d.weight, 0);
-    const drops = level.drops.map((d) => {
+    // Tant que le boss n'est pas capturé, il est le seul butin possible.
+    const sure = !!level.trophy && !(level.trophy in this.profile.units);
+    const drops = [...level.drops].sort((a, b) => Number(b.id === level.trophy) - Number(a.id === level.trophy)).map((d) => {
       const unit = this.catalog.towers[d.id];
       const known = unit && d.id in this.profile.units;
-      return `<li>${unit ? `<img src="${this.faces[d.id]}" alt="" class="${known ? "" : "shadow"}" />` : `<i class="glue big"></i>`}<span>${unit ? (known ? unit.short : "???") : "2 Colle"}<small>${Math.round((d.weight / total) * 100)} %</small></span></li>`;
+      return `<li>${unit ? `<img src="${this.faces[d.id]}" alt="" class="${known ? "" : "shadow"}" />` : `<i class="glue big"></i>`}<span>${unit ? (known ? unit.short : "???") : "2 Colle"}<small>${sure ? (d.id === level.trophy ? "Assuré" : "Ensuite") : `${Math.round((d.weight / total) * 100)} %`}</small></span></li>`;
     }).join("");
     openSheet(`<h1 id="screen-title">${level.name}</h1><p>${level.story}</p>
+      <div class="segment" role="group" aria-label="Difficulté"><button data-id="normal" aria-pressed="${!hard}">Normal</button><button data-id="hard" aria-pressed="${hard}" aria-disabled="${!hardOpen}">Indigeste</button></div>
+      <p class="note">${hard ? "Ennemis plus solides et élites en renfort. Plus de Gravats au départ, bien plus de Prismes et de Colle. Viens avec des personnages évolués." : hardOpen ? "Indigeste est débloqué : plus dur, mieux payé." : "Gagne ce niveau pour débloquer Indigeste."}</p>
       <h2>Ennemis</h2><ul class="foe-list">${foes}</ul>
       <h2>Butin d'une victoire</h2><p class="note">${level.prismes} Prismes et un de ces butins.${level.id in this.profile.cleared ? "" : " Première victoire : 100 Prismes et 1 Colle de plus."}</p><ul class="drops">${drops}</ul>
       <h2>Ton équipe</h2><div class="team-line">${this.profile.team.map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
-      <div class="two"><button class="btn" data-id="team">Changer d'équipe</button><button class="btn go" data-id="play">Jouer</button></div>
+      <div class="two stick"><button class="btn" data-id="team">Changer d'équipe</button><button class="btn go" data-id="play">Jouer</button></div>
       <button class="btn flat" data-id="close">Fermer</button>`, {
       play: () => { closeSheet(); this.actions.play(level.id); },
       team: () => { closeSheet(); this.open("tours"); },
       close: closeSheet,
+      normal: () => this.levelSheet(findLevel(this.catalog, base)!),
+      hard: () => this.levelSheet(findLevel(this.catalog, base + HARD)!),
     });
     document.querySelector<HTMLElement>("#screen [data-id=play]")!.focus({ preventScroll: true });
   }
@@ -119,8 +131,17 @@ export class Menu {
       const state = owned.evolved ? "Évolué" : canEvolve(this.catalog, this.profile, unit.id) ? "Évolution prête" : `${owned.copies} / ${COPIES_TO_EVOLVE}`;
       return `<button class="unit r-${unit.rarity}" data-go="unit" data-arg="${unit.id}"><img src="${this.face(unit.id)}" alt="" /><b>${unit.short}</b><small>${state}</small>${team.includes(unit.id) ? '<em>Équipe</em>' : ""}</button>`;
     }).join("");
-    return `<section class="team"><h2>Ton équipe</h2><div class="slots">${slots}</div></section>
+    return `<section class="team"><h2>Ton équipe</h2><div class="slots">${slots}</div>${this.bonuses()}</section>
       <section><h2>Collection <span class="count">${Object.keys(units).length} sur ${all.length}</span></h2><div class="grid">${cards}</div></section>`;
+  }
+  private bonuses(): string {
+    const list = factionsOf(this.catalog.towers, this.profile.team).sort((a, b) => b.step - a.step || b.count - a.count);
+    if (!list.length) return "";
+    return `<ul class="bonuses">${list.map(({ faction, count, step }) => {
+      const next = FACTION_STEPS[step];
+      const effect = step ? bonusText(faction, step) : bonusText(faction, 1);
+      return `<li class="${step ? "on" : ""}"><b>${FACTION[faction]} ${count}</b> ${step ? effect : `à ${next} : ${effect}`}${step && next ? `<small>à ${next} : ${bonusText(faction, step + 1)}</small>` : ""}</li>`;
+    }).join("")}</ul>`;
   }
   private unitSheet(unit: TowerDef, path: PathIndex = this.profile.units[unit.id]?.evolved ? 1 : 0) {
     const owned = this.profile.units[unit.id];

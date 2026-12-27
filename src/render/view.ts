@@ -3,7 +3,7 @@ import {
   MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, RingGeometry, Scene, Vector3, WebGLRenderer,
 } from "three";
 import { pathLength, pointAt } from "../core/path";
-import { BRANCH_LEVEL, enemyPosition, levelOf } from "../core/sim";
+import { BRANCH_LEVEL, enemyPosition, rangeOf } from "../core/sim";
 import type { Content, Enemy, GameEvent, GameState, ThemeDef } from "../core/types";
 import { Effects } from "./effects";
 import { bakeIsland } from "./island";
@@ -21,6 +21,13 @@ const COLORS: Record<string, string[]> = {
   "parapluie-2": ["#a83246", "#f0c850", "#4a1f33"],
   chandelle: ["#fbf3dc", "#ff9b3d", "#ffe58a"],
   oeil: ["#f4ece0", "#9a4fd0", "#6b3f8c", "#d9566a"],
+  "chaussette-2": ["#7a57ad", "#ffd24d", "#ec5b4c"],
+  "chandelle-2": ["#4a3448", "#d9a441", "#ff9b3d"],
+  bocal: ["#9fdcec", "#ff8a35", "#f2fbff"],
+  "bocal-2": ["#7fcfe4", "#33406b", "#e8503a"],
+  botte: ["#8a5a3c", "#a36d4a", "#f5f2ea"],
+  "botte-2": ["#3d6b58", "#ffd24d", "#8a5a3c"],
+  main: ["#563873", "#8b62ad", "#fff3d2", "#ffd24d"],
   theiere: ["#4c9a90", "#efbf46", "#3a7d75"],
   chaussette: ["#f5f2ea", "#ec5b4c"],
   machoire: ["#563873", "#fff3d2", "#a63d5e", "#ff9b3d"],
@@ -31,6 +38,8 @@ const SHOTS: Record<string, string[]> = {
   pip: ["#6d6676", "#ffd24d", "#ff9b3d"], theiere: ["#8fd8ea", "#dff6fb", "#ffffff"], chaussette: ["#ec5b4c", "#f5f2ea"], parapluie: ["#cfe6ff", "#8fb8ee"],
   chandelle: ["#ff9b3d", "#ffe58a"], mousso: ["#b6e36c", "#7fbf4d", "#e9ffc0"], coucou: ["#ffd24d", "#fff3d2"], boulon: ["#5a3b2a", "#ffd24d"],
   maestro: ["#ffe58a", "#a9f0d0"], minuit: ["#c9b8ff", "#fff3d2"], nilo: ["#7ffbe6", "#ffffff"],
+  bocal: ["#8fd8ea", "#c8f0fa", "#ffffff"], botte: ["#8a5a3c", "#f5f2ea"], loupiote: ["#ffe27a", "#7ffbe6"], ronce: ["#d9f0a8", "#e24d6b"], cigale: ["#ff9db0", "#ffd24d"],
+  "mini-machoire": ["#fff3d2", "#a63d5e"], "mini-oeil": ["#c98cff", "#ff6a55"], "mini-main": ["#ffd24d", "#8b62ad"],
 };
 
 interface Actor { group: Group; parts: Mesh<BoxGeometry, MeshLambertMaterial>[]; flash: number; action: number; level: number; type: string }
@@ -250,7 +259,7 @@ export class View {
         if (!tower) continue;
         const [x, y] = this.content.map.slots[tower.slot]!;
         const p = this.world(x, y, PAD_Y);
-        if (event.type === "onde") this.effects.ring(p.x, 0.05, p.z, levelOf(this.content, tower).range, SHOTS[tower.type]!);
+        if (event.type === "onde") this.effects.ring(p.x, 0.05, p.z, rangeOf(this.content, state, tower), SHOTS[tower.type]!);
         else if (event.type === "pose") this.effects.burst(p.x, p.y, p.z, ["#a9afc0", "#ffffff"], 12);
         else if (event.type === "amelioration") this.effects.burst(p.x, p.y + 0.5, p.z, ["#ffd24d", "#fff6df"], 22, 2.4);
         else if (event.type === "recolte") this.effects.burst(p.x, p.y + 0.9, p.z, ["#ffd24d"], 5, 1.2);
@@ -415,12 +424,17 @@ export class View {
       const goal = enemy.shieldTicks > 0 ? 0 : -2 - Math.sin(this.time * 2) * 0.05;
       actor.parts[1]!.rotation.x += (goal - actor.parts[1]!.rotation.x) * Math.min(1, dt * 14);
       actor.group.rotation.z = Math.sin(dist * 5) * 0.07;
-    } else if (enemy.type === "chaussette") {
+    } else if (enemy.type === "main") {
+      // Elle se dandine, puis s'abat à plat en frappant.
+      actor.group.position.y += Math.abs(Math.sin(dist * 7)) * 0.1 + Math.sin(actor.action * Math.PI) * 0.4;
+      actor.group.rotation.z = Math.sin(dist * 7) * 0.07;
+      actor.group.rotation.x = Math.sin(actor.action * Math.PI) * 0.9;
+    } else if (enemy.type === "chaussette" || enemy.type === "botte") {
       actor.group.position.y += Math.abs(Math.sin(dist * 5 + enemy.id)) * 0.2;
       actor.group.rotation.x = Math.sin(dist * 10 + enemy.id * 2) * 0.12;
     } else actor.group.rotation.z = Math.sin(dist * 9 + enemy.id) * 0.11;
-    const boss = enemy.type in PARTS;
-    const tint = enemy.freezeTicks > 0 ? "#8fc4ff" : enemy.burnTicks > 0 ? (boss ? "#ffe0c8" : "#ffb38a") : enemy.slowTicks > 0 ? (boss ? "#d3efc0" : "#b4e37d") : "#ffffff";
+    const boss = !!this.content.enemies[enemy.type]!.boss;
+    const tint = enemy.freezeTicks > 0 ? "#8fc4ff" : enemy.burnTicks > 0 ? (boss ? "#ffe0c8" : "#ffb38a") : enemy.markTicks > 0 ? (boss ? "#e6d0ff" : "#cf9dff") : enemy.slowTicks > 0 ? (boss ? "#d3efc0" : "#b4e37d") : "#ffffff";
     for (const part of actor.parts) {
       part.material.emissive.set("#ffffff").multiplyScalar(actor.flash * 0.55);
       part.material.color.set(tint);

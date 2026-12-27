@@ -3,7 +3,9 @@ import levels from "../data/levels.json";
 import themes from "../data/themes.json";
 import towers from "../data/towers.json";
 import units from "../data/units.json";
-import type { Catalog, Content, EnemyDef, LevelDef, ThemeDef, TowerDef } from "./core/types";
+import { withFactions } from "./core/factions";
+import { findLevel } from "./core/levels";
+import type { Catalog, Content, EnemyDef, LevelDef, TeamMember, ThemeDef, TowerDef } from "./core/types";
 
 const byId = <T extends { id: string }>(list: T[]) => Object.fromEntries(list.map((item) => [item.id, item]));
 
@@ -15,7 +17,8 @@ export const CATALOG: Catalog = {
   themes: themes as ThemeDef[],
 };
 
-export function contentOf(levelId: string): Content {
-  const level = CATALOG.levels.find((l) => l.id === levelId)!;
-  return { towers: CATALOG.towers, enemies: CATALOG.enemies, waves: level.waves, map: level.map };
+/** Contenu d'une partie, bonus de faction de l'équipe compris. */
+export function contentOf(levelId: string, team: TeamMember[] = []): Content {
+  const level = findLevel(CATALOG, levelId)!;
+  return withFactions({ towers: CATALOG.towers, enemies: CATALOG.enemies, waves: level.waves, map: level.map }, team);
 }

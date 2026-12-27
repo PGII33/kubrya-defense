@@ -1,3 +1,4 @@
+import { baseId, findLevel, HARD, isHard } from "./levels";
 import { nextRandom } from "./rng";
 import { activeRates, pickWeighted, RARITIES, type Rarity } from "./rules";
 import type { Catalog, GameState, LevelDef, TeamMember, TowerDef } from "./types";
@@ -51,6 +52,7 @@ function random(profile: Profile): number {
 }
 
 export function isUnlocked(catalog: Catalog, profile: Profile, levelId: string): boolean {
+  if (isHard(levelId)) return baseId(levelId) in profile.cleared;
   const index = catalog.levels.findIndex((l) => l.id === levelId);
   return index === 0 || (index > 0 && catalog.levels[index - 1]!.id in profile.cleared);
 }
@@ -80,7 +82,7 @@ export const defeatPrismes = (level: LevelDef, wave: number): number =>
 /** Donne les récompenses d'une partie terminée. */
 export function settle(catalog: Catalog, previous: Profile, levelId: string, state: GameState): { profile: Profile; reward: Reward } {
   const profile = copy(previous);
-  const level = catalog.levels.find((l) => l.id === levelId)!;
+  const level = findLevel(catalog, levelId)!;
   if (state.phase !== "victoire") {
     const prismes = state.phase === "defaite" ? defeatPrismes(level, state.wave) : 0;
     profile.prismes += prismes;
@@ -90,10 +92,12 @@ export function settle(catalog: Catalog, previous: Profile, levelId: string, sta
   profile.cleared[levelId] = Math.max(profile.cleared[levelId] ?? 0, state.coreHp);
   const prismes = level.prismes + (firstClear ? FIRST_CLEAR_PRISMES : 0);
   let colle = firstClear ? 1 : 0;
-  const picked = pickWeighted(level.drops, (d) => d.weight, random(profile));
+  const roll = pickWeighted(level.drops, (d) => d.weight, random(profile)).id;
+  // Un boss vaincu rejoint l'équipe la première fois.
+  const picked = level.trophy && !(level.trophy in profile.units) ? level.trophy : roll;
   let drop: Gain | null = null;
-  if (picked.id === "colle") colle += DROP_COLLE;
-  else drop = gain(catalog, profile, picked.id);
+  if (picked === "colle") colle += DROP_COLLE;
+  else drop = gain(catalog, profile, picked);
   profile.prismes += prismes;
   profile.colle += colle;
   return { profile, reward: { won: true, prismes, firstClear, colle, drop } };
@@ -155,9 +159,9 @@ export function parseProfile(catalog: Catalog, text: string | null): Profile | n
     const profile = newProfile(catalog, Number(raw.rng) || 1);
     for (const [id, unit] of Object.entries(raw.units))
       if (id in catalog.towers) profile.units[id] = { copies: Math.min(COPIES_TO_EVOLVE, Math.max(1, count(unit?.copies))), evolved: unit?.evolved === true };
-    for (const level of catalog.levels) {
-      const best = raw.cleared?.[level.id];
-      if (best !== undefined) profile.cleared[level.id] = count(best);
+    for (const id of catalog.levels.flatMap((l) => [l.id, l.id + HARD])) {
+      const best = raw.cleared?.[id];
+      if (best !== undefined) profile.cleared[id] = count(best);
     }
     const team = Array.isArray(raw.team) ? [...new Set(raw.team)].filter((id) => id in profile.units).slice(0, TEAM_SIZE) : [];
     if (team.length) profile.team = team;

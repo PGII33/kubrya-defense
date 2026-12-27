@@ -30,8 +30,13 @@ export interface TowerLevel {
   freeze?: number;
   /** Recul, en cases. */
   push?: number;
+  /** Gravats chapardés à chaque attaque. */
+  loot?: number;
+  /** Dégâts reçus en plus par l'ennemi touché. */
+  mark?: number; markTime?: number;
   income?: number; incomeEvery?: number;
-  haste?: number; boost?: number;
+  /** Auras : vitesse, dégâts et portée des voisines. */
+  haste?: number; boost?: number; reach?: number;
   /** Coups que porte chaque allié invoqué. */
   hits?: number;
 }
@@ -49,7 +54,8 @@ export interface TowerDef extends UnitDef {
 }
 export interface BossDef {
   stunEvery: number; stunRange: number; stunTime: number; prey: "proche" | "forte";
-  spitEvery: number; spitEnemy: string; spitCount: number;
+  /** Gravats volés à chaque attaque contre une tour. */
+  steal: number;
   /** 0 : pas de bouclier. */
   shieldEvery: number; shieldTime: number;
 }
@@ -61,6 +67,14 @@ export interface EnemyDef {
   flying: boolean;
   /** Part des points de vie rendue aux voisins chaque seconde. */
   heal: number;
+  /** Part des points de vie retirée à chaque coup reçu, brûlures exclues. */
+  armor: number;
+  /** Ennemis recrachés régulièrement. */
+  spit: { every: number; enemy: string; count: number } | null;
+  /** Ennemis libérés à sa mort. */
+  split: { enemy: string; count: number } | null;
+  /** Sa version élite, qui est aussi l'évolution du personnage. */
+  elite: string | null;
   boss: BossDef | null;
 }
 export interface WaveDef {
@@ -80,12 +94,16 @@ export interface LevelDef {
   emblem: string;
   /** Butin d'une victoire : un personnage ou « colle ». */
   drops: { id: string; weight: number }[];
+  /** Butin assuré tant que le joueur ne l'a pas. */
+  trophy?: string;
   map: MapDef; waves: WaveDef[];
 }
 export interface ThemeDef {
   id: string; name: string; story: string;
   sky: string[]; ground: string[]; road: string[]; soil: string[]; slot: string[];
-  decor: "foret" | "grenier"; sun: string; light: number;
+  /** Couleur des lignes du menu, si le sol est trop clair pour du texte blanc. */
+  card?: string;
+  decor: "foret" | "grenier" | "recif"; sun: string; light: number;
 }
 /** Tout ce que contient le jeu. */
 export interface Catalog {
@@ -118,6 +136,7 @@ export interface Enemy {
   lane: number;
   slow: number; slowTicks: number;
   burn: number; burnTicks: number;
+  mark: number; markTicks: number;
   freezeTicks: number;
   /** Après un gel ou un recul, l'ennemi y résiste un moment : pas de blocage infini. */
   immuneTicks: number;
@@ -135,6 +154,7 @@ export type GameEvent =
   | { type: "fuite"; damage: number }
   | { type: "tir" | "onde" | "pose" | "amelioration" | "morsure" | "invocation"; tower: number }
   | { type: "recolte"; tower: number; gain: number }
+  | { type: "vol"; x: number; y: number; gain: number }
   | { type: "vague"; wave: number; bonus: number };
 
 export type Phase = "preparation" | "vague" | "victoire" | "defaite";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG, contentOf } from "../src/content";
-import { applyCommands, createGame, earlyBonus, enemyPosition, step, TICKS_PER_SECOND } from "../src/core/sim";
+import { applyCommands, createGame, earlyBonus, enemyPosition, rangeOf, step, TICKS_PER_SECOND } from "../src/core/sim";
 import type { Command, Enemy, GameState } from "../src/core/types";
 import { decide, PLANS } from "./bot";
 
@@ -14,7 +14,7 @@ const advance = (state: GameState, seconds: number) => {
 };
 const poser = (slot: number, tower: string): Command => ({ type: "poser", slot, tower });
 const enemy = (id: number, type: string, dist: number, hp = 1000): Enemy => ({
-  id, type, dist, hp, maxHp: 1000, lane: 0, slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, freezeTicks: 0, immuneTicks: 0,
+  id, type, dist, hp, maxHp: 1000, lane: 0, slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0,
   stunIn: 60, spitIn: 9999, shieldIn: 9999, shieldTicks: 0,
 });
 /** Une vague en cours avec ces ennemis, et une tour au niveau et sur la branche voulus à la dalle 2, près du début du chemin. */
@@ -136,6 +136,56 @@ describe("combat", () => {
     expect(heal(1)).toBeGreaterThan(500);
     expect(heal(3)).toBeCloseTo(heal(1));
   });
+});
+
+describe("nouveautés 0.3", () => {
+  it("la Botte libère ses chaussettes, la Cuissarde ses bottes", () => {
+    const freed = (type: string) => advance({ ...rich(), phase: "vague", wave: 1, enemies: [enemy(1, type, 3, 0)] }, 0.04).enemies.map((e) => e.type);
+    expect(freed("botte")).toEqual(["chaussette", "chaussette"]);
+    expect(freed("cuissarde")).toEqual(["botte", "botte", "botte"]);
+  });
+  it("le verre du Bocal amortit les petits coups, bien moins les gros", () => {
+    const ratio = (type: string, level: number) => {
+      const hit = (target: string) => lost(advance(duel(type, level, 0, [enemy(1, target, 2)]), 1.2))[0]!;
+      return hit("bocal") / hit("theiere");
+    };
+    expect(ratio("coucou", 0)).toBeCloseTo(0.25);
+    expect(ratio("botte", 4)).toBeGreaterThan(0.6);
+  });
+  it("le Petit Œil fragilise pour les autres tours", () => {
+    const damage = (mark: number) => lost(advance(duel("pip", 0, 0, [{ ...enemy(1, "theiere", 2), mark, markTicks: 300 }]), 1))[0]!;
+    expect(damage(0.5)).toBeCloseTo(damage(0) * 1.5);
+    expect(advance(duel("mini-oeil", 0, 0, [enemy(1, "theiere", 2)]), 1).enemies[0]!.mark).toBeGreaterThan(0);
+  });
+  it("Loupiote allonge la portée des voisines, la Petite Main rapporte en frappant", () => {
+    const alone = duel("pip", 0, 0, []);
+    const lit = applyCommands(CONTENT, alone, [poser(3, "loupiote")]);
+    expect(rangeOf(CONTENT, lit, lit.towers[0]!)).toBeGreaterThan(rangeOf(CONTENT, alone, alone.towers[0]!));
+    const hand = duel("mini-main", 0, 0, [enemy(1, "theiere", 2)]);
+    expect(advance(hand, 0.1).gravats).toBe(hand.gravats + CATALOG.towers["mini-main"]!.base[0]!.loot!);
+  });
+  it("la Main vole des Gravats en assommant une tour, sans passer sous zéro", () => {
+    const start = { ...duel("pip", 0, 0, [enemy(1, "main", 1)]), gravats: 30 };
+    const after = advance(start, 2.1);
+    expect(after.towers[0]!.stun).toBeGreaterThan(0);
+    expect(after.gravats).toBe(0);
+  });
+  it("chaque évolution frappe plus fort que la branche d'origine, sur une cible comme sur un groupe", () => {
+    // Des cibles immobiles, pour comparer les tours et non leur contrôle.
+    const still = { ...CONTENT, enemies: Object.fromEntries(Object.entries(CONTENT.enemies).map(([id, e]) => [id, { ...e, speed: 0, slowResist: 1 }])) };
+    const total = (type: string, level: number, path: 0 | 1, count: number) => {
+      let state = duel(type, level, path, Array.from({ length: count }, (_, i) => ({ ...enemy(i + 1, "theiere", 2.2 + i * 0.35), hp: 1e9, maxHp: 1e9 })));
+      for (let i = 0; i < 600; i++) state = step(still, state);
+      return state.enemies.reduce((sum, e) => sum + 1e9 - e.hp, 0);
+    };
+    for (const def of Object.values(CATALOG.towers)) {
+      if (def.attack === "aura" || def.attack === "aucune" || def.id === "chaussette") continue;
+      for (const level of [2, 4]) {
+        expect(total(def.id, level, 1, 1), `${def.id} seul`).toBeGreaterThan(total(def.id, level, 0, 1) * 1.1);
+        expect(total(def.id, level, 1, 6), `${def.id} groupe`).toBeGreaterThan(total(def.id, level, 0, 6) * 1.6);
+      }
+    }
+  }, 60_000);
 });
 
 describe("boss", () => {

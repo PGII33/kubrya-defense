@@ -34,6 +34,8 @@ export function bakeIsland(map: MapDef, theme: ThemeDef): VoxelModel {
       if (slots.has(key(x, y))) {
         boxes.push(cell(x, y, 0, 0, theme.slot[0]!));
         boxes.push([x * N, x * N + 1, 0, 0, y * N, y * N + 1, theme.slot[1]!]);
+      } else if (theme.decor === "recif") {
+        boxes.push(...reef(x * N, y * N, roll, x < 0 || y < 0));
       } else if (theme.decor === "grenier") {
         boxes.push(...clutter(x * N, y * N, roll, x < 0 || y < 0));
       } else if ((x < 0 || y < 0) && roll < 0.6) {
@@ -72,5 +74,17 @@ function clutter(x: number, z: number, roll: number, back: boolean): VoxelBox[] 
   if (roll < 0.12) return [[x, x + 1, 0, 1, z, z + 1, "#7b5a8a"], [x, x + 1, 1, 1, z, z, "#a587b5"]];
   if (roll < 0.26) return [[x, x + 1, 0, 0, z, z, "#4f7a8f"], [x, x + 1, 1, 1, z, z, "#c98a4a"]];
   if (roll < 0.36) return [[x + 1, x + 1, 0, 0, z, z, "#f2d58b"]];
+  return [];
+}
+
+/** Fond marin à sec : coraux, algues, coquillages et une ancre oubliée. */
+function reef(x: number, z: number, roll: number, back: boolean): VoxelBox[] {
+  const coral = roll < 0.12 ? "#ff8268" : "#d06bb0";
+  if (back && roll < 0.26) return [[x, x, 0, 5, z, z, coral], [x - 1, x - 1, 3, 6, z, z, coral], [x + 1, x + 2, 2, 2, z, z, coral], [x + 2, x + 2, 3, 5, z, z, coral]];
+  if (back && roll < 0.5) return [[x, x, 0, 3, z, z, "#2f8f72"], [x + 1, x + 1, 2, 6, z, z, "#3fa883"], [x - 1, x - 1, 0, 2, z + 1, z + 1, "#3fa883"]];
+  if (roll < 0.1) return [[x, x + 1, 0, 0, z, z, "#f7e3d0"]];
+  if (roll < 0.2) return [[x, x, 0, 1, z, z, "#3fa883"], [x + 1, x + 1, 0, 0, z + 1, z + 1, "#2f8f72"]];
+  if (roll < 0.28) return [[x, x, 0, 0, z, z, "#ff8268"], [x - 1, x + 1, 0, 0, z, z, "#ff8268"], [x, x, 0, 0, z - 1, z + 1, "#ff8268"]];
+  if (roll < 0.36) return [[x, x + 1, 0, 1, z, z + 1, "#6d7f8f"]];
   return [];
 }

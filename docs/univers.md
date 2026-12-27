@@ -18,7 +18,8 @@ en alliés et recollent le monde. Gloutombre veut finir son repas : chaque boss 
 | Rouagiers | Machines et horlogers obsédés par l'heure | Monnaie en partie |
 | Abyssaires | Peuple des lanternes, venu d'une mer sans fond | Portée |
 | Orphéons | Insectes musiciens, tous persuadés d'être solistes | Vitesse d'attaque |
-| Bibelots | Objets abandonnés, très rancuniers | Dégâts de groupe |
+| Bibelots | Objets abandonnés, très rancuniers | Dégâts |
+| Morceaux | Bouts de Gloutombre reconstruits en petit, presque repentis | Tours moins chères |
 
 Un **Sans-Monde** (Pip) compte comme membre de n'importe quelle faction.
 
@@ -33,6 +34,14 @@ L'évolution débloque la seconde branche d'améliorations (voir `regles.md`). L
 | Chaussette perdue | Bibelots | Brut | Solitaire : plusieurs cibles | Reine des orphelines : invoque |
 | Parapluie rageur | Bibelots | Brut | Averse : bourrasques | Ouragan : repousse loin |
 | Chandelle | Bibelots | Brut | Veilleuse : brûle longtemps | Grand chandelier : 5 flammes |
+| Bocal | Bibelots | Brut | Jet d'eau : ralentit | Aquarium : vague glacée de zone |
+| Botte trouée | Bibelots | Brut | Semelle de plomb : gros coup | Cuissarde : piétine tout autour |
+| Petite Mâchoire | Morceaux | Taillé | Croqueuse : morsure énorme | Gueule béante : avale et fige |
+| Loupiote | Abyssaires | Taillé | Falot : portée des voisines | Grande baudroie : portée et dégâts |
+| Dame Ronce | Sylvemousse | Poli | Églantier : poison à rebonds | Reine des ronces : trois épines |
+| Petit Œil | Morceaux | Poli | Regard perçant : fragilise une cible | Mauvais œil : fragilise la zone |
+| Petite Main | Morceaux | Poli | Chapardeuse : vole des Gravats | Grande claque : frappe et vole en zone |
+| Diva Cigale | Orphéons | Gravé | Soprano : cri immense | Grand opéra : cri qui fige |
 | Mousso | Sylvemousse | Taillé | Caillou mousse : ralentit | Mont Mousso : spores empoisonnées |
 | Coucou | Rouagiers | Taillé | Pendule : tir très rapide | Grande sonnerie : frappe tout autour |
 | Maestro Grillon | Orphéons | Poli | Violoniste : accélère les tours | Soliste de minuit : augmente aussi leurs dégâts |
@@ -48,5 +57,6 @@ Les rangs affichés sur les planches de `references/` datent d'avant cette éche
 |---|---|---|
 | 1. L'Île mal mâchée (tuto) | Théières, chaussettes, Ébouillanteuse | La Mâchoire : mord les tours, recrache des chaussettes |
 | 2. Le Grenier des orages | Parapluies volants, chandelles qui soignent, Ouragan | L'Œil : hypnotise la meilleure tour, ferme la paupière |
+| 3. La Mer sans fond | Bocaux blindés, bottes pleines de chaussettes, Aquarium, Cuissarde | La Main : assomme les tours, vole des Gravats, sème des bottes |
 
 Chaque boss est un morceau de Gloutombre. Le boss final du jeu sera Gloutombre lui-même, une fois ses morceaux vaincus.

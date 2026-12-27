@@ -10,6 +10,9 @@ export interface HudActions {
   preview(range: number | null): void;
 }
 const TARGETS: [TargetMode, string][] = [["premier", "Premier"], ["solide", "Plus solide"], ["proche", "Plus proche"]];
+/** Après l'arrivée du choix de branche, on ignore un instant les appuis lancés pour le bouton précédent. */
+const CHOICE_GUARD = 450;
+const SELL_CONFIRM = 2500;
 const PAUSE = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg>';
 const PLAY = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 1l12 8-12 8z"/></svg>';
 
@@ -20,6 +23,9 @@ export class Hud {
   private toastBox = document.querySelector<HTMLElement>("#toast")!;
   private key = "";
   private toastTimer = 0;
+  private choiceAt = 0;
+  /** Moment où « Revendre » a été touché une première fois. */
+  private sellAt = -Infinity;
   private state!: GameState;
 
   private content!: Content;
@@ -30,7 +36,7 @@ export class Hud {
       <div class="stat" id="money" style="--c:#ffd24d" title="Gravats"><i></i><span aria-label="Gravats"></span></div>
       <div class="stat wave" id="wave"><span></span></div>
       <div class="spacer"></div>
-      <button class="btn" data-do="speed" aria-label="Vitesse double" aria-pressed="false">x2</button>
+      <button class="btn" data-do="speed" aria-label="Vitesse">x1</button>
       <button class="btn" data-do="pause" aria-label="Pause">${PAUSE}</button>`;
     for (const root of [this.top, this.panel]) root.addEventListener("click", (event) => this.click(event));
     this.panel.addEventListener("pointerover", (event) => {
@@ -55,6 +61,11 @@ export class Hud {
       if (button.dataset.why) this.toast(button.dataset.why);
       return;
     }
+    if (action === "sell" && performance.now() - this.sellAt > SELL_CONFIRM) {
+      this.sellAt = performance.now();
+      return;
+    }
+    if (action === "upgrade" && performance.now() - this.choiceAt < CHOICE_GUARD) return;
     if (action === "pause") this.actions.togglePause();
     else if (action === "speed") this.actions.toggleSpeed();
     else if (action === "close") this.actions.close();
@@ -78,7 +89,7 @@ export class Hud {
     setTimeout(() => core.classList.remove("hurt"), 350);
   }
 
-  update(state: GameState, slot: number | null, paused: boolean, fast: boolean) {
+  update(state: GameState, slot: number | null, paused: boolean, speed: number) {
     this.state = state;
     this.text("#core span", String(state.coreHp));
     this.text("#money span", String(state.gravats));
@@ -89,12 +100,21 @@ export class Hud {
       pause.setAttribute("aria-pressed", String(paused));
       pause.innerHTML = paused ? PLAY : PAUSE;
     }
-    this.top.querySelector('[data-do="speed"]')!.setAttribute("aria-pressed", String(fast));
+    const rate = this.top.querySelector('[data-do="speed"]')!;
+    if (rate.textContent !== `x${speed}`) {
+      rate.textContent = `x${speed}`;
+      rate.setAttribute("aria-label", `Vitesse x${speed}. Toucher pour changer`);
+    }
+    rate.setAttribute("aria-pressed", String(speed > 1));
 
     const tower = slot === null ? undefined : state.towers.find((t) => t.slot === slot);
     const key = slot === null ? `vague ${state.wave}` : tower ? `tour ${tower.id} ${tower.level} ${tower.target}` : `slot ${slot}`;
     if (key !== this.key) {
+      // Seulement si l'on vient d'améliorer cette tour, pas si on l'ouvre.
+      const upgraded = tower && this.key.startsWith(`tour ${tower.id} ${tower.level - 1} `);
       this.key = key;
+      this.sellAt = -Infinity;
+      if (upgraded && tower.level + 1 === BRANCH_LEVEL) this.choiceAt = performance.now();
       this.panel.innerHTML = slot === null ? this.waveHtml() : tower ? this.towerHtml(tower) : this.slotHtml(slot);
     }
     this.refresh(slot, tower);
@@ -128,6 +148,10 @@ export class Hud {
       card.dataset.why = poor ? "Pas assez de Gravats" : `${def.max} ${def.name} au maximum`;
     }
     if (tower) {
+      const sell = this.panel.querySelector<HTMLElement>('[data-do="sell"]')!;
+      const sure = performance.now() - this.sellAt <= SELL_CONFIRM;
+      sell.classList.toggle("sure", sure);
+      this.text("b", sure ? "Confirmer" : "Revendre", sell);
       for (const upgrade of this.panel.querySelectorAll<HTMLElement>('[data-do="upgrade"]')) {
         const path = Number(upgrade.dataset.path) as PathIndex;
         const cost = upgradeCost(content, tower, path);
@@ -175,13 +199,13 @@ export class Hud {
       `<button data-do="target" data-id="${tower.id}" data-target="${mode}" aria-pressed="${tower.target === mode}">${label}</button>`).join("")}</div>`;
     const upgrade = (path: PathIndex, label: string, detail: string) =>
       `<button class="btn up" data-do="upgrade" data-id="${tower.id}" data-path="${path}">${label}${detail ? `<small>${detail}</small>` : ""}</button>`;
-    const sell = `<button class="btn" data-do="sell" data-id="${tower.id}">Revendre<small>+${sellValue(this.content, tower)}</small></button>`;
+    const sell = `<button class="btn sell" data-do="sell" data-id="${tower.id}"><b>Revendre</b><small>+${sellValue(this.content, tower)}</small></button>`;
     const head = `<div class="row"><img class="face" src="${this.faces[branched && tower.path === 1 ? `${def.id}-2` : def.id]}" alt="" />
         <div class="grow"><h2>${branched ? branch.name : def.short}<span class="levels" role="img" aria-label="Niveau ${tower.level + 1} sur 5">${pips}</span></h2><p class="stats">${stats}</p></div>
-        <button class="btn close" data-do="close" aria-label="Fermer">✕</button></div>`;
+        ${sell}<button class="btn close" data-do="close" aria-label="Fermer">✕</button></div>`;
     if (choosing)
       return `${head}<div class="actions choose">${def.paths.map((path, i) => upgrade(i as PathIndex, `${path.name} : ${path.levels[0]!.cost}`,
-        canBranch(this.state, tower.type, i as PathIndex) ? path.summary : "Évolution requise")).join("")}${sell}</div>`;
-    return `${head}${targets}<div class="actions">${nextLevel ? upgrade(tower.path, `Améliorer : ${nextLevel.cost}`, "") : `<button class="btn" aria-disabled="true">Niveau maximum</button>`}${sell}</div>`;
+        canBranch(this.state, tower.type, i as PathIndex) ? path.summary : "Évolution requise")).join("")}</div>`;
+    return `${head}${targets}<div class="actions">${nextLevel ? upgrade(tower.path, `Améliorer : ${nextLevel.cost}`, "") : `<button class="btn" aria-disabled="true">Niveau maximum</button>`}</div>`;
   }
 }
