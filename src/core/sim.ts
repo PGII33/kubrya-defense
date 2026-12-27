@@ -15,6 +15,8 @@ const IMMUNITY = 2.5;
 const SHIELD = 0.15;
 /** Niveau (compté depuis 0) où l'on choisit une branche. */
 export const BRANCH_LEVEL = 2;
+/** Un coup amorti n'enlève jamais moins que cette part de ses dégâts. */
+const ARMOR_FLOOR = 0.25;
 const BOUNCE_RANGE = 1.8;
 const BOUNCE_DAMAGE = 0.7;
 const ticks = (seconds: number) => Math.round(seconds * TICKS_PER_SECOND);
@@ -167,9 +169,9 @@ function addEnemy(content: Content, state: GameState, type: string, hpScale: num
   state.enemies.push({
     id: state.nextId++, type, hp, maxHp: hp, dist,
     lane: def.boss ? 0 : (random(state) - 0.5) * 0.44,
-    slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, freezeTicks: 0, immuneTicks: 0, shieldTicks: 0,
+    slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0, shieldTicks: 0,
     stunIn: def.boss ? ticks(def.boss.stunEvery) : 0,
-    spitIn: def.boss ? ticks(def.boss.spitEvery) : 0,
+    spitIn: def.spit ? ticks(def.spit.every) : 0,
     shieldIn: def.boss ? ticks(def.boss.shieldEvery) : 0,
   });
 }
@@ -188,9 +190,11 @@ function moveEnemies(content: Content, state: GameState) {
     if (enemy.slowTicks > 0) enemy.slowTicks--;
     else enemy.slow = 0;
     if (enemy.immuneTicks > 0) enemy.immuneTicks--;
+    if (enemy.markTicks > 0) enemy.markTicks--;
+    else enemy.mark = 0;
     if (enemy.burnTicks > 0) {
       enemy.burnTicks--;
-      enemy.hp -= enemy.burn * DT * (enemy.shieldTicks > 0 ? SHIELD : 1);
+      enemy.hp -= enemy.burn * DT * (1 + enemy.mark) * (enemy.shieldTicks > 0 ? SHIELD : 1);
     } else enemy.burn = 0;
     if (enemy.freezeTicks > 0) {
       enemy.freezeTicks--;
@@ -198,6 +202,10 @@ function moveEnemies(content: Content, state: GameState) {
     }
     enemy.dist += def.speed * (1 - enemy.slow * (1 - def.slowResist)) * DT;
     if (def.boss) runBoss(content, state, enemy);
+    if (def.spit && --enemy.spitIn <= 0) {
+      enemy.spitIn = ticks(def.spit.every);
+      release(content, state, enemy, def.spit);
+    }
     // Vaincu par une brûlure : il ne peut plus atteindre le Noyau.
     if (enemy.dist < end || enemy.hp <= 0) continue;
     state.coreHp = Math.max(0, state.coreHp - def.coreDamage);
@@ -239,6 +247,9 @@ function runBoss(content: Content, state: GameState, enemy: Enemy) {
       near.tower.stun = ticks(boss.stunTime);
       enemy.stunIn = ticks(boss.stunEvery);
       state.events.push({ type: "morsure", tower: near.tower.id });
+      const gain = Math.min(state.gravats, boss.steal);
+      state.gravats -= gain;
+      if (gain) state.events.push({ type: "vol", x: from.x, y: from.y, gain });
     }
   }
   if (enemy.shieldTicks > 0) enemy.shieldTicks--;
@@ -246,11 +257,12 @@ function runBoss(content: Content, state: GameState, enemy: Enemy) {
     enemy.shieldIn = ticks(boss.shieldEvery);
     enemy.shieldTicks = ticks(boss.shieldTime);
   }
-  if (--enemy.spitIn <= 0) {
-    enemy.spitIn = ticks(boss.spitEvery);
-    const hpScale = content.waves[state.wave - 1]!.hp;
-    for (let i = 0; i < boss.spitCount; i++) addEnemy(content, state, boss.spitEnemy, hpScale, enemy.dist + i * 0.35);
-  }
+}
+
+/** Fait apparaître des ennemis là où se trouve celui-ci. */
+function release(content: Content, state: GameState, from: Enemy, { enemy, count }: { enemy: string; count: number }) {
+  const last = pathLength(content.map.path) - 0.1;
+  for (let i = 0; i < count; i++) addEnemy(content, state, enemy, content.waves[state.wave - 1]!.hp, Math.min(last, from.dist + i * 0.35));
 }
 
 const slotPoint = (content: Content, tower: Tower) => {
@@ -260,7 +272,9 @@ const slotPoint = (content: Content, tower: Tower) => {
 const distance2 = (a: { x: number; y: number }, b: { x: number; y: number }) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 
 function hurt(content: Content, state: GameState, enemy: Enemy, damage: number, nature: Nature) {
-  enemy.hp -= damage * natureMultiplier(nature, content.enemies[enemy.type]!.nature) * (enemy.shieldTicks > 0 ? SHIELD : 1);
+  const def = content.enemies[enemy.type]!;
+  const raw = damage * natureMultiplier(nature, def.nature) * (1 + enemy.mark);
+  enemy.hp -= Math.max(raw * ARMOR_FLOOR, raw - def.armor * enemy.maxHp) * (enemy.shieldTicks > 0 ? SHIELD : 1);
   const { x, y } = enemyPosition(content, enemy);
   state.events.push({ type: "touche", x, y, enemy: enemy.type, gain: 0 });
 }
@@ -275,6 +289,10 @@ function afflict(def: EnemyDef, enemy: Enemy, level: TowerLevel) {
     enemy.burn = level.burn;
     enemy.burnTicks = ticks(level.burnTime!);
   }
+  if (level.mark && level.mark >= enemy.mark) {
+    enemy.mark = level.mark;
+    enemy.markTicks = ticks(level.markTime!);
+  }
   if ((!level.freeze && !level.push) || enemy.immuneTicks > 0) return;
   const weight = 1 - def.slowResist;
   if (level.freeze) enemy.freezeTicks = ticks(level.freeze * weight);
@@ -282,18 +300,22 @@ function afflict(def: EnemyDef, enemy: Enemy, level: TowerLevel) {
   enemy.immuneTicks = enemy.freezeTicks + ticks(IMMUNITY);
 }
 
-/** Meilleur bonus d'accélération et de dégâts reçu : deux Maestros ne se cumulent pas. */
-function auraOn(content: Content, state: GameState, tower: Tower): { haste: number; boost: number } {
-  const aura = { haste: 0, boost: 0 };
+/** Meilleurs bonus reçus : deux auras du même genre ne se cumulent pas. */
+function auraOn(content: Content, state: GameState, tower: Tower): { haste: number; boost: number; reach: number } {
+  const aura = { haste: 0, boost: 0, reach: 0 };
   for (const other of state.towers) {
     if (other === tower || other.stun > 0 || attackOf(content, other) !== "aura") continue;
     const level = levelOf(content, other);
     if (distance2(slotPoint(content, other), slotPoint(content, tower)) > level.range ** 2) continue;
     aura.haste = Math.max(aura.haste, level.haste ?? 0);
     aura.boost = Math.max(aura.boost, level.boost ?? 0);
+    aura.reach = Math.max(aura.reach, level.reach ?? 0);
   }
   return aura;
 }
+/** Portée réelle, aura comprise. Une aura n'allonge pas une autre aura. */
+export const rangeOf = (content: Content, state: GameState, tower: Tower): number =>
+  levelOf(content, tower).range * (attackOf(content, tower) === "aura" ? 1 : 1 + auraOn(content, state, tower).reach);
 
 function runTowers(content: Content, state: GameState) {
   const positions = new Map(state.enemies.map((e) => [e.id, enemyPosition(content, e)]));
@@ -312,7 +334,7 @@ function runTowers(content: Content, state: GameState) {
       state.events.push({ type: "recolte", tower: tower.id, gain: level.income });
     }
     if (attack === "aucune" || attack === "aura") continue;
-    const { haste, boost } = auraOn(content, state, tower);
+    const { haste, boost, reach } = auraOn(content, state, tower);
     if (tower.cooldown > 0) {
       tower.cooldown -= 1 + haste;
       continue;
@@ -328,9 +350,13 @@ function runTowers(content: Content, state: GameState) {
       continue;
     }
     const inRange = state.enemies.filter((e) =>
-      e.hp > 0 && distance2(from, positions.get(e.id)!) <= level.range ** 2 && !(def.groundOnly && content.enemies[e.type]!.flying));
+      e.hp > 0 && distance2(from, positions.get(e.id)!) <= (level.range * (1 + reach)) ** 2 && !(def.groundOnly && content.enemies[e.type]!.flying));
     if (!inRange.length) continue;
     tower.cooldown = ticks(level.cooldown);
+    if (level.loot) {
+      state.gravats += level.loot;
+      state.events.push({ type: "recolte", tower: tower.id, gain: level.loot });
+    }
     if (attack === "onde") {
       for (const enemy of inRange) {
         hurt(content, state, enemy, damage, def.nature);
@@ -405,6 +431,7 @@ function moveAllies(content: Content, state: GameState) {
 }
 
 function collectDefeated(content: Content, state: GameState) {
+  const fallen = state.enemies.filter((enemy) => enemy.hp <= 0);
   state.enemies = state.enemies.filter((enemy) => {
     if (enemy.hp > 0) return true;
     const gain = content.enemies[enemy.type]!.reward;
@@ -414,4 +441,8 @@ function collectDefeated(content: Content, state: GameState) {
     state.events.push({ type: "vaincu", x, y, enemy: enemy.type, gain });
     return false;
   });
+  for (const enemy of fallen) {
+    const { split } = content.enemies[enemy.type]!;
+    if (split) release(content, state, enemy, split);
+  }
 }

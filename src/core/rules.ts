@@ -3,7 +3,7 @@ export const RARITIES = ["brut", "taille", "poli", "grave", "runique", "primordi
 export type Rarity = (typeof RARITIES)[number];
 export type Nature = "vif" | "dense" | "creux";
 export type Role = "degats" | "controle" | "soutien" | "economie";
-export type Faction = "sylvemousse" | "rouagiers" | "abyssaires" | "orpheons" | "bibelots" | "sans-monde";
+export type Faction = "sylvemousse" | "rouagiers" | "abyssaires" | "orpheons" | "bibelots" | "gloutombre" | "sans-monde";
 
 /** Taux du gacha en pourcentage. Les Bruts s'obtiennent en jouant. */
 export const GACHA_RATES: Record<Rarity, number> = {

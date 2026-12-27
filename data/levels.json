@@ -65,8 +65,9 @@
     "name": "La Mâchoire de Gloutombre",
     "story": "Elle a déjà goûté cette île. Elle est revenue pour le dessert.",
     "prismes": 130,
-    "drops": [ { "id": "pip", "weight": 25 }, { "id": "theiere", "weight": 25 }, { "id": "chaussette", "weight": 25 }, { "id": "coucou", "weight": 10 }, { "id": "colle", "weight": 15 } ],
+    "drops": [ { "id": "pip", "weight": 25 }, { "id": "theiere", "weight": 25 }, { "id": "chaussette", "weight": 25 }, { "id": "coucou", "weight": 10 }, { "id": "colle", "weight": 15 }, { "id": "mini-machoire", "weight": 18 } ],
     "emblem": "machoire",
+    "trophy": "mini-machoire",
     "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 170, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 9, 1 ], [ 9, 4 ], [ 2, 4 ], [ 2, 6 ], [ 11, 6 ] ], "slots": [ [ 3, 0 ], [ 7, 0 ], [ 2, 2 ], [ 4, 3 ], [ 6, 2 ], [ 8, 3 ], [ 10, 2 ], [ 1, 5 ], [ 4, 5 ], [ 6, 5 ], [ 8, 5 ], [ 10, 4 ], [ 5, 7 ], [ 8, 7 ] ] },
     "waves": [
       { "hp": 1, "groups": [ { "enemy": "theiere", "count": 5, "interval": 2, "delay": 0 } ] },
@@ -158,8 +159,9 @@
     "name": "L'Œil de Gloutombre",
     "story": "Il a roulé jusqu'au grenier. Il te voit. Il n'aime pas ce qu'il voit.",
     "prismes": 170,
-    "drops": [ { "id": "pip", "weight": 15 }, { "id": "parapluie", "weight": 25 }, { "id": "chandelle", "weight": 30 }, { "id": "coucou", "weight": 12 }, { "id": "colle", "weight": 18 } ],
+    "drops": [ { "id": "pip", "weight": 15 }, { "id": "parapluie", "weight": 25 }, { "id": "chandelle", "weight": 30 }, { "id": "coucou", "weight": 12 }, { "id": "colle", "weight": 18 }, { "id": "mini-oeil", "weight": 18 } ],
     "emblem": "oeil",
+    "trophy": "mini-oeil",
     "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 190, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 3 ], [ 2, 3 ], [ 2, 1 ], [ 9, 1 ], [ 9, 6 ], [ 4, 6 ], [ 4, 3 ], [ 7, 3 ] ], "slots": [ [ 1, 2 ], [ 3, 2 ], [ 5, 2 ], [ 7, 2 ], [ 3, 4 ], [ 5, 4 ], [ 7, 5 ], [ 8, 3 ], [ 10, 3 ], [ 10, 5 ], [ 6, 4 ], [ 3, 6 ], [ 5, 0 ], [ 6, 7 ] ] },
     "waves": [
       { "hp": 1.1, "groups": [ { "enemy": "parapluie", "count": 6, "interval": 1.5, "delay": 0 } ] },
@@ -177,6 +179,101 @@
       { "hp": 10.9, "groups": [ { "enemy": "parapluie", "count": 20, "interval": 0.6, "delay": 0 }, { "enemy": "ouragan", "count": 2, "interval": 4, "delay": 4 } ] },
       { "hp": 12.2, "groups": [ { "enemy": "theiere", "count": 14, "interval": 0.8, "delay": 0 }, { "enemy": "chaussette", "count": 24, "interval": 0.4, "delay": 3 }, { "enemy": "chandelle", "count": 6, "interval": 1.8, "delay": 3 } ] },
       { "hp": 13.6, "groups": [ { "enemy": "parapluie", "count": 12, "interval": 1, "delay": 0 }, { "enemy": "oeil", "count": 1, "interval": 1, "delay": 9 }, { "enemy": "chandelle", "count": 8, "interval": 2, "delay": 12 } ] }
+    ]
+  },
+  {
+    "id": "3-1",
+    "theme": "mer",
+    "name": "Marée très basse",
+    "story": "La mer est partie. Les bottes, non.",
+    "prismes": 140,
+    "drops": [ { "id": "botte", "weight": 60 }, { "id": "theiere", "weight": 10 }, { "id": "chaussette", "weight": 10 }, { "id": "colle", "weight": 20 } ],
+    "emblem": "botte",
+    "map": { "width": 11, "height": 7, "coreHp": 20, "startGravats": 195, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 5 ], [ 3, 5 ], [ 3, 1 ], [ 7, 1 ], [ 7, 5 ], [ 10, 5 ] ], "slots": [ [ 2, 4 ], [ 1, 6 ], [ 4, 2 ], [ 4, 4 ], [ 5, 2 ], [ 5, 0 ], [ 6, 3 ], [ 6, 4 ], [ 8, 2 ], [ 8, 4 ], [ 9, 4 ], [ 2, 2 ], [ 5, 5 ] ] },
+    "waves": [
+      { "hp": 0.81, "groups": [ { "enemy": "botte", "count": 5, "interval": 1.8, "delay": 0 } ] },
+      { "hp": 1.05, "groups": [ { "enemy": "theiere", "count": 9, "interval": 1.2, "delay": 0 } ] },
+      { "hp": 1.36, "groups": [ { "enemy": "botte", "count": 8, "interval": 1.3, "delay": 0 } ] },
+      { "hp": 1.74, "groups": [ { "enemy": "parapluie", "count": 12, "interval": 0.9, "delay": 0 }, { "enemy": "botte", "count": 3, "interval": 2, "delay": 3 } ] },
+      { "hp": 2.17, "groups": [ { "enemy": "chaussette", "count": 24, "interval": 0.4, "delay": 0 }, { "enemy": "botte", "count": 5, "interval": 1.5, "delay": 3 } ] },
+      { "hp": 2.73, "groups": [ { "enemy": "botte", "count": 13, "interval": 1, "delay": 0 } ] },
+      { "hp": 3.35, "groups": [ { "enemy": "theiere", "count": 12, "interval": 0.9, "delay": 0 }, { "enemy": "reine", "count": 1, "interval": 1, "delay": 5 } ] },
+      { "hp": 3.97, "groups": [ { "enemy": "parapluie", "count": 14, "interval": 0.7, "delay": 0 }, { "enemy": "botte", "count": 8, "interval": 1.1, "delay": 4 } ] },
+      { "hp": 4.65, "groups": [ { "enemy": "botte", "count": 16, "interval": 0.8, "delay": 0 }, { "enemy": "cuissarde", "count": 1, "interval": 1, "delay": 7 } ] }
+    ]
+  },
+  {
+    "id": "3-2",
+    "theme": "mer",
+    "name": "Le banc de bocaux",
+    "story": "Ils tournent en rond depuis des années. Sauf aujourd'hui.",
+    "prismes": 155,
+    "drops": [ { "id": "bocal", "weight": 60 }, { "id": "botte", "weight": 20 }, { "id": "colle", "weight": 20 } ],
+    "emblem": "bocal",
+    "map": { "width": 12, "height": 7, "coreHp": 20, "startGravats": 200, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 10, 1 ], [ 10, 5 ], [ 2, 5 ], [ 2, 3 ], [ 7, 3 ] ], "slots": [ [ 1, 2 ], [ 3, 2 ], [ 5, 2 ], [ 7, 2 ], [ 9, 2 ], [ 3, 4 ], [ 5, 4 ], [ 7, 4 ], [ 9, 4 ], [ 8, 3 ], [ 4, 0 ], [ 8, 0 ], [ 11, 3 ], [ 4, 6 ] ] },
+    "waves": [
+      { "hp": 1.11, "groups": [ { "enemy": "bocal", "count": 4, "interval": 2, "delay": 0 } ] },
+      { "hp": 1.44, "groups": [ { "enemy": "chaussette", "count": 14, "interval": 0.6, "delay": 0 }, { "enemy": "bocal", "count": 2, "interval": 3, "delay": 2 } ] },
+      { "hp": 1.87, "groups": [ { "enemy": "bocal", "count": 8, "interval": 1.4, "delay": 0 } ] },
+      { "hp": 2.38, "groups": [ { "enemy": "parapluie", "count": 12, "interval": 0.9, "delay": 0 }, { "enemy": "bocal", "count": 3, "interval": 2, "delay": 3 } ] },
+      { "hp": 3.06, "groups": [ { "enemy": "bocal", "count": 7, "interval": 1.4, "delay": 0 }, { "enemy": "chandelle", "count": 3, "interval": 2.5, "delay": 2 } ] },
+      { "hp": 3.83, "groups": [ { "enemy": "botte", "count": 12, "interval": 1, "delay": 0 } ] },
+      { "hp": 4.68, "groups": [ { "enemy": "bocal", "count": 13, "interval": 1, "delay": 0 } ] },
+      { "hp": 5.61, "groups": [ { "enemy": "chaussette", "count": 30, "interval": 0.35, "delay": 0 }, { "enemy": "bocal", "count": 5, "interval": 1.6, "delay": 3 } ] },
+      { "hp": 6.63, "groups": [ { "enemy": "theiere", "count": 14, "interval": 0.9, "delay": 0 }, { "enemy": "chandelier", "count": 1, "interval": 1, "delay": 5 } ] },
+      { "hp": 7.74, "groups": [ { "enemy": "bocal", "count": 14, "interval": 0.9, "delay": 0 }, { "enemy": "aquarium", "count": 2, "interval": 5, "delay": 4 } ] }
+    ]
+  },
+  {
+    "id": "3-3",
+    "theme": "mer",
+    "name": "Pied marin",
+    "story": "Le plancher bouge. C'est normal, il marche.",
+    "prismes": 170,
+    "drops": [ { "id": "bocal", "weight": 35 }, { "id": "botte", "weight": 35 }, { "id": "chandelle", "weight": 10 }, { "id": "colle", "weight": 20 } ],
+    "emblem": "cuissarde",
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 205, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 6 ], [ 4, 6 ], [ 4, 3 ], [ 1, 3 ], [ 1, 1 ], [ 10, 1 ], [ 10, 4 ], [ 7, 4 ], [ 7, 6 ], [ 11, 6 ] ], "slots": [ [ 2, 5 ], [ 3, 4 ], [ 2, 2 ], [ 4, 2 ], [ 6, 2 ], [ 8, 2 ], [ 5, 4 ], [ 5, 5 ], [ 6, 5 ], [ 8, 3 ], [ 9, 3 ], [ 8, 5 ], [ 10, 5 ], [ 3, 0 ], [ 7, 0 ], [ 0, 2 ] ] },
+    "waves": [
+      { "hp": 1.01, "groups": [ { "enemy": "botte", "count": 6, "interval": 1.6, "delay": 0 } ] },
+      { "hp": 1.33, "groups": [ { "enemy": "bocal", "count": 6, "interval": 1.6, "delay": 0 } ] },
+      { "hp": 1.72, "groups": [ { "enemy": "parapluie", "count": 14, "interval": 0.8, "delay": 0 } ] },
+      { "hp": 2.26, "groups": [ { "enemy": "botte", "count": 8, "interval": 1.2, "delay": 0 }, { "enemy": "bocal", "count": 4, "interval": 2, "delay": 3 } ] },
+      { "hp": 2.89, "groups": [ { "enemy": "chaussette", "count": 30, "interval": 0.35, "delay": 0 }, { "enemy": "reine", "count": 1, "interval": 1, "delay": 4 } ] },
+      { "hp": 3.59, "groups": [ { "enemy": "chandelle", "count": 10, "interval": 1, "delay": 0 }, { "enemy": "bocal", "count": 4, "interval": 2, "delay": 2 } ] },
+      { "hp": 4.45, "groups": [ { "enemy": "botte", "count": 16, "interval": 0.8, "delay": 0 } ] },
+      { "hp": 5.38, "groups": [ { "enemy": "bocal", "count": 14, "interval": 1, "delay": 0 }, { "enemy": "chandelier", "count": 1, "interval": 1, "delay": 4 } ] },
+      { "hp": 6.4, "groups": [ { "enemy": "parapluie", "count": 20, "interval": 0.6, "delay": 0 }, { "enemy": "ouragan", "count": 1, "interval": 1, "delay": 5 } ] },
+      { "hp": 7.49, "groups": [ { "enemy": "botte", "count": 14, "interval": 0.9, "delay": 0 }, { "enemy": "cuissarde", "count": 2, "interval": 4, "delay": 4 } ] },
+      { "hp": 8.58, "groups": [ { "enemy": "theiere", "count": 16, "interval": 0.8, "delay": 0 }, { "enemy": "ebouillanteuse", "count": 2, "interval": 4, "delay": 4 }, { "enemy": "chandelle", "count": 4, "interval": 2, "delay": 3 } ] },
+      { "hp": 9.75, "groups": [ { "enemy": "bocal", "count": 14, "interval": 0.9, "delay": 0 }, { "enemy": "aquarium", "count": 2, "interval": 4, "delay": 4 }, { "enemy": "botte", "count": 8, "interval": 1, "delay": 6 } ] }
+    ]
+  },
+  {
+    "id": "3-4",
+    "theme": "mer",
+    "name": "La Main de Gloutombre",
+    "story": "Elle est venue rendre une assiette. Et prendre tout le reste.",
+    "prismes": 230,
+    "drops": [ { "id": "botte", "weight": 25 }, { "id": "bocal", "weight": 25 }, { "id": "parapluie", "weight": 12 }, { "id": "colle", "weight": 18 }, { "id": "mini-main", "weight": 18 } ],
+    "trophy": "mini-main",
+    "emblem": "main",
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 210, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 3, 1 ], [ 3, 6 ], [ 6, 6 ], [ 6, 1 ], [ 9, 1 ], [ 9, 6 ], [ 11, 6 ] ], "slots": [ [ 2, 2 ], [ 2, 4 ], [ 4, 2 ], [ 4, 4 ], [ 4, 5 ], [ 5, 3 ], [ 5, 5 ], [ 7, 2 ], [ 7, 4 ], [ 8, 3 ], [ 8, 5 ], [ 10, 2 ], [ 10, 4 ], [ 1, 0 ], [ 5, 0 ], [ 10, 5 ] ] },
+    "waves": [
+      { "hp": 0.81, "groups": [ { "enemy": "botte", "count": 6, "interval": 1.6, "delay": 0 } ] },
+      { "hp": 1.05, "groups": [ { "enemy": "theiere", "count": 10, "interval": 1.1, "delay": 0 } ] },
+      { "hp": 1.36, "groups": [ { "enemy": "bocal", "count": 8, "interval": 1.4, "delay": 0 } ] },
+      { "hp": 1.8, "groups": [ { "enemy": "parapluie", "count": 14, "interval": 0.8, "delay": 0 }, { "enemy": "chaussette", "count": 10, "interval": 0.5, "delay": 3 } ] },
+      { "hp": 2.29, "groups": [ { "enemy": "botte", "count": 12, "interval": 1, "delay": 0 } ] },
+      { "hp": 2.91, "groups": [ { "enemy": "chandelle", "count": 6, "interval": 1.6, "delay": 0 }, { "enemy": "bocal", "count": 6, "interval": 1.5, "delay": 2 } ] },
+      { "hp": 3.6, "groups": [ { "enemy": "chaussette", "count": 34, "interval": 0.32, "delay": 0 }, { "enemy": "reine", "count": 1, "interval": 1, "delay": 4 } ] },
+      { "hp": 4.34, "groups": [ { "enemy": "bocal", "count": 14, "interval": 0.9, "delay": 0 } ] },
+      { "hp": 5.15, "groups": [ { "enemy": "parapluie", "count": 18, "interval": 0.6, "delay": 0 }, { "enemy": "ouragan", "count": 1, "interval": 1, "delay": 5 } ] },
+      { "hp": 6.01, "groups": [ { "enemy": "botte", "count": 18, "interval": 0.75, "delay": 0 }, { "enemy": "cuissarde", "count": 1, "interval": 1, "delay": 6 } ] },
+      { "hp": 6.94, "groups": [ { "enemy": "theiere", "count": 16, "interval": 0.8, "delay": 0 }, { "enemy": "chandelier", "count": 1, "interval": 1, "delay": 4 }, { "enemy": "ebouillanteuse", "count": 1, "interval": 1, "delay": 8 } ] },
+      { "hp": 7.94, "groups": [ { "enemy": "bocal", "count": 16, "interval": 0.8, "delay": 0 }, { "enemy": "aquarium", "count": 2, "interval": 4, "delay": 4 } ] },
+      { "hp": 8.99, "groups": [ { "enemy": "parapluie", "count": 20, "interval": 0.55, "delay": 0 }, { "enemy": "botte", "count": 12, "interval": 0.9, "delay": 4 } ] },
+      { "hp": 10.04, "groups": [ { "enemy": "chaussette", "count": 36, "interval": 0.3, "delay": 0 }, { "enemy": "cuissarde", "count": 2, "interval": 4, "delay": 3 }, { "enemy": "chandelle", "count": 6, "interval": 1.6, "delay": 3 } ] },
+      { "hp": 11.16, "groups": [ { "enemy": "botte", "count": 10, "interval": 1, "delay": 0 }, { "enemy": "main", "count": 1, "interval": 1, "delay": 8 }, { "enemy": "bocal", "count": 8, "interval": 1.6, "delay": 12 } ] }
     ]
   }
 ]

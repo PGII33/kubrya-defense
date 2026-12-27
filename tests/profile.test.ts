@@ -3,6 +3,8 @@ import { CATALOG, contentOf } from "../src/content";
 import {
   canEvolve, COPIES_TO_EVOLVE, defeatPrismes, evolve, gachaRates, isUnlocked, newProfile, parseProfile, PITY, pull, settle, teamOf, toggleTeam, type Profile,
 } from "../src/core/profile";
+import { factionsOf } from "../src/core/factions";
+import { nextLevelId } from "../src/core/levels";
 import { createGame } from "../src/core/sim";
 import type { GameState } from "../src/core/types";
 
@@ -33,6 +35,22 @@ describe("fin de niveau", () => {
       expect(defeatPrismes(level, 1)).toBe(0);
       expect(defeatPrismes(level, level.waves.length)).toBeLessThan(level.prismes);
     }
+  });
+  it("le premier passage sur un boss donne le boss, même avec une ancienne sauvegarde", () => {
+    const { profile, reward } = win({ ...fresh(), cleared: { "1-4": 12 } }, "1-4");
+    expect(reward.drop).toMatchObject({ id: "mini-machoire", isNew: true });
+    const ids = new Set<string>();
+    for (let seed = 1; seed < 40; seed++) ids.add(win({ ...profile, rng: seed }, "1-4").reward.drop?.id ?? "colle");
+    expect(ids.size).toBeGreaterThan(2);
+  });
+  it("l'Indigeste s'ouvre après la victoire normale, paie mieux et reste enregistré", () => {
+    expect(isUnlocked(CATALOG, fresh(), "1-1+")).toBe(false);
+    const normal = win(fresh()).profile;
+    expect(isUnlocked(CATALOG, normal, "1-1+")).toBe(true);
+    const { profile, reward } = win(normal, "1-1+");
+    expect(reward).toMatchObject({ firstClear: true, prismes: 208 });
+    expect(parseProfile(CATALOG, JSON.stringify(profile))!.cleared).toEqual({ "1-1": 17, "1-1+": 17 });
+    expect([nextLevelId(CATALOG, "1-4+"), nextLevelId(CATALOG, "3-4")]).toEqual(["2-1+", null]);
   });
   it("les butins suivent la table du niveau", () => {
     const seen = new Set<string>();
@@ -72,6 +90,26 @@ describe("invocation", () => {
       expect(CATALOG.towers[sure.gains[0]!.id]!.rarity).toBe("grave");
       expect(sure.profile.pity).toBe(0);
     }
+  });
+});
+
+describe("factions", () => {
+  it("compte les membres, et Pip complète celles qui sont présentes", () => {
+    expect(factionsOf(CATALOG.towers, ["pip"])).toEqual([]);
+    expect(factionsOf(CATALOG.towers, ["pip", "mousso", "boulon"])).toEqual([
+      { faction: "sylvemousse", count: 2, step: 1 }, { faction: "rouagiers", count: 2, step: 1 },
+    ]);
+    expect(factionsOf(CATALOG.towers, ["pip", "theiere", "bocal", "botte"])).toEqual([{ faction: "bibelots", count: 4, step: 2 }]);
+  });
+  it("modifie les tours et la carte de la partie, jamais le catalogue", () => {
+    const before = JSON.stringify(CATALOG);
+    const team = (...ids: string[]) => ids.map((id) => ({ id, evolved: false }));
+    const plain = contentOf("1-1").towers.pip!.base[0]!;
+    expect(contentOf("1-1", team("theiere", "bocal")).towers.pip!.base[0]!.damage).toBeGreaterThan(plain.damage!);
+    expect(contentOf("1-1", team("loupiote", "nilo")).towers.pip!.base[0]!.range).toBeGreaterThan(plain.range);
+    expect(contentOf("1-1", team("mini-oeil", "mini-main")).towers.pip!.base[0]!.cost).toBeLessThan(plain.cost);
+    expect(contentOf("1-1", team("coucou", "boulon")).map.startGravats).toBe(190);
+    expect(JSON.stringify(CATALOG)).toBe(before);
   });
 });
 

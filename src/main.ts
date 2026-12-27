@@ -2,9 +2,9 @@ import "@fontsource/lilita-one/latin-400.css";
 import "./ui/style.css";
 import { CATALOG, contentOf } from "./content";
 import { isUnlocked, settle, teamOf, type Profile } from "./core/profile";
-import { applyCommands, createGame, isOver, levelOf, step, TICKS_PER_SECOND } from "./core/sim";
+import { baseId, findLevel, isHard, nextLevelId } from "./core/levels";
+import { applyCommands, createGame, isOver, rangeOf, step, TICKS_PER_SECOND } from "./core/sim";
 import type { Command, Content, GameEvent, GameState, LevelDef } from "./core/types";
-import { MODELS } from "./render/models";
 import { View } from "./render/view";
 import { loadProfile, newSeed, saveProfile } from "./save";
 import { Hud } from "./ui/hud";
@@ -17,8 +17,7 @@ const app = document.querySelector<HTMLElement>("#app")!;
 const stage = document.querySelector<HTMLElement>("#stage")!;
 const floats = document.querySelector<HTMLElement>("#floats")!;
 const view = new View(canvas);
-const faces = view.portraits([...Object.keys(CATALOG.towers), ...Object.keys(CATALOG.towers).map((id) => `${id}-2`), "machoire", "oeil", "noyau"]
-  .filter((id) => id in MODELS || id === "machoire" || id === "oeil"));
+const faces = view.portraits([...Object.keys(CATALOG.towers), ...Object.keys(CATALOG.towers).map((id) => `${id}-2`), "machoire", "oeil", "main", "noyau"]);
 
 /** Tout ce qui n'existe que pendant une partie. */
 interface Match { level: LevelDef; content: Content; state: GameState; previous: GameState; accumulator: number; endDelay: number }
@@ -28,13 +27,14 @@ let selected: number | null = null;
 let hovered: number | null = null;
 let previewRange: number | null = null;
 let paused = false;
-let fast = false;
+let speed = 1;
+const MAX_SPEED = 4;
 
 const hud = new Hud(faces, {
   send,
   close: () => select(null),
   togglePause: () => pause(!paused),
-  toggleSpeed: () => { fast = !fast; },
+  toggleSpeed: () => { speed = (speed % MAX_SPEED) + 1; },
   preview: (range) => { previewRange = range; },
 });
 const menu = new Menu(CATALOG, faces, { play, change: remember });
@@ -45,10 +45,11 @@ function remember(next: Profile) {
 }
 
 function play(levelId: string) {
-  const level = CATALOG.levels.find((l) => l.id === levelId)!;
-  const content = contentOf(levelId);
+  const level = findLevel(CATALOG, levelId)!;
+  const team = teamOf(profile);
+  const content = contentOf(levelId, team);
   const theme = CATALOG.themes.find((t) => t.id === level.theme)!;
-  const state = createGame(content, teamOf(profile), newSeed());
+  const state = createGame(content, team, newSeed());
   match = { level, content, state, previous: state, accumulator: 0, endDelay: 0 };
   document.body.style.setProperty("--sky", `linear-gradient(${theme.sky.join(",")})`);
   view.load(content, theme);
@@ -60,7 +61,7 @@ function play(levelId: string) {
   menu.hide();
   app.hidden = false;
   reframe();
-  hud.toast(`${level.id}  ${level.name}`, 2200);
+  hud.toast(`${baseId(level.id)}  ${level.name}${isHard(level.id) ? " (Indigeste)" : ""}`, 2200);
 }
 
 function openMenu(tab?: "histoire" | "tours" | "invocation") {
@@ -91,7 +92,10 @@ function react({ state, content, level }: Match, events: GameEvent[]) {
   view.handle(state, events);
   for (const event of events) {
     if (event.type === "vaincu") float(event.x, event.y, `+${event.gain}`);
-    else if (event.type === "recolte") {
+    else if (event.type === "vol") {
+      float(event.x, event.y, `-${event.gain}`, "lost");
+      hud.toast("La Main te fait les poches !");
+    } else if (event.type === "recolte") {
       const tower = state.towers.find((t) => t.id === event.tower);
       if (tower) float(...content.map.slots[tower.slot]!, `+${event.gain}`);
     } else if (event.type === "fuite") hud.hurt();
@@ -103,10 +107,11 @@ function react({ state, content, level }: Match, events: GameEvent[]) {
   }
 }
 
-function float(x: number, y: number, text: string) {
+function float(x: number, y: number, text: string, kind = "") {
   if (floats.childElementCount > 24) return;
   const span = document.createElement("span");
   span.textContent = text;
+  span.className = kind;
   floats.append(span);
   const p = view.screen(x, y, 0.8);
   const from = `translate(${p.x - 12}px, ${p.y - 14}px)`;
@@ -123,13 +128,12 @@ function pause(value: boolean) {
 }
 
 function finish({ level, state }: Match) {
-  const index = CATALOG.levels.indexOf(level);
-  const next = CATALOG.levels[index + 1];
+  const next = nextLevelId(CATALOG, level.id);
   const result = lastReward!;
   showEnd(CATALOG, level, state, result, result.drop ? profile.units[result.drop.id]!.copies : 0, faces, {
     restart: () => play(level.id),
     menu: () => openMenu("histoire"),
-    next: result.won && next && isUnlocked(CATALOG, profile, next.id) ? () => play(next.id) : null,
+    next: result.won && next && isUnlocked(CATALOG, profile, next) ? () => play(next) : null,
   });
 }
 let lastReward: ReturnType<typeof settle>["reward"] | null = null;
@@ -177,7 +181,7 @@ function frame(now: number) {
   if (!match) return;
   const { content } = match;
   if (!paused && !isOver(match.state)) {
-    match.accumulator += dt * (fast ? 2 : 1);
+    match.accumulator += dt * speed;
     while (match.accumulator >= TICK && !isOver(match.state)) {
       match.accumulator -= TICK;
       match.previous = match.state;
@@ -198,8 +202,8 @@ function frame(now: number) {
   const { state, previous, accumulator } = match;
   const shown = selected ?? hovered;
   const tower = shown === null ? undefined : state.towers.find((t) => t.slot === shown);
-  view.select(shown, tower ? levelOf(content, tower).range : selected === null ? 0 : previewRange ?? content.towers[state.team[0]!.id]!.base[0]!.range);
-  hud.update(state, selected, paused, fast);
+  view.select(shown, tower ? rangeOf(content, state, tower) : selected === null ? 0 : previewRange ?? content.towers[state.team[0]!.id]!.base[0]!.range);
+  hud.update(state, selected, paused, speed);
   view.render(previous, state, isOver(state) ? 1 : accumulator / TICK, paused ? 0 : dt, !paused);
   if (!paused && view.adapt(real)) reframe();
 }

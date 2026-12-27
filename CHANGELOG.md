@@ -7,6 +7,17 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
+## 0.3.0 (27 décembre 2026)
+- Correction : « Revendre » est en haut du panneau, loin d'« Améliorer », et demande une confirmation. Le choix de branche ignore les appuis trop rapides.
+- Vitesse x1, x2, x3 et x4.
+- Évolutions bien plus fortes, et 2,5 fois plus chères à poser que la branche d'origine.
+- Troisième thème, la Mer sans fond : 4 niveaux, le Bocal, la Botte trouée et un nouveau boss, la Main.
+- Les trois boss sont jouables : Petite Mâchoire (Taillé), Petit Œil et Petite Main (Poli). Assurés à la première victoire contre eux.
+- Chaque monstre a son élite, qui est l'évolution de son personnage.
+- Trois personnages au gacha : Loupiote (Taillé), Dame Ronce (Poli) et Diva Cigale (Gravé).
+- Difficulté Indigeste sur chaque niveau gagné.
+- Bonus de faction à 2 et 4 membres.
+
 ## 0.2.0 (26 décembre 2026)
 - Menus : Histoire, Tours (équipe, collection et caractéristiques) et Invocation.
 - 8 niveaux en 2 thèmes : l'Île mal mâchée (boss : la Mâchoire) et le Grenier des orages (boss : l'Œil).

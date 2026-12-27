@@ -47,9 +47,9 @@ export function decide(content: Content, state: GameState, plan: Plan, slots = r
 }
 
 export function play(levelId: string, plan: Plan, seed = 1): GameState {
-  const content = contentOf(levelId);
-  const slots = rankSlots(content);
   const team = [...new Set(plan.order)].map((id) => ({ id, evolved: plan.path === 1 }));
+  const content = contentOf(levelId, team);
+  const slots = rankSlots(content);
   let state = createGame(content, team, seed);
   for (let i = 0; i < 30 * 60 * 30 && !isOver(state); i++) state = step(content, state, decide(content, state, plan, slots));
   return state;
@@ -62,4 +62,6 @@ export const PLANS = {
   sansBoulon: { order: ["pip", "pip", "mousso", "pip", "mousso", "pip", "pip", "mousso", "pip", "pip", "mousso"], towers: 13 },
   /** Équipe de départ, Boulon posé tôt. */
   depart: { order: ["pip", "boulon", "pip", "boulon", "mousso", "boulon", "pip", "mousso", "pip", "pip", "mousso", "pip"], towers: 12 },
+  /** Personnages de l'Histoire et de l'Invocation, à poser évolués ou non. */
+  complete: { order: ["pip", "pip", "boulon", "theiere", "boulon", "boulon", "mini-machoire", "cigale", "theiere", "mini-machoire", "theiere", "cigale"], towers: 11 },
 } satisfies Record<string, Plan>;
