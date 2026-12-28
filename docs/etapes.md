@@ -6,6 +6,7 @@
    Complétée en 0.4.0 : 20 niveaux en 5 thèmes, mode infini, tutoriel, animations, jeu installable.
    Complétée en 0.5.0 : bannières d'invocation toutes les heures, bruitages, réglages.
    Complétée en 0.6.0 : gardiens, leurs pouvoirs et une première épreuve.
+   Complétée en 0.7.0 : reliques, entrées et chutes de boss, pouvoirs de gardien en grand.
 3. **Coop** de 2 à 4 joueurs : serveur Node.js avec Colyseus, reconnexion.
 4. **Comptes** : PostgreSQL, progression et tirages vérifiés par le serveur, reprise de la sauvegarde locale.
 5. **Contenu** : autres thèmes et boss, autres gardiens, musique, équilibrage.

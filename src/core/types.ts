@@ -54,7 +54,12 @@ export interface PowerDef {
   push?: number;
   /** Vitesse d'attaque ajoutée à toutes les tours. */
   haste?: number;
+  /** Part du coût retirée par une relique. */
+  discount?: number;
 }
+/** Bonus du mode infini, gardé jusqu'à la fin de la partie. */
+export type RelicId = "allumettes" | "ressort" | "glacon" | "loupe" | "tirelire" | "carnet" | "dentier" | "metronome" | "couverture" | "pansement";
+export interface RelicDef { id: RelicId; name: string; text: string }
 export interface TowerPath { name: string; attack: AttackKind; summary: string; levels: TowerLevel[] }
 export interface TowerDef extends UnitDef {
   attack: AttackKind;
@@ -151,6 +156,7 @@ export interface Catalog {
   levels: LevelDef[];
   /** Combats contre les gardiens, hors de la suite des niveaux. */
   trials: LevelDef[];
+  relics: RelicDef[];
   themes: ThemeDef[];
 }
 /** Ce dont une partie a besoin. */
@@ -168,6 +174,8 @@ export interface Tower {
   level: number;
   path: PathIndex;
   cooldown: number; harvest: number; stun: number; target: TargetMode; invested: number;
+  /** Attaques portées, pour le Métronome. */
+  strikes: number;
 }
 export interface Enemy {
   id: number; type: string; hp: number; maxHp: number;
@@ -203,6 +211,8 @@ export type GameEvent =
   | { type: "tir" | "onde" | "pose" | "amelioration" | "morsure" | "invocation"; tower: number }
   | { type: "recolte"; tower: number; gain: number }
   | { type: "releve"; x: number; y: number }
+  /** Un boss entre sur la carte. */
+  | { type: "boss"; enemy: string; x: number; y: number }
   /** Un gardien déclenche son pouvoir. */
   | { type: "pouvoir"; tower: number; kind: PowerDef["kind"] }
   /** La jauge du gardien vient de se remplir. */
@@ -216,7 +226,7 @@ export type GameEvent =
 /** choix : mode infini, le joueur doit choisir le prochain thème. */
 export type Phase = "preparation" | "vague" | "choix" | "victoire" | "defaite";
 /** Partie infinie : la carte et les vagues s'en déduisent entièrement. */
-export interface EndlessRun { seed: number; themes: string[] }
+export interface EndlessRun { seed: number; themes: string[]; relics: RelicId[] }
 /** État complet d'une partie : sérialisable en JSON. */
 export interface GameState {
   tick: number; rng: number; phase: Phase;
@@ -230,6 +240,8 @@ export interface GameState {
   /** La vague suivante part seule. La première attend toujours le joueur. */
   auto: boolean;
   gravats: number; coreHp: number; kills: number; nextId: number;
+  /** Poses et améliorations, pour le Carnet de fidélité. */
+  purchases: number;
   towers: Tower[]; enemies: Enemy[]; projectiles: Projectile[]; allies: Ally[]; tides: Tide[];
   /** Charge du pouvoir du gardien, de 0 au coût de son pouvoir. */
   gauge: number;

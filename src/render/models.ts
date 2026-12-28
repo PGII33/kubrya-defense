@@ -412,6 +412,29 @@ const VAGUE: VoxelBox[] = [
   [-7, -5, 1, 1, 3, 3, "#ffffff"], [-1, 2, 1, 1, 3, 3, "#ffffff"], [5, 6, 1, 1, 3, 3, "#ffffff"],
 ];
 
+/** Racine qui jaillit du sol. */
+const RACINE: VoxelBox[] = [
+  [-1, 1, 0, 3, -1, 1, "#6b4a32"], [0, 1, 4, 6, -1, 0, "#7a5638"], [1, 2, 7, 9, -1, 0, "#8a6243"], [2, 3, 10, 11, 0, 0, "#a87850"],
+  [-5, -3, 0, 2, 1, 3, "#7a5638"], [-5, -4, 3, 5, 1, 2, "#8a6243"], [-6, -5, 6, 7, 1, 1, "#a87850"],
+  [3, 5, 0, 2, -4, -2, "#7a5638"], [4, 5, 3, 4, -4, -3, "#8a6243"], [-2, -1, 0, 4, -5, -4, "#6b4a32"], [-2, -2, 5, 7, -5, -5, "#8a6243"],
+  [2, 3, 0, 1, 4, 5, "#6b4a32"], [3, 3, 2, 5, 4, 4, "#8a6243"], [-1, 0, 4, 4, 1, 1, "#8fc25a"], [-5, -5, 5, 5, 3, 3, "#8fc25a"], [2, 2, 9, 9, 1, 1, "#8fc25a"],
+];
+const NOTE: VoxelBox[] = [...ball(-2, 1.5, 0, 2.4, 1.7, 1.2, "#ffd24d"), [0, 0, 1, 10, 0, 0, "#ffd24d"], [1, 3, 9, 10, 0, 0, "#ffd24d"], [3, 4, 7, 8, 0, 0, "#ffe58a"]];
+
+/** Reliques du mode infini : seulement des portraits. */
+const RELIQUES: Record<string, VoxelBox[]> = {
+  allumettes: [[-6, 6, 0, 3, -4, 4, "#c8402f"], [-6, 6, 1, 2, 5, 5, "#33283a"], [-5, 5, 4, 4, -3, 3, "#f4e4c1"], ...[-4, 0, 4].flatMap((x): VoxelBox[] => [[x, x, 5, 9, 0, 0, "#e0bd86"], [x - 1, x + 1, 10, 11, 0, 0, x ? "#c8402f" : "#ff9b3d"]]), [0, 0, 12, 14, 0, 0, "#ffd24d"]],
+  ressort: [...[0, 1, 2, 3, 4, 5, 6].flatMap((i): VoxelBox[] => [[-4, 4, i * 2, i * 2, 4, 4, "#a9b4c2"], [-4, 4, i * 2, i * 2, -4, -4, "#7f8b9b"], [-4, -4, i * 2, i * 2, -3, 3, "#c9d2dc"], [4, 4, i * 2 + 1, i * 2 + 1, -3, 3, "#c9d2dc"]]), [-5, 5, -1, -1, -5, 5, "#d9a441"], [-5, 5, 14, 14, -5, 5, "#d9a441"]],
+  glacon: [[-5, 5, 0, 10, -5, 5, "#9fdcf5"], [-4, -1, 6, 9, 6, 6, "#ffffff"], [-4, -4, 3, 5, 6, 6, "#e8f7ff"], [2, 4, 1, 2, 6, 6, "#6fbfe6"], [-4, 3, 11, 11, -4, 3, "#d8f3ff"], [5, 5, 0, 10, 5, 5, "#e8f7ff"]],
+  loupe: [...ball(0, 11, 0, 6.4, 6.4, 1, "#d9a441"), ...ball(0, 11, 1, 5, 5, 1, "#bfeaf5"), [-3, -1, 13, 14, 2, 2, "#ffffff"], [1, 1, 9, 13, 2, 2, "#4f7a8f"], [2, 3, 8, 8, 2, 2, "#4f7a8f"], [0, 0, 12, 12, 2, 2, "#4f7a8f"], [-1, 1, -4, 4, -1, 1, "#6b4a32"]],
+  tirelire: [...ball(0, 6, 0, 6.5, 5, 5, "#f59bb0"), [-4, -3, 0, 1, -3, -2, "#d97a92"], [3, 4, 0, 1, -3, -2, "#d97a92"], [-4, -3, 0, 1, 2, 3, "#d97a92"], [3, 4, 0, 1, 2, 3, "#d97a92"], [-2, 2, 4, 6, 5, 6, "#e0708a"], [-1, -1, 5, 5, 7, 7, "#29213c"], [1, 1, 5, 5, 7, 7, "#29213c"], [-3, -3, 8, 8, 5, 5, "#29213c"], [3, 3, 8, 8, 5, 5, "#29213c"], [-2, 2, 11, 11, 0, 0, "#29213c"], ...ball(0, 14, 0, 2, 2, 0.8, "#ffd24d"), [5, 6, 1, 2, 4, 4, "#ffd24d"]],
+  carnet: [[-6, 6, 0, 15, -1, 1, "#3f7f6a"], [-5, 5, 1, 14, 2, 2, "#fff6df"], ...[-3, 0, 3].flatMap((x): VoxelBox[] => [[x - 1, x, 10, 11, 3, 3, "#e24d6b"]]), [-4, -3, 5, 6, 3, 3, "#e24d6b"], [0, 3, 4, 7, 3, 3, "#ffd24d"]],
+  dentier: [[-6, 6, 0, 2, -3, 4, "#e0708a"], [-6, 6, 9, 11, -3, 4, "#e0708a"], ...[-5, -3, -1, 1, 3, 5].flatMap((x): VoxelBox[] => [[x, x, 3, 4, 3, 5, "#fff6df"], [x, x, 7, 8, 3, 5, "#fff6df"]]), [-6, 6, 3, 8, -3, -2, "#a63d5e"], [3, 3, 7, 8, 5, 6, "#ffd24d"]],
+  metronome: [...[0, 1, 2, 3, 4, 5, 6].map((i): VoxelBox => [-6 + Math.floor(i * 0.6), 6 - Math.floor(i * 0.6), i * 2, i * 2 + 1, -3, 3, i % 3 ? "#8a5a3c" : "#7a4e34"]), [-2, 2, 2, 11, 4, 4, "#f4e4c1"], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i): VoxelBox => [Math.floor(i / 2), Math.floor(i / 2), 3 + i, 3 + i, 5, 5, "#c9d2dc"]), [2, 4, 9, 10, 5, 6, "#ffd24d"], [-7, 7, -1, -1, -4, 4, "#5b3a28"]],
+  couverture: [[-7, 7, 0, 2, -5, 5, "#4f78c4"], [-7, 7, 3, 4, -4, 4, "#fff6df"], [-7, 7, 5, 7, -5, 5, "#5f8ad6"], [-7, 7, 8, 9, -4, 4, "#4f78c4"], ...[-5, 0, 5].flatMap((x): VoxelBox[] => [[x - 1, x, 5, 7, 6, 6, "#ffd24d"], [x - 1, x, 10, 10, -2, -1, "#ffd24d"]])],
+  pansement: [...[-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6].map((i): VoxelBox => [i - 1, i + 1, i + 6, i + 8, 0, 1, Math.abs(i) < 3 ? "#f7ddb8" : "#e8b48c"]), [-1, -1, 7, 7, 2, 2, "#b9783a"], [1, 1, 7, 7, 2, 2, "#b9783a"], [0, 0, 8, 8, 2, 2, "#b9783a"], [0, 0, 6, 6, 2, 2, "#b9783a"]],
+};
+
 const SIZES: [string, VoxelBox[], VoxelBox[], number][] = [
   ["pip", PIP, PIP_2, 0.055], ["mousso", MOUSSO, MOUSSO_2, 0.056], ["boulon", BOULON, BOULON_2, 0.052], ["theiere", THEIERE, THEIERE_2, 0.055],
   ["chaussette", CHAUSSETTE, CHAUSSETTE_2, 0.05], ["parapluie", PARAPLUIE, PARAPLUIE_2, 0.052], ["chandelle", CHANDELLE, CHANDELLE_2, 0.05],
@@ -437,6 +460,9 @@ export const MODELS: Record<string, VoxelModel> = {
   bourdon: bakeModel(BOURDON, 0.05),
   capitaine: bakeModel(SCAPHANDRE, 0.078),
   vague: bakeModel(VAGUE, 0.06),
+  racine: bakeModel(RACINE, 0.058),
+  note: bakeModel(NOTE, 0.045),
+  ...Object.fromEntries(Object.entries(RELIQUES).map(([id, boxes]) => [`relique-${id}`, bakeModel(boxes, 0.05)])),
   noyau: bakeModel(NOYAU, 0.07),
 };
 /** Modèles faits de plusieurs morceaux animés. */

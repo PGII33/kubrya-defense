@@ -1,8 +1,9 @@
 import { withFactions } from "./factions";
 import { pathLength, pointAt } from "./path";
+import { relicPool, withRelics } from "./relics";
 import { nextRandom } from "./rng";
-import { createGame } from "./sim";
-import type { Catalog, Content, EndlessRun, GameState, MapDef, TeamMember, ThemeDef, WaveDef } from "./types";
+import { createGame, mend } from "./sim";
+import type { Catalog, Content, EndlessRun, GameState, MapDef, RelicDef, TeamMember, ThemeDef, WaveDef } from "./types";
 
 /** Identifiant du mode, à la place d'un numéro de niveau. */
 export const ENDLESS = "infini";
@@ -119,11 +120,11 @@ function wavesOf(catalog: Catalog, theme: ThemeDef, before: ThemeDef | undefined
 export function endlessContent(catalog: Catalog, team: TeamMember[], run: EndlessRun): Content {
   const themes = run.themes.map((id) => catalog.themes.find((t) => t.id === id)!);
   const waves = themes.flatMap((theme, i) => wavesOf(catalog, theme, themes[i - 1], i));
-  return withFactions({ towers: catalog.towers, enemies: catalog.enemies, waves, map: mapOf(run) }, team);
+  return withRelics(withFactions({ towers: catalog.towers, enemies: catalog.enemies, waves, map: mapOf(run) }, team), run.relics);
 }
 
 export function createEndless(catalog: Catalog, team: TeamMember[], seed: number, auto = false): { state: GameState; content: Content } {
-  const run: EndlessRun = { seed, themes: [catalog.themes[Math.floor(roll(seed, 99) * catalog.themes.length)]!.id] };
+  const run: EndlessRun = { seed, themes: [catalog.themes[Math.floor(roll(seed, 99) * catalog.themes.length)]!.id], relics: [] };
   const content = endlessContent(catalog, team, run);
   return { content, state: { ...createGame(content, team, seed, auto), run } };
 }
@@ -131,12 +132,27 @@ export function createEndless(catalog: Catalog, team: TeamMember[], seed: number
 /** Thèmes proposés après la dernière vague préparée. */
 export const offerOf = (catalog: Catalog, run: EndlessRun): ThemeDef[] =>
   shuffled(catalog.themes, run.seed, 200 + run.themes.length).slice(0, OFFERS);
+/** Reliques proposées après un boss ; vide si rien n'est à choisir. */
+export function relicOffer(catalog: Catalog, { run, phase, wave, team }: GameState): RelicDef[] {
+  if (phase !== "choix" || !run || run.relics.length >= Math.floor(wave / BLOCK)) return [];
+  return shuffled(relicPool(catalog, team, run.relics), run.seed, 400 + run.relics.length).slice(0, OFFERS);
+}
+/** Prend une relique. Elle se choisit avant le thème suivant. Renvoie null si le choix est invalide. */
+export function chooseRelic(catalog: Catalog, previous: GameState, id: string): { state: GameState; content: Content } | null {
+  const relic = relicOffer(catalog, previous).find((r) => r.id === id);
+  if (!relic) return null;
+  const run: EndlessRun = { ...previous.run!, relics: [...previous.run!.relics, relic.id] };
+  const content = endlessContent(catalog, previous.team, run);
+  const state: GameState = { ...previous, run, purchases: relic.id === "carnet" ? 0 : previous.purchases, events: [] };
+  if (relic.id === "pansement") mend(content, state);
+  return { content, state };
+}
 /** Vrai si le prochain choix agrandit la carte. */
 export const grows = (run: EndlessRun): boolean => run.themes.length < MAX_ZONES;
 
 /** Ajoute le thème choisi : sa zone et ses monstres. Renvoie null si le choix est invalide. */
 export function chooseTheme(catalog: Catalog, previous: GameState, id: string): { state: GameState; content: Content } | null {
-  if (previous.phase !== "choix" || !previous.run) return null;
+  if (previous.phase !== "choix" || !previous.run || relicOffer(catalog, previous).length) return null;
   if (!offerOf(catalog, previous.run).some((t) => t.id === id)) return null;
   const run: EndlessRun = { ...previous.run, themes: [...previous.run.themes, id] };
   // Le départ attend le joueur : il a une nouvelle zone à défendre.

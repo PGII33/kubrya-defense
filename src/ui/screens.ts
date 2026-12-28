@@ -1,8 +1,9 @@
 import { BLOCK, grows, offerOf } from "../core/endless";
 import { COPIES_TO_EVOLVE, type EndlessReward, type Reward } from "../core/profile";
 import { isHard } from "../core/levels";
+import { RELIC } from "../core/relics";
 import { TICKS_PER_SECOND } from "../core/sim";
-import type { Catalog, GameState, LevelDef } from "../core/types";
+import type { Catalog, GameState, LevelDef, RelicDef } from "../core/types";
 import { RARITY } from "./labels";
 import { sfx, updateVolume } from "../audio";
 import { motion, setSettings, volume, wantsLess, type Motion } from "../settings";
@@ -10,13 +11,33 @@ import { openSheet } from "./sheet";
 
 type Faces = Record<string, string>;
 
+/** Reliques déjà prises, avec leur effet. */
+export function relicList(catalog: Catalog, state: GameState, faces: Faces): string {
+  const owned = state.run?.relics ?? [];
+  if (!owned.length) return "";
+  const left = RELIC.carnet - (state.purchases % RELIC.carnet);
+  return `<h2>Tes reliques</h2><ul class="relic-list">${owned.map((id) => {
+    const { name, text } = catalog.relics.find((r) => r.id === id)!;
+    return `<li><img src="${faces[`relique-${id}`]}" alt="" /><div><b>${name}</b><span>${text}${id === "carnet" ? ` ${left === 1 ? "Le prochain l'est !" : `Encore ${left - 1} avant le prochain.`}` : ""}</span></div></li>`;
+  }).join("")}</ul>`;
+}
+
+/** Après un boss : une relique parmi trois. */
+export function showRelics(relics: RelicDef[], state: GameState, faces: Faces, actions: { choose: (id: string) => void; look: () => void; stop: () => void }) {
+  openSheet(`<h1 id="screen-title">Choisis une relique</h1><p>Le boss a laissé tomber quelque chose. Tu la gardes jusqu'à la fin de la partie.</p>
+    <div class="relics">${relics.map((r) => `<button class="relic" data-id="${r.id}"><img src="${faces[`relique-${r.id}`]}" alt="" /><span><b>${r.name}</b><small>${r.text}</small></span></button>`).join("")}</div>
+    <div class="two"><button class="btn" data-id="close">Voir la carte</button><button class="btn" data-id="stop">Arrêter là<small>Tu gardes tes gains</small></button></div>`, {
+    ...Object.fromEntries(relics.map((r) => [r.id, () => actions.choose(r.id)])), close: actions.look, stop: actions.stop,
+  }, true);
+}
+
 /** restart vaut null en mode infini, où quitter fait garder ses gains. */
-export function showPause(resume: () => void, restart: (() => void) | null, quit: () => void, settings: () => void) {
+export function showPause(resume: () => void, restart: (() => void) | null, quit: () => void, settings: () => void, extra = "") {
   openSheet(`<h1 id="screen-title">Pause</h1><p>Gloutombre en profite pour se curer les dents.</p>
     <button class="btn go" data-id="close">Reprendre</button>
     ${restart ? `<button class="btn" data-id="restart">Recommencer</button>` : ""}
     <button class="btn" data-id="settings">Sons et animations</button>
-    <button class="btn" data-id="quit">${restart ? "Abandonner<small>Sans récompense</small>" : "Arrêter là<small>Tu gardes tes gains</small>"}</button>`, { close: resume, restart: restart ?? (() => {}), quit, settings });
+    <button class="btn" data-id="quit">${restart ? "Abandonner<small>Sans récompense</small>" : "Arrêter là<small>Tu gardes tes gains</small>"}</button>${extra}`, { close: resume, restart: restart ?? (() => {}), quit, settings });
 }
 
 const MOTION: [Motion, string][] = [["completes", "Complètes"], ["douces", "Douces"], ["aucune", "Aucune"]];
@@ -67,7 +88,7 @@ export function showEndlessEnd(catalog: Catalog, state: GameState, reward: Endle
     <p>${reward.record ? "Gloutombre a demandé ton nom. Mauvais signe, ou très bon signe." : `Ton record tient toujours : ${best} vagues.`}</p>
     <div class="gains"><span class="gem">+${reward.prismes} Prismes</span>${reward.colle ? `<span class="glue">+${reward.colle} Colle</span>` : ""}</div>
     ${reward.steps ? `<p class="note">${reward.steps > 1 ? `${reward.steps} paliers franchis` : "Un palier franchi"} pour la première fois, bonus compris.</p>` : ""}${loot}
-    <dl><dt>Ennemis vaincus</dt><dd>${state.kills}</dd><dt>Thèmes traversés</dt><dd>${state.run!.themes.length}</dd><dt>Durée</dt><dd>${duration(state)}</dd></dl>
+    <dl><dt>Ennemis vaincus</dt><dd>${state.kills}</dd><dt>Thèmes traversés</dt><dd>${state.run!.themes.length}</dd><dt>Durée</dt><dd>${duration(state)}</dd></dl>${relicList(catalog, state, faces)}
     <button class="btn go" data-id="restart">Repartir</button><button class="btn" data-id="menu">Retour au menu</button>`, { ...actions });
 }
 

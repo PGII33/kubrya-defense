@@ -70,6 +70,7 @@ export const SOUNDS = {
   vague: { gap: 300, play: (k: Kit) => { tune(k, [-9, -2], 0.13, 0.3, 0.13, "sawtooth"); k.tone({ type: "sine", from: 120, to: 60, time: 0.3, gain: 0.25 }); } },
   boss: { gap: 300, play: (k: Kit) => { tune(k, [-21, -20, -21, -26], 0.24, 0.5, 0.2, "sawtooth"); for (const at of [0, 0.24, 0.48, 0.72]) k.tone({ type: "sine", from: 110, to: 38, time: 0.32, gain: 0.32, at }); } },
   bossVaincu: { gap: 300, play: (k: Kit) => { boom(k, 2.4); tune(k, [-2, 3, 7, 10, 15], 0.09, 0.4, 0.15, "triangle", 0.25); } },
+  relique: { gap: 300, play: (k: Kit) => { tune(k, [3, 7, 14, 19], 0.08, 0.5, 0.15); sparkle(k, 0.25, 6); } },
   // Gardiens
   pret: { gap: 300, play: (k: Kit) => { tune(k, [10, 15, 22], 0.07, 0.3, 0.15); sparkle(k, 0.2, 4); } },
   "pouvoir-fige": { gap: 300, play: (k: Kit) => { boom(k, 2); k.tone({ type: "sawtooth", from: 95, to: 48, time: 1.1, gain: 0.2 }); k.noise({ filter: "lowpass", from: 260, to: 900, q: 3, time: 0.9, gain: 0.22, at: 0.15 }); } },
@@ -188,7 +189,7 @@ export function playEvents(content: Content, state: GameState, events: GameEvent
     if (event.type === "vaincu") {
       const enemy = content.enemies[event.enemy]!;
       sfx(enemy.boss ? "bossVaincu" : enemy.coreDamage > 1 ? "elite" : "vaincu");
-    } else if (event.type === "vague") sfx(content.waves[event.wave - 1]!.groups.some((g) => content.enemies[g.enemy]!.boss) ? "boss" : "vague");
+    } else if (event.type === "vague") sfx("vague");
     else if (event.type === "tir") {
       const tower = state.towers.find((t) => t.id === event.tower);
       if (tower) sfx(`tir-${content.towers[tower.type]!.faction}`);

@@ -32,6 +32,20 @@ S'ouvre après le niveau 1-4 (`src/core/endless.ts`). La carte et les vagues se 
 - Gains, gardés même en cas de défaite ou d'arrêt : 8 Prismes par vague tenue, 25 Prismes et 1 Colle par boss, un monstre capturé toutes les 10 vagues.
 - Paliers aux vagues 10, 20, 30… : le boss vient avec ses élites. Le premier passage donne 150 Prismes et 2 Colle de plus.
 
+### Reliques
+Après chaque boss du mode infini, une au choix parmi trois, avant le thème suivant (`data/relics.json`, effets dans `src/core/relics.ts` et `sim.ts`).
+Le tirage vient de la graine. Une relique déjà prise, ou sans effet possible sur l'équipe, n'est jamais proposée.
+- **Boîte d'allumettes** : un ennemi vaincu en brûlant enflamme ses voisins (1,2 case, 3 s).
+- **Ressort de rechange** : un rebond de plus pour tous les tirs.
+- **Glaçon éternel** : +40 % de dégâts sur les ennemis figés.
+- **Loupe fêlée** : +15 % de portée, -5 % de dégâts.
+- **Tirelire trouée** : +20 % de Gravats par ennemi, plus aucun bonus pour une vague lancée en avance.
+- **Carnet de fidélité** : le cinquième achat est gratuit, pose ou amélioration. Un achat gratuit ne rapporte rien à la revente.
+- **Dentier de Gloutombre** : élites et boss arrivent avec 10 % de vie en moins.
+- **Métronome** : une attaque sur dix de chaque tour fait double dégâts.
+- **Couverture du gardien** : pouvoir 25 % moins cher.
+- **Pansement** : +3 points de Noyau, tout de suite puis après chaque boss.
+
 ## Bonus entre tours
 Loupiote et Maestro aident les tours dans leur cercle, jamais une autre tour de soutien.
 - **Même genre : pas de cumul**, le meilleur compte. Si A et C augmentent les dégâts de B, B ne reçoit que le plus fort.

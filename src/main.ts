@@ -3,17 +3,19 @@ import "./ui/style.css";
 import { refreshIfOutdated, startApp } from "./app";
 import { playEvents, sfx, startAudio } from "./audio";
 import { CATALOG, contentOf } from "./content";
-import { chooseTheme, createEndless, ENDLESS } from "./core/endless";
+import { chooseRelic, chooseTheme, createEndless, ENDLESS, relicOffer } from "./core/endless";
 import { isUnlocked, LESSONS, settle, settleEndless, teamOf, type Profile, type Reward } from "./core/profile";
 import { baseId, findLevel, isHard, isTrial, nextLevelId } from "./core/levels";
-import { applyCommands, createGame, isOver, linkedTo, rangeOf, step, TICKS_PER_SECOND } from "./core/sim";
+import { applyCommands, createGame, isOver, linkedTo, nextIsFree, rangeOf, step, TICKS_PER_SECOND } from "./core/sim";
 import type { Command, Content, GameEvent, GameState } from "./core/types";
 import { View } from "./render/view";
 import { loadProfile, newSeed, saveProfile } from "./save";
+import { motion } from "./settings";
+import { clearCinema, showBoss, showPower } from "./ui/cinema";
 import { Coach } from "./ui/coach";
 import { Hud } from "./ui/hud";
 import { Menu } from "./ui/menu";
-import { showChoice, showEnd, showEndlessEnd, showPause, showSettings } from "./ui/screens";
+import { relicList, showChoice, showEnd, showEndlessEnd, showPause, showRelics, showSettings } from "./ui/screens";
 import { closeSheet, escapeSheet } from "./ui/sheet";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
@@ -21,7 +23,7 @@ const app = document.querySelector<HTMLElement>("#app")!;
 const stage = document.querySelector<HTMLElement>("#stage")!;
 const floats = document.querySelector<HTMLElement>("#floats")!;
 const view = new View(canvas);
-const faces = view.portraits([...Object.keys(CATALOG.towers), ...Object.keys(CATALOG.towers).filter((id) => !CATALOG.towers[id]!.power).map((id) => `${id}-2`), ...Object.values(CATALOG.enemies).filter((e) => e.boss).map((e) => e.model), "noyau"]);
+const faces = view.portraits([...Object.keys(CATALOG.towers), ...Object.keys(CATALOG.towers).filter((id) => !CATALOG.towers[id]!.power).map((id) => `${id}-2`), ...Object.values(CATALOG.enemies).filter((e) => e.boss).map((e) => e.model), "noyau", ...CATALOG.relics.map((r) => `relique-${r.id}`)]);
 
 /** Tout ce qui n'existe que pendant une partie. */
 interface Match {
@@ -38,6 +40,16 @@ let hovered: number | null = null;
 let previewRange: number | null = null;
 let paused = false;
 let speed = 1;
+/** Grand moment en cours : la caméra s'approche et le temps ralentit, ou s'arrête si rate vaut 0. */
+interface Film { x: number; y: number; zoom: number; rate: number; left: number; effects: number }
+let film: Film | null = null;
+function shoot(next: Film) {
+  if (motion() === "completes") film = next;
+}
+function cut() {
+  film = null;
+  clearCinema();
+}
 const MAX_SPEED = 4;
 
 const hud = new Hud(faces, {
@@ -88,6 +100,7 @@ function show(content: Content, themes: string[]) {
 }
 
 function start(game: Pick<Match, "id" | "content" | "state">, themes: string[], title: string) {
+  cut();
   match = { ...game, previous: game.state, accumulator: 0, endDelay: 0, showResult: null };
   show(game.content, themes);
   // Lancer un niveau termine l'accueil ; quitter les menus n'interrompt pas leur leçon, elle reprendra.
@@ -106,6 +119,7 @@ function start(game: Pick<Match, "id" | "content" | "state">, themes: string[], 
 
 function openMenu(tab?: "histoire" | "tours" | "invocation") {
   match = null;
+  cut();
   refreshIfOutdated();
   closeSheet();
   app.hidden = true;
@@ -123,7 +137,9 @@ function select(slot: number | null) {
 /** Les commandes s'appliquent entre deux pas de simulation. */
 function send(command: Command) {
   if (!match) return;
+  const free = nextIsFree(match.state);
   match.state = applyCommands(match.content, match.state, [command]);
+  if (!free && nextIsFree(match.state)) hud.toast("Carnet plein : ton prochain achat est gratuit !");
   react(match, match.state.events);
   if (command.type === "revendre") {
     sfx("revente");
@@ -139,7 +155,15 @@ function react({ state, content }: Match, events: GameEvent[]) {
   view.handle(state, events);
   playEvents(content, state, events);
   for (const event of events) {
-    if (event.type === "vaincu") float(event.x, event.y, `+${event.gain}`);
+    if (event.type === "vaincu") {
+      float(event.x, event.y, `+${event.gain}`);
+      if (content.enemies[event.enemy]!.boss) shoot({ x: event.x, y: event.y, zoom: 0.7, rate: 0.2, left: 1.7, effects: 0.4 });
+    } else if (event.type === "boss") {
+      const boss = content.enemies[event.enemy]!;
+      if (motion() === "aucune") hud.toast(`${boss.name} arrive !`, 4000);
+      else showBoss(boss.name, boss.note, 2.6);
+      shoot({ x: event.x, y: event.y, zoom: 1, rate: 0, left: 2.6, effects: 1 });
+    }
     else if (event.type === "vol") {
       float(event.x, event.y, `-${event.gain}`, "lost");
       hud.toast("La Main te fait les poches !");
@@ -147,12 +171,17 @@ function react({ state, content }: Match, events: GameEvent[]) {
       const tower = state.towers.find((t) => t.id === event.tower);
       if (tower) float(...content.map.slots[tower.slot]!, `+${event.gain}`);
     } else if (event.type === "maree") hud.toast("La marée monte ! Elle assomme les tours au bord du chemin.", 2600);
-    else if (event.type === "pouvoir") hud.toast(`${content.towers[state.towers.find((t) => t.id === event.tower)!.type]!.power!.name} !`, 1500);
+    else if (event.type === "pouvoir") {
+      const tower = state.towers.find((t) => t.id === event.tower)!;
+      const [x, y] = content.map.slots[tower.slot]!;
+      if (motion() === "completes") showPower(faces[tower.type]!, `${content.towers[tower.type]!.power!.name} !`, 1.15);
+      else hud.toast(`${content.towers[tower.type]!.power!.name} !`, 1500);
+      shoot({ x, y, zoom: 0.18, rate: 0.25, left: 1, effects: 0.7 });
+    }
     else if (event.type === "fuite") hud.hurt();
     else if (event.type === "vague") {
-      const boss = content.waves[event.wave - 1]!.groups.map((g) => content.enemies[g.enemy]!).find((e) => e.boss);
       const bonus = event.bonus ? ` (+${event.bonus} Gravats)` : "";
-      hud.toast(boss ? `${boss.name} arrive !` : `Vague ${event.wave}${bonus}`, boss ? 4000 : 1600);
+      hud.toast(`Vague ${event.wave}${bonus}`, 1600);
     }
   }
 }
@@ -176,22 +205,39 @@ function pause(value: boolean) {
   if (!paused) closeSheet();
   else {
     const settings = () => showSettings(() => pause(true));
-    if (id === ENDLESS) showPause(() => pause(false), null, stop, settings);
+    if (id === ENDLESS) showPause(() => pause(false), null, stop, settings, relicList(CATALOG, match.state, faces));
     else showPause(() => pause(false), () => play(id), () => openMenu("histoire"), settings);
   }
 }
 
-/** Mode infini : propose le prochain thème. */
+/** Remplace la partie par sa suite, après un choix du mode infini. */
+function go(next: { content: Content; state: GameState } | null | undefined): boolean {
+  if (!match || !next) return false;
+  Object.assign(match, { content: next.content, state: next.state, previous: next.state, accumulator: 0 });
+  show(next.content, next.state.run!.themes);
+  reframe();
+  return true;
+}
+/** Mode infini : propose une relique, puis le prochain thème. */
 function offer() {
   if (match?.state.phase !== "choix") return;
+  const relics = relicOffer(CATALOG, match.state);
+  if (relics.length) {
+    showRelics(relics, match.state, faces, {
+      choose: (id) => {
+        if (!go(match && chooseRelic(CATALOG, match.state, id))) return;
+        sfx("relique");
+        offer();
+      },
+      look: closeSheet,
+      stop,
+    });
+    return;
+  }
   showChoice(CATALOG, match.state, faces, {
     choose: (theme) => {
-      const next = match && chooseTheme(CATALOG, match.state, theme);
-      if (!match || !next) return;
+      if (!go(match && chooseTheme(CATALOG, match.state, theme))) return;
       closeSheet();
-      Object.assign(match, { content: next.content, state: next.state, previous: next.state, accumulator: 0 });
-      show(next.content, next.state.run!.themes);
-      reframe();
       hud.toast(themeOf(theme).name, 2200);
     },
     look: closeSheet,
@@ -236,6 +282,8 @@ canvas.addEventListener("pointerup", (event) => {
   if (!down || !event.isPrimary || !match) return;
   const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y);
   down = null;
+  // Un appui passe l'entrée d'un boss.
+  if (film?.rate === 0) return cut();
   if (moved > 16 || isOver(match.state)) return;
   const slot = view.pick(event.clientX, event.clientY);
   select(slot === selected ? null : slot);
@@ -277,8 +325,9 @@ function frame(now: number) {
   last = now;
   const held = coach.update({ game: match && { content: match.content, state: match.state, selected }, tab: menu.current });
   if (!match) return;
+  if (film && !paused && (film.left -= dt) <= 0) film = null;
   if (!paused && !held && !isOver(match.state)) {
-    match.accumulator += dt * speed;
+    match.accumulator += dt * (film ? film.rate : speed);
     while (match.accumulator >= TICK && !isOver(match.state)) {
       match.accumulator -= TICK;
       match.previous = match.state;
@@ -287,16 +336,17 @@ function frame(now: number) {
     }
     if (isOver(match.state)) {
       match.previous = match.state;
-      match.endDelay = 1.6;
+      match.endDelay = film ? 0.5 : 1.6;
       select(null);
       sfx(match.state.phase === "victoire" ? "victoire" : "defaite");
       finish(match);
-    } else if (match.state.phase === "choix" && !offered) {
+    } else if (match.state.phase !== "choix") offered = false;
+    else if (!offered && !film) {
+      offered = true;
       select(null);
       offer();
     }
-    offered = match.state.phase === "choix";
-  } else if (match.endDelay > 0 && (match.endDelay -= dt) <= 0) match.showResult!();
+  } else if (match.endDelay > 0 && !film && (match.endDelay -= dt) <= 0) match.showResult!();
 
   const { state, previous, accumulator, content } = match;
   const shown = selected ?? hovered;
@@ -304,7 +354,8 @@ function frame(now: number) {
   view.select(shown, tower ? rangeOf(content, state, tower) : selected === null ? 0 : previewRange ?? content.towers[state.team[0]!.id]!.base[0]!.range,
     tower ? linkedTo(content, state, tower).map((t) => t.slot) : []);
   hud.update(state, selected, paused, speed);
-  view.render(previous, state, isOver(state) ? 1 : accumulator / TICK, paused ? 0 : dt, !paused);
+  view.focus(film);
+  view.render(previous, state, isOver(state) ? 1 : accumulator / TICK, paused ? 0 : dt * (film?.effects ?? 1), !paused);
   if (!paused && view.adapt(real)) reframe();
 }
 openMenu("histoire");

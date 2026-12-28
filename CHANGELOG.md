@@ -7,6 +7,12 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
+## 0.7.0 (28 décembre 2026)
+- Reliques, en mode infini : après chaque boss, une au choix parmi trois, gardée jusqu'à la fin de la partie. Dix reliques.
+- Entrée des boss : la caméra s'approche et leur nom s'affiche. Un appui la passe.
+- Chute des boss : ralenti et explosion de cubes.
+- Pouvoirs de gardien : portrait à l'écran, racines sur tout le chemin, vraie déferlante, notes au-dessus des tours.
+
 ## 0.6.1 (28 décembre 2026)
 - Un gardien peut avoir n'importe quelle rareté : Papi Souche devient Poli, Capitaine Scaphandre Gravé, Maître Bourdon reste Runique.
 - La rareté d'un gardien règle la force de son pouvoir et les points à récolter pour le charger : plus il est fort, plus il coûte.

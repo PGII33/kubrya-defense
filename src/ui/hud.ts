@@ -1,4 +1,4 @@
-import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, earlyBonus, guardianOf, isGuardian, isOver, levelOf, levelsOf, linkedTo, powerCost, sellValue, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
+import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, earlyBonus, guardianOf, isGuardian, isOver, levelOf, levelsOf, linkedTo, nextIsFree, powerCost, priceOf, sellValue, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
 import { AURA, powerText, statsOf } from "./labels";
 import type { Command, Content, GameState, PathIndex, TargetMode, Tower, TowerLevel } from "../core/types";
 
@@ -24,9 +24,12 @@ const PLAY = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 1l12 8-12 
 export class Hud {
   private top = document.querySelector<HTMLElement>("#top")!;
   private panel = document.querySelector<HTMLElement>("#panel")!;
+  private relics = document.querySelector<HTMLElement>("#relics")!;
   private power = document.querySelector<HTMLElement>("#power")!;
   private toastBox = document.querySelector<HTMLElement>("#toast")!;
   private key = "";
+  /** Le panneau affiche des prix gratuits. */
+  private free = false;
   private toastTimer = 0;
   private choiceAt = 0;
   /** Moment où « Revendre » a été touché une première fois. */
@@ -56,6 +59,7 @@ export class Hud {
     this.content = content;
     this.key = "";
     this.power.hidden = true;
+    this.relics.replaceChildren();
     this.toastBox.classList.remove("on");
   }
 
@@ -119,9 +123,12 @@ export class Hud {
     rate.setAttribute("aria-pressed", String(speed > 1));
 
     this.gauge();
+    const relics = state.run?.relics ?? [];
+    if (this.relics.childElementCount !== relics.length) this.relics.innerHTML = relics.map((id) => `<img src="${this.faces[`relique-${id}`]}" alt="" />`).join("");
     const tower = slot === null ? undefined : state.towers.find((t) => t.slot === slot);
     const key = slot === null ? `vague ${state.wave} ${state.phase === "choix"}` : tower ? `tour ${tower.id} ${tower.level} ${tower.target} ${this.auraKey(tower)}` : `slot ${slot}`;
-    if (key !== this.key) {
+    if (key !== this.key || nextIsFree(state) !== this.free) {
+      this.free = nextIsFree(state);
       // Seulement si l'on vient d'améliorer cette tour, pas si on l'ouvre.
       const upgraded = tower && this.key.startsWith(`tour ${tower.id} ${tower.level - 1} `);
       this.key = key;
@@ -148,7 +155,7 @@ export class Hud {
     power.classList.toggle("full", full);
     power.dataset.why = full ? "Aucun ennemi en vue" : "Vaincs des ennemis pour charger le pouvoir";
     this.text("small", full ? "Prêt ! Touche pour le lancer" : `${state.gauge} / ${cost}`, power);
-    const width = `${Math.round((state.gauge / cost) * 100)}%`;
+    const width = `${Math.min(100, Math.round((state.gauge / cost) * 100))}%`;
     const bar = power.querySelector<HTMLElement>("u")!;
     if (bar.style.width !== width) bar.style.width = width;
   }
@@ -172,13 +179,14 @@ export class Hud {
       const bonus = earlyBonus(content, state);
       const left = Math.ceil(state.prepTicks / TICKS_PER_SECOND);
       this.text("small", !ready ? "Les ennemis arrivent encore" : state.wave === 0 ? "Pose d'abord une ou deux tours"
-        : state.prepTicks < 0 ? "Prends ton temps, elle n'attend que toi" : state.auto && state.phase === "preparation" ? "C'est parti" : `+${bonus} Gravats si tu lances maintenant${state.phase === "preparation" ? ` (départ dans ${left} s)` : ""}`, launch);
+        : state.prepTicks < 0 ? "Prends ton temps, elle n'attend que toi" : state.auto && state.phase === "preparation" ? "C'est parti" : !content.map.earlyBonusPerSecond ? (state.phase === "preparation" ? `Départ dans ${left} s` : "")
+        : `+${bonus} Gravats si tu lances maintenant${state.phase === "preparation" ? ` (départ dans ${left} s)` : ""}`, launch);
     }
     this.panel.querySelector('[data-do="auto"]')?.setAttribute("aria-pressed", String(state.auto));
     for (const card of this.panel.querySelectorAll<HTMLElement>("[data-tower]")) {
       const def = content.towers[card.dataset.tower!]!;
       this.disable(card, !canPlace(content, state, slot!, def.id));
-      const poor = state.gravats < def.base[0]!.cost;
+      const poor = state.gravats < priceOf(state, def.base[0]!.cost);
       card.dataset.why = poor ? "Pas assez de Gravats" : `${def.max} ${def.name} au maximum`;
     }
     if (tower) {
@@ -190,7 +198,7 @@ export class Hud {
         const path = Number(upgrade.dataset.path) as PathIndex;
         const cost = upgradeCost(content, tower, path);
         const known = tower.level + 1 !== BRANCH_LEVEL || canBranch(state, tower.type, path);
-        this.disable(upgrade, !known || cost === null || state.gravats < cost || isOver(state));
+        this.disable(upgrade, !known || cost === null || state.gravats < priceOf(state, cost) || isOver(state));
         upgrade.dataset.why = known ? "Pas assez de Gravats" : "Fais évoluer ce personnage dans le menu Tours";
       }
     }
@@ -198,7 +206,7 @@ export class Hud {
 
   private waveHtml(): string {
     const next = this.content.waves[this.state.wave];
-    if (this.state.phase === "choix") return `<div><h2>Le chemin s'arrête là</h2><p>À toi de choisir la suite.</p></div><button class="btn go wide" data-do="choose">Choisir le prochain thème</button>`;
+    if (this.state.phase === "choix") return `<div><h2>Le chemin s'arrête là</h2><p>À toi de choisir la suite.</p></div><button class="btn go wide" data-do="choose">Choisir la suite</button>`;
     if (!next && this.state.run) return `<h2>Le boss du thème</h2><p>Repousse cette vague pour choisir la suite du chemin.</p>`;
     if (!next) return `<h2>Dernière vague</h2><p>Personne ne passe. Personne.</p>`;
     const counts = new Map<string, number>();
@@ -212,6 +220,9 @@ export class Hud {
       <button class="btn auto" data-do="auto" aria-pressed="false" aria-label="Vagues automatiques">Auto<i></i></button></div>`;
   }
 
+  private price(cost: number): string {
+    return nextIsFree(this.state) ? "Gratuit" : String(cost);
+  }
   private slotHtml(slot: number): string {
     const { towers, map } = this.content;
     const onPedestal = slot === map.pedestal;
@@ -219,12 +230,12 @@ export class Hud {
     if (onPedestal) {
       const def = team[0] && towers[team[0].id]!;
       if (!def) return `<h2>Le socle du gardien</h2><p>Il attend un gardien : une tour unique, avec un pouvoir qui touche toute la carte. Le premier rejoint ton équipe quand tu gagnes le niveau 2-4.</p>`;
-      return `<button class="card guardian r-${def.rarity}" data-do="place" data-slot="${slot}" data-tower="${def.id}"><img src="${this.faces[def.id]}" alt="" /><b>${def.name}</b><span>${def.power!.name} : ${powerText(def)}</span><em class="price">${def.base[0]!.cost}</em></button>`;
+      return `<button class="card guardian r-${def.rarity}" data-do="place" data-slot="${slot}" data-tower="${def.id}"><img src="${this.faces[def.id]}" alt="" /><b>${def.name}</b><span>${def.power!.name} : ${powerText(def)}</span><em class="price">${this.price(def.base[0]!.cost)}</em></button>`;
     }
     return `<div class="cards" style="--n:${team.length}">${team.map(({ id, evolved }) => {
       const def = this.content.towers[id]!;
       return `<button class="card" data-do="place" data-slot="${slot}" data-tower="${id}" title="${def.summary}">
-        <img src="${this.faces[evolved ? `${id}-2` : id]}" alt="" /><b>${def.short}</b><span>${def.tag}</span><em class="price">${def.base[0]!.cost}</em>
+        <img src="${this.faces[evolved ? `${id}-2` : id]}" alt="" /><b>${def.short}</b><span>${def.tag}</span><em class="price">${this.price(def.base[0]!.cost)}</em>
       </button>`;
     }).join("")}</div>`;
   }
@@ -283,8 +294,8 @@ export class Hud {
         <div class="grow"><h2>${branched ? branch.name : def.short}<span class="levels" role="img" aria-label="Niveau ${tower.level + 1} sur 5">${pips}</span></h2><p class="stats">${stats}</p></div>
         ${sell}<button class="btn close" data-do="close" aria-label="Fermer">✕</button></div>${this.auraHtml(tower)}`;
     if (choosing)
-      return `${head}<div class="actions choose">${def.paths.map((path, i) => upgrade(i as PathIndex, `${path.name} : ${path.levels[0]!.cost}`,
+      return `${head}<div class="actions choose">${def.paths.map((path, i) => upgrade(i as PathIndex, `${path.name} : ${this.price(path.levels[0]!.cost)}`,
         canBranch(this.state, tower.type, i as PathIndex) ? path.summary : "Évolution requise")).join("")}</div>`;
-    return `${head}${targets}<div class="actions">${nextLevel ? upgrade(tower.path, `Améliorer : ${nextLevel.cost}`, "") : `<button class="btn" aria-disabled="true">Niveau maximum</button>`}</div>`;
+    return `${head}${targets}<div class="actions">${nextLevel ? upgrade(tower.path, `Améliorer : ${this.price(nextLevel.cost)}`, "") : `<button class="btn" aria-disabled="true">Niveau maximum</button>`}</div>`;
   }
 }
