@@ -1,7 +1,8 @@
 import { nearestDistance, pathLength, pointAt } from "./path";
+import { RELIC } from "./relics";
 import { nextRandom } from "./rng";
 import { natureMultiplier, POWER, type Nature } from "./rules";
-import type { AttackKind, Command, Content, Enemy, EnemyDef, GameState, PathIndex, PowerDef, Projectile, TeamMember, Tower, TowerDef, TowerLevel } from "./types";
+import type { AttackKind, Command, Content, Enemy, EnemyDef, GameState, PathIndex, PowerDef, Projectile, RelicId, TeamMember, Tower, TowerDef, TowerLevel } from "./types";
 
 export const TICKS_PER_SECOND = 30;
 const DT = 1 / TICKS_PER_SECOND;
@@ -34,7 +35,7 @@ export function createGame(content: Content, team: TeamMember[], seed: number, a
   return {
     auto, run: null,
     tick: 0, rng: seed | 0, phase: "preparation", team, wave: 0, prepTicks: -1,
-    gravats: content.map.startGravats, coreHp: content.map.coreHp, kills: 0, nextId: 1,
+    gravats: content.map.startGravats, coreHp: content.map.coreHp, kills: 0, nextId: 1, purchases: 0,
     towers: [], enemies: [], projectiles: [], allies: [], tides: [], gauge: 0, frenzyTicks: 0, frenzy: 0, spawnQueue: [], events: [],
   };
 }
@@ -54,7 +55,7 @@ export const upgradeCost = (content: Content, tower: Tower, path: PathIndex = to
 export const isGuardian = (def: TowerDef): boolean => !!def.power;
 export const guardianOf = (content: Content, state: GameState): Tower | undefined => state.towers.find((t) => isGuardian(content.towers[t.type]!));
 /** Points nécessaires pour déclencher le pouvoir. */
-export const powerCost = (def: TowerDef): number => POWER[def.rarity].cost;
+export const powerCost = (def: TowerDef): number => Math.round(POWER[def.rarity].cost * (1 - (def.power?.discount ?? 0)));
 /** Pouvoir réel du gardien, rareté comprise. La vitesse de crescendo ne change pas : c'est sa durée qui grandit. */
 export function powerOf(def: TowerDef): PowerDef {
   const power = def.power!;
@@ -70,6 +71,11 @@ export const canUsePower = (content: Content, state: GameState): boolean => {
   const tower = guardianOf(content, state);
   return !!tower && state.phase === "vague" && state.enemies.length > 0 && state.gauge >= powerCost(content.towers[tower.type]!);
 };
+export const hasRelic = (state: GameState, id: RelicId): boolean => !!state.run?.relics.includes(id);
+/** Le prochain achat est offert par le Carnet de fidélité. */
+export const nextIsFree = (state: GameState): boolean => hasRelic(state, "carnet") && state.purchases % RELIC.carnet === RELIC.carnet - 1;
+/** Prix réel d'une pose ou d'une amélioration. */
+export const priceOf = (state: GameState, cost: number): number => (nextIsFree(state) ? 0 : cost);
 export const sellValue = (content: Content, tower: Tower): number => Math.floor(tower.invested * content.map.sellRatio);
 export const isOver = (state: GameState): boolean => state.phase === "victoire" || state.phase === "defaite";
 
@@ -80,7 +86,7 @@ export function enemyPosition(content: Content, enemy: Pick<Enemy, "dist" | "lan
 export function canPlace(content: Content, state: GameState, slot: number, type: string): boolean {
   const def = content.towers[type];
   return !!def && isGuardian(def) === (slot === content.map.pedestal) && state.team.some((member) => member.id === type) && !isOver(state) && slot in content.map.slots && !state.towers.some((t) => t.slot === slot)
-    && state.gravats >= def.base[0]!.cost
+    && state.gravats >= priceOf(state, def.base[0]!.cost)
     && (def.max === null || state.towers.filter((t) => t.type === type).length < def.max);
 }
 /** On peut lancer dès que la vague précédente est entièrement sortie. */
@@ -127,8 +133,14 @@ export function step(content: Content, previous: GameState, commands: Command[] 
     state.frenzyTicks = 0;
     state.phase = state.wave < content.waves.length ? "preparation" : state.run ? "choix" : "victoire";
     state.prepTicks = ticks(content.map.prepTime);
+    if (state.phase === "choix" && hasRelic(state, "pansement")) mend(content, state);
   }
   return state;
+}
+
+/** Le Pansement soigne le Noyau. */
+export function mend(content: Content, state: GameState) {
+  state.coreHp = Math.min(content.map.coreHp, state.coreHp + RELIC.pansement);
 }
 
 function copy(state: GameState): GameState {
@@ -166,10 +178,11 @@ function run(content: Content, state: GameState, command: Command) {
   }
   if (command.type === "poser") {
     if (!canPlace(content, state, command.slot, command.tower)) return;
-    const cost = content.towers[command.tower]!.base[0]!.cost;
+    const cost = priceOf(state, content.towers[command.tower]!.base[0]!.cost);
     const id = state.nextId++;
     state.gravats -= cost;
-    state.towers.push({ id, type: command.tower, slot: command.slot, level: 0, path: 0, cooldown: 0, harvest: 0, stun: 0, target: "premier", invested: cost });
+    state.purchases++;
+    state.towers.push({ id, type: command.tower, slot: command.slot, level: 0, path: 0, cooldown: 0, harvest: 0, stun: 0, target: "premier", invested: cost, strikes: 0 });
     state.events.push({ type: "pose", tower: id });
     return;
   }
@@ -183,10 +196,13 @@ function run(content: Content, state: GameState, command: Command) {
   } else {
     const branching = tower.level + 1 === BRANCH_LEVEL;
     const path = branching ? command.path ?? 0 : tower.path;
-    const cost = upgradeCost(content, tower, path);
-    if (cost === null || state.gravats < cost || !canBranch(state, tower.type, path)) return;
+    const full = upgradeCost(content, tower, path);
+    if (full === null || !canBranch(state, tower.type, path)) return;
+    const cost = priceOf(state, full);
+    if (state.gravats < cost) return;
     tower.path = path;
     state.gravats -= cost;
+    state.purchases++;
     tower.invested += cost;
     tower.level++;
     state.events.push({ type: "amelioration", tower: tower.id });
@@ -211,7 +227,8 @@ function addEnemy(content: Content, state: GameState, type: string, hpScale: num
   const def = content.enemies[type]!;
   const hp = Math.round(def.hp * hpScale);
   state.enemies.push({
-    id: state.nextId++, type, hp, maxHp: hp, dist,
+    id: state.nextId++, type, maxHp: hp, dist,
+    hp: def.coreDamage > 1 && hasRelic(state, "dentier") ? Math.round(hp * (1 - RELIC.dentier)) : hp,
     lane: def.boss ? 0 : (random(state) - 0.5) * 0.44,
     slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0, shieldTicks: 0, revived: false,
     stunIn: def.boss ? ticks(def.boss.stunEvery) : 0,
@@ -225,6 +242,8 @@ function spawn(content: Content, state: GameState) {
   while (state.spawnQueue[0] && state.spawnQueue[0].at <= state.tick) {
     const next = state.spawnQueue.shift()!;
     addEnemy(content, state, next.enemy, next.hp, 0);
+    const [x, y] = content.map.path[0]!;
+    if (content.enemies[next.enemy]!.boss) state.events.push({ type: "boss", enemy: next.enemy, x, y });
   }
 }
 
@@ -381,7 +400,7 @@ const distance2 = (a: { x: number; y: number }, b: { x: number; y: number }) => 
 
 function hurt(content: Content, state: GameState, enemy: Enemy, damage: number, nature: Nature) {
   const def = content.enemies[enemy.type]!;
-  const raw = damage * natureMultiplier(nature, def.nature) * (1 + enemy.mark);
+  const raw = damage * natureMultiplier(nature, def.nature) * (1 + enemy.mark) * (enemy.freezeTicks > 0 && hasRelic(state, "glacon") ? 1 + RELIC.glacon : 1);
   enemy.hp -= Math.max(raw * ARMOR_FLOOR, raw - def.armor * enemy.maxHp) * (enemy.shieldTicks > 0 ? SHIELD : 1);
   const { x, y } = enemyPosition(content, enemy);
   state.events.push({ type: "touche", x, y, enemy: enemy.type, gain: 0 });
@@ -473,11 +492,16 @@ function runTowers(content: Content, state: GameState) {
       continue;
     }
     const from = slotPoint(content, tower);
-    const damage = (level.damage ?? 0) * (1 + boost);
+    let damage = (level.damage ?? 0) * (1 + boost);
+    /** Une attaque part : le Métronome compte. */
+    const strike = () => {
+      tower.cooldown = ticks(level.cooldown);
+      if (++tower.strikes % RELIC.metronome === 0 && hasRelic(state, "metronome")) damage *= 2;
+    };
     if (attack === "invocation") {
       const dist = nearestDistance(content.map.path, from);
       if (!state.enemies.some((e) => e.dist < dist && !content.enemies[e.type]!.flying)) continue;
-      tower.cooldown = ticks(level.cooldown);
+      strike();
       state.allies.push({ id: state.nextId++, dist, hits: level.hits!, damage, nature: def.nature, hit: [] });
       state.events.push({ type: "invocation", tower: tower.id });
       continue;
@@ -485,7 +509,7 @@ function runTowers(content: Content, state: GameState) {
     const inRange = state.enemies.filter((e) =>
       e.hp > 0 && distance2(from, positions.get(e.id)!) <= (level.range * (1 + reach)) ** 2 && !(def.groundOnly && content.enemies[e.type]!.flying));
     if (!inRange.length) continue;
-    tower.cooldown = ticks(level.cooldown);
+    strike();
     if (level.loot) {
       state.gravats += level.loot;
       state.events.push({ type: "recolte", tower: tower.id, gain: level.loot });
@@ -502,7 +526,7 @@ function runTowers(content: Content, state: GameState) {
       tower.target === "premier" ? e.dist : tower.target === "solide" ? e.hp : -distance2(from, positions.get(e.id)!);
     inRange.sort((a, b) => score(b) - score(a) || a.id - b.id);
     for (const target of inRange.slice(0, level.targets ?? 1))
-      state.projectiles.push({ id: state.nextId++, from: tower.type, ...from, targetId: target.id, damage, nature: def.nature, level, bounces: level.bounces ?? 0, hit: [] });
+      state.projectiles.push({ id: state.nextId++, from: tower.type, ...from, targetId: target.id, damage, nature: def.nature, level, bounces: (level.bounces ?? 0) + (hasRelic(state, "ressort") ? 1 : 0), hit: [] });
     state.events.push({ type: "tir", tower: tower.id });
   }
 }
@@ -571,6 +595,14 @@ function collectDefeated(content: Content, state: GameState) {
     const { x, y } = enemyPosition(content, enemy);
     state.events.push({ type: "releve", x, y });
   }
+  if (hasRelic(state, "allumettes"))
+    for (const torch of state.enemies.filter((e) => e.hp <= 0 && e.burnTicks > 0))
+      for (const enemy of state.enemies) {
+        if (enemy.hp <= 0 || content.enemies[enemy.type]!.fireproof || enemy.burn > torch.burn) continue;
+        if (distance2(enemyPosition(content, torch), enemyPosition(content, enemy)) > RELIC.allumettes.range ** 2) continue;
+        enemy.burn = torch.burn;
+        enemy.burnTicks = Math.max(enemy.burnTicks, ticks(RELIC.allumettes.time));
+      }
   const guardian = guardianOf(content, state);
   const full = guardian ? powerCost(content.towers[guardian.type]!) : 0;
   const fallen = state.enemies.filter((enemy) => enemy.hp <= 0);

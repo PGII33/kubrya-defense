@@ -1,5 +1,5 @@
 import { CATALOG, contentOf } from "../src/content";
-import { chooseTheme, createEndless, offerOf } from "../src/core/endless";
+import { chooseRelic, chooseTheme, createEndless, offerOf, relicOffer } from "../src/core/endless";
 import { pathLength, pointAt } from "../src/core/path";
 import { BRANCH_LEVEL, canPlace, canUsePower, createGame, isOver, step, upgradeCost } from "../src/core/sim";
 import type { Command, Content, GameState, PathIndex } from "../src/core/types";
@@ -71,6 +71,8 @@ export function playEndless(plan: Plan, seed = 1): GameState {
   let towers = plan.towers;
   for (let i = 0; i < 30 * 60 * 90 && !isOver(state); i++) {
     if (state.phase === "choix") {
+      const relic = relicOffer(CATALOG, state)[0];
+      if (relic) ({ content, state } = chooseRelic(CATALOG, state, relic.id)!);
       ({ content, state } = chooseTheme(CATALOG, state, offerOf(CATALOG, state.run!)[0]!.id)!);
       slots = rankSlots(content);
       towers += 3;

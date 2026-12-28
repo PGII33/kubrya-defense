@@ -154,7 +154,7 @@ export class Coach {
       this.next();
       current = this.lesson && STEPS[this.lesson][this.step];
     }
-    const covered = !document.querySelector<HTMLElement>("#screen")!.hidden || !!document.querySelector(".ceremony");
+    const covered = !document.querySelector<HTMLElement>("#screen")!.hidden || !!document.querySelector(".ceremony, #cinema.on");
     const visible = !!current && !covered && (!current.when || current.when(scene));
     this.box.hidden = !visible;
     if (!visible || !current) return false;

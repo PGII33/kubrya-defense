@@ -6,6 +6,7 @@
    Complétée en 0.4.0 : 20 niveaux en 5 thèmes, mode infini, tutoriel, animations, jeu installable.
    Complétée en 0.5.0 : bannières d'invocation toutes les heures, bruitages, réglages.
    Complétée en 0.6.0 : gardiens, leurs pouvoirs et une première épreuve.
+   Complétée en 0.7.0 : reliques, entrées et chutes de boss, pouvoirs de gardien en grand.
 3. **Coop** de 2 à 4 joueurs : serveur Node.js avec Colyseus, reconnexion.
 4. **Comptes** : PostgreSQL, progression et tirages vérifiés par le serveur, reprise de la sauvegarde locale.
 5. **Contenu** : autres thèmes et boss, autres gardiens, musique, équilibrage.
@@ -25,5 +26,9 @@ Les versions sont décrites dans `CHANGELOG.md`. Équilibrage : des robots jouen
    - Épreuve : une carte spéciale où le gardien est le boss, avec son propre pouvoir. Le battre le fait rejoindre l'équipe.
    - Première version : 3 gardiens, un par façon de l'obtenir.
    - Chaque niveau reste gagnable sans gardien.
-2. **Variété et spectacle** : ce qui manque le plus aujourd'hui selon Micky. Contenu à définir avec lui.
+2. **Variété et spectacle** : ce qui manque le plus aujourd'hui selon Micky. Contenu choisi avec lui :
+   - Reliques, en mode infini seulement : une au choix parmi trois après chaque boss.
+   - Défi du jour : une carte et une règle tirées de la date, les mêmes pour tous.
+   - Entrées et chutes de boss, pouvoirs de gardien en grand, attaques reconnaissables, musique par thème.
+   - Gardées pour plus tard : cartes à mécanisme et vagues spéciales.
 3. **À plusieurs** : même carte ensemble, duel, et classement entre amis. Pas d'échanges de personnages.

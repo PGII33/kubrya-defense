@@ -132,7 +132,8 @@ export class Menu {
       <dl><dt>Ton record</dt><dd>${endless ? `${endless} vagues` : "Aucun"}</dd></dl>
       <h2>Comment ça marche</h2><ul class="rules"><li>Toutes les ${BLOCK} vagues, un boss, puis tu choisis un thème parmi trois.</li>
         <li>Sa zone s'ajoute <b>devant l'entrée du chemin</b> : ton Noyau et tes tours ne bougent pas. La carte s'agrandit cinq fois.</li>
-        <li>Chaque thème amène ses monstres et son boss.</li></ul>
+        <li>Chaque thème amène ses monstres et son boss.</li>
+        <li>Chaque boss vaincu laisse une <b>relique</b>, à choisir parmi trois : un bonus gardé jusqu'à la fin de la partie.</li></ul>
       <h2>Récompenses</h2><ul class="rules"><li>${ENDLESS_PAY.wave} Prismes par vague tenue, ${ENDLESS_PAY.boss} Prismes et 1 Colle par boss.</li>
         <li>Un monstre capturé toutes les ${ENDLESS_PAY.step} vagues, parmi les thèmes traversés.</li>
         <li><b>Paliers</b> aux vagues 10, 20, 30… : le boss vient avec ses élites. La première fois que tu en bats un : ${ENDLESS_PAY.stepPrismes} Prismes et ${ENDLESS_PAY.stepColle} Colle de plus.</li>

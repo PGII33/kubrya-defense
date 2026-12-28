@@ -61,8 +61,12 @@ const SHOTS: Record<string, string[]> = {
 /** Une couleur par genre de bonus, la même que dans le panneau (style.css). */
 const AURA_COLORS: Record<AuraKind, string> = { boost: "#ff7a66", haste: "#ffd24d", reach: "#6ff0e4" };
 const MAX_ARROWS = 150;
+/** Une déferlante : la crête, puis deux vagues qui la suivent. Recul en cases et taille. */
+const CRESTS = [[0, 1], [0.75, 0.8], [1.4, 0.6]] as const;
 const TIDE = ["#5fc4e4", "#8fe0f2", "#ffffff"];
 
+/** Modèle de passage : racine qui jaillit ou note qui s'envole. */
+interface Prop { actor: Actor; at: Vector3; age: number; life: number; rise: number }
 interface Actor { group: Group; parts: Mesh<BoxGeometry, MeshLambertMaterial>[]; flash: number; action: number; level: number; type: string }
 export interface StageRect { left: number; top: number; width: number; height: number }
 
@@ -80,6 +84,15 @@ export class View {
   private allies = new Map<number, Actor>();
   private enemies = new Map<number, Actor>();
   private tides = new Map<number, Actor>();
+  private roots = new Map<number, Actor>();
+  /** Ennemis pris dans les racines de Papi Souche. */
+  private rooted = new Set<number>();
+  private props: Prop[] = [];
+  /** Point que la caméra regarde de près, et avancement de 0 à 1. */
+  private focusAt = new Vector3();
+  private focusZoom = 0;
+  private zoom = 0;
+  private forward = new Vector3();
   private core = meshOf(MODELS.noyau!);
   private sun = new DirectionalLight("#fff0d0", 2.6);
   private bars = new InstancedMesh(new BoxGeometry(1, 1, 0.01), new MeshBasicMaterial({ depthTest: false }), MAX_BARS);
@@ -156,6 +169,10 @@ export class View {
     Object.assign(this.sun.shadow.camera, { left: -9 * reach, right: 9 * reach, top: 8 * reach, bottom: -8 * reach, far: 30 * reach });
     this.sun.shadow.camera.updateProjectionMatrix();
     this.effects.clear();
+    for (const { actor } of this.props) this.drop(actor);
+    this.props = [];
+    this.rooted.clear();
+    this.focusZoom = this.zoom = 0;
     this.coreHit = this.shake = 0;
   }
 
@@ -253,6 +270,12 @@ export class View {
     return best;
   }
 
+  /** Approche la caméra d'un point de la carte. Null : elle revient. */
+  focus(target: { x: number; y: number; zoom: number } | null) {
+    this.focusZoom = target?.zoom ?? 0;
+    if (target) this.focusAt.copy(this.world(target.x, target.y, 0.5));
+  }
+
   /** linked : dalles des tours qui aident la tour choisie, ou qu'elle aide. */
   select(slot: number | null, range: number, linked: number[] = []) {
     this.links.forEach((mesh, i) => {
@@ -270,7 +293,12 @@ export class View {
 
   handle(state: GameState, events: GameEvent[]) {
     for (const event of events) {
-      if ("enemy" in event) {
+      if (event.type === "boss") {
+        // Le sol tremble sous ses pas.
+        const p = this.world(event.x, event.y, 0.1);
+        this.effects.ring(p.x, p.y, p.z, 2.2, ["#ffffff", "#c9b8a8"], 0.6);
+        this.shake = 0.5;
+      } else if ("enemy" in event) {
         const p = this.world(event.x, event.y, 0.2);
         const def = this.content.enemies[event.enemy]!;
         const colors = COLORS[def.model]!;
@@ -278,7 +306,12 @@ export class View {
         if (event.type === "touche") this.effects.burst(p.x, p.y, p.z, colors, 2, 1, 0.06);
         else {
           this.effects.burst(p.x, p.y, p.z, colors, def.boss ? 90 : def.coreDamage > 1 ? 30 : 11, def.boss ? 4 : 1.8, def.boss ? 0.22 : 0.1);
-          if (def.boss) this.shake = 0.6;
+          if (def.boss) {
+            // Il éclate en trois temps, de plus en plus haut.
+            for (const [height, force] of [[0.4, 7], [1, 5.5], [1.6, 4]] as const) this.effects.burst(p.x, p.y + height, p.z, [...colors, "#ffffff"], 110, force, 0.24);
+            this.effects.ring(p.x, 0.2, p.z, 4, ["#ffffff", colors[0]!], 0.7);
+            this.shake = 1;
+          }
         }
       } else if (event.type === "explosion") {
         const p = this.world(event.x, event.y, 0.15);
@@ -337,15 +370,51 @@ export class View {
         if (this.content.enemies[enemy.type]!.flying) continue;
         const at = enemyPosition(this.content, enemy);
         const q = this.world(at.x, at.y, ROAD_Y);
+        this.rooted.add(enemy.id);
         this.effects.burst(q.x, q.y, q.z, ["#8a6243", "#8fc25a"], 7, 1.6, 0.12);
+      }
+      // Une vague de racines court le long du chemin.
+      const length = pathLength(this.content.map.path);
+      for (let d = 0.5; d < length; d += Math.max(1, length / 32)) {
+        const at = pointAt(this.content.map.path, d);
+        this.prop("racine", this.world(at.x, at.y, ROAD_Y), 1.1, 0, (d / length) * 0.5);
       }
     } else if (kind === "crescendo") {
       for (const other of state.towers) {
         const [a, b] = this.content.map.slots[other.slot]!;
         const q = this.world(a, b, PAD_Y);
         this.effects.burst(q.x, q.y + 0.6, q.z, colors, 8, 2, 0.1);
+        this.effects.ring(q.x, 0.2, q.z, 1.1, colors, 0.5);
+        for (const wait of [0, 0.35, 0.7]) this.prop("note", q.clone().add(new Vector3((wait - 0.35) * 1.1, 0.9, 0)), 1.2, 1.3, wait);
       }
     }
+  }
+
+  private prop(type: string, at: Vector3, life: number, rise: number, wait: number) {
+    if (this.props.length >= 90) return;
+    const actor = this.actor(type);
+    actor.group.position.copy(at);
+    actor.group.rotation.y = type === "note" ? this.cameraAngle() : at.x * 7 + at.z * 3;
+    actor.group.scale.setScalar(0.001);
+    this.world3d.add(actor.group);
+    this.props.push({ actor, at, age: -wait, life, rise });
+  }
+  private moveProps(dt: number) {
+    this.props = this.props.filter((prop) => {
+      prop.age += dt;
+      const t = Math.max(0, prop.age / prop.life);
+      if (t >= 1) {
+        this.drop(prop.actor);
+        return false;
+      }
+      prop.actor.group.position.y = prop.at.y + prop.rise * t;
+      prop.actor.group.scale.setScalar(Math.max(0.001, Math.min(1, t * 7, (1 - t) * 4)));
+      return true;
+    });
+  }
+  private drop(actor: Actor) {
+    this.world3d.remove(actor.group);
+    for (const part of actor.parts) part.material.dispose();
   }
 
   private actor(type: string): Actor {
@@ -367,8 +436,7 @@ export class View {
     for (const [id, actor] of actors)
       // Une tour qui prend sa seconde branche change de modèle.
       if (!alive.has(id) || types.get(id) !== actor.type) {
-        this.world3d.remove(actor.group);
-        for (const part of actor.parts) part.material.dispose();
+        this.drop(actor);
         actors.delete(id);
       }
     for (const { id, type } of items)
@@ -385,7 +453,8 @@ export class View {
     this.sync(this.towers, state.towers.map((t) => ({ id: t.id, type: t.path === 1 && t.level >= BRANCH_LEVEL ? `${t.type}-2` : t.type })));
     this.sync(this.enemies, state.enemies.map((e) => ({ id: e.id, type: this.content.enemies[e.type]!.model })));
     this.sync(this.allies, state.allies.map((a) => ({ id: a.id, type: "orpheline" })));
-    this.sync(this.tides, state.tides.map((t) => ({ id: t.id, type: "vague" })));
+    this.sync(this.tides, state.tides.flatMap((t) => CRESTS.map((_, i) => ({ id: t.id * CRESTS.length + i, type: "vague" }))));
+    this.sync(this.roots, state.enemies.filter((e) => this.rooted.has(e.id) && e.freezeTicks > 0).map((e) => ({ id: e.id, type: "racine" })));
   }
 
   /** alpha : avancement entre l'avant-dernier et le dernier pas de simulation. */
@@ -408,6 +477,7 @@ export class View {
       actor.action = Math.max(0, actor.action - dt * 2.5);
       actor.group.position.copy(position);
       this.pose(actor, enemy, dist, Math.atan2(at.dx, at.dy), dt, moving);
+      this.roots.get(enemy.id)?.group.position.copy(position).setY(ROAD_Y);
       bar = this.bar(enemy, position, bar);
     }
     this.bars.count = bar;
@@ -473,16 +543,18 @@ export class View {
 
     const oldTides = new Map(previous.tides.map((t) => [t.id, t]));
     for (const tide of state.tides) {
-      const actor = this.tides.get(tide.id)!;
       const old = oldTides.get(tide.id) ?? tide;
-      const at = pointAt(this.content.map.path, old.dist + (tide.dist - old.dist) * alpha);
       const way = tide.foe ? 1 : -1;
-      actor.group.position.copy(this.world(at.x, at.y, ROAD_Y));
-      actor.group.rotation.y = Math.atan2(at.dx * way, at.dy * way);
-      actor.group.scale.set(1.15, 1.1 + Math.sin(this.time * 18) * 0.12, 1.15);
-      // La marée d'un boss est plus sombre que la nôtre.
-      actor.parts[0]!.material.color.set(tide.foe ? "#9a86d8" : "#ffffff");
-      if (moving && Math.random() < dt * 40) this.effects.burst(actor.group.position.x, 0.35, actor.group.position.z, TIDE, 3, 1.5, 0.11);
+      CRESTS.forEach(([behind, size], i) => {
+        const actor = this.tides.get(tide.id * CRESTS.length + i)!;
+        const at = pointAt(this.content.map.path, old.dist + (tide.dist - old.dist) * alpha - behind * way);
+        actor.group.position.copy(this.world(at.x, at.y, ROAD_Y));
+        actor.group.rotation.y = Math.atan2(at.dx * way, at.dy * way);
+        actor.group.scale.set(1.25 * size, (1.5 + Math.sin(this.time * 18 + i) * 0.14) * size, 1.15 * size);
+        // La marée d'un boss est plus sombre que la nôtre.
+        actor.parts[0]!.material.color.set(tide.foe ? "#9a86d8" : "#ffffff");
+        if (moving && Math.random() < dt * 40) this.effects.burst(actor.group.position.x, 0.35, actor.group.position.z, TIDE, 3, 1.8, 0.13);
+      });
     }
 
     const oldShots = new Map(previous.projectiles.map((p) => [p.id, p]));
@@ -507,9 +579,16 @@ export class View {
     this.marker.scale.setScalar(1 + Math.sin(this.time * 5) * 0.04);
 
     this.effects.update(dt);
+    this.moveProps(dt);
     this.shake = Math.max(0, this.shake - dt);
     const amount = motion() === "completes" ? this.shake * 0.3 : 0;
     this.camera.position.copy(this.cameraBase);
+    this.zoom += (this.focusZoom - this.zoom) * Math.min(1, dt * 5);
+    if (this.zoom > 0.002) {
+      this.camera.getWorldDirection(this.forward);
+      const distance = this.focusAt.clone().sub(this.cameraBase).dot(this.forward);
+      this.camera.position.lerp(this.focusAt.clone().addScaledVector(this.forward, -distance * 0.42), this.zoom);
+    }
     this.camera.position.x += (Math.random() - 0.5) * amount;
     this.camera.position.y += (Math.random() - 0.5) * amount;
     this.renderer.render(this.scene, this.camera);

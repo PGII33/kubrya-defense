@@ -1,7 +1,7 @@
 import { BoxGeometry, Color, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, Scene } from "three";
 
 interface Particle { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; size: number; gravity: number }
-const MAX = 420;
+const MAX = 900;
 
 /** Petits cubes éphémères, tous dessinés en un seul appel. */
 export class Effects {

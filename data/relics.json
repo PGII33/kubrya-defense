@@ -1,0 +1,12 @@
+[
+  { "id": "allumettes", "name": "Boîte d'allumettes", "text": "Un ennemi vaincu en brûlant enflamme ses voisins." },
+  { "id": "ressort", "name": "Ressort de rechange", "text": "Tous les tirs rebondissent une fois de plus." },
+  { "id": "glacon", "name": "Glaçon éternel", "text": "Les ennemis figés reçoivent 40 % de dégâts en plus." },
+  { "id": "loupe", "name": "Loupe fêlée", "text": "Portée +15 %, dégâts -5 % pour toutes les tours." },
+  { "id": "tirelire", "name": "Tirelire trouée", "text": "20 % de Gravats en plus par ennemi. Lancer une vague en avance ne rapporte plus rien." },
+  { "id": "carnet", "name": "Carnet de fidélité", "text": "Un achat sur cinq est gratuit : pose ou amélioration. À toi de garder la plus chère pour lui." },
+  { "id": "dentier", "name": "Dentier de Gloutombre", "text": "Les élites et les boss arrivent avec 10 % de vie en moins." },
+  { "id": "metronome", "name": "Métronome", "text": "Une attaque sur dix de chaque tour fait double dégâts." },
+  { "id": "couverture", "name": "Couverture du gardien", "text": "Le pouvoir de ton gardien demande 25 % de points en moins." },
+  { "id": "pansement", "name": "Pansement", "text": "Le Noyau regagne 3 points de vie, maintenant puis après chaque boss." }
+]
