@@ -17,7 +17,7 @@ Les versions sont décrites dans `CHANGELOG.md`. Équilibrage : des robots jouen
 À faire dans cet ordre, une étape à la fois.
 
 1. **Gardiens (0.6.0)** : fait.
-   - Les Runiques deviennent des gardiens. Le Primordial est supprimé : le Runique est le sommet.
+   - Un gardien peut avoir n'importe quelle rareté, qui règle la force et le coût de son pouvoir (décidé après essai, 0.6.1).
    - Un socle unique par carte, réservé au gardien. On ne le pose qu'une fois par partie.
    - 6e place réservée dans l'équipe : les 5 tours et leurs bonus de faction ne changent pas.
    - Un effet actif, réservé aux gardiens. Sa jauge se remplit avec les ennemis vaincus.

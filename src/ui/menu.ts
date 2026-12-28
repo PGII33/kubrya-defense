@@ -1,14 +1,14 @@
 import {
-  canEvolve, COPIES_TO_EVOLVE, ENDLESS_PAY, evolve, EVOLVE_COLLE, gachaRates, GUARDIAN_PITY, isUnlocked, membersOf, PITY, pull, PULL_COST, TEAM_SIZE, toggleTeam, type Gain, type Profile,
+  canEvolve, COPIES_TO_EVOLVE, ENDLESS_PAY, evolve, EVOLVE_COLLE, gachaRates, RUNIQUE_PITY, isUnlocked, membersOf, PITY, pull, PULL_COST, TEAM_SIZE, toggleTeam, type Gain, type Profile,
 } from "../core/profile";
 import { install, installMode } from "../app";
 import { bannerAt, starOf } from "../core/banner";
 import { BLOCK, ENDLESS, ENDLESS_AFTER } from "../core/endless";
 import { factionsOf, FACTION_STEPS } from "../core/factions";
 import { baseId, findLevel, HARD, isHard, isTrial } from "../core/levels";
-import { levelsOf, POWER_COST } from "../core/sim";
+import { levelsOf, powerCost } from "../core/sim";
 import type { Catalog, LevelDef, PathIndex, TowerDef } from "../core/types";
-import { bonusText, FACTION, hint, RARITY, ROLE, statsOf, strongAgainst } from "./labels";
+import { bonusText, FACTION, hint, powerText, RARITY, ROLE, statsOf, strongAgainst } from "./labels";
 import { playEvolution, playSummon } from "./ceremony";
 import { showSettings } from "./screens";
 import { closeSheet, openSheet } from "./sheet";
@@ -35,6 +35,8 @@ export interface MenuActions {
 export class Menu {
   private root = document.querySelector<HTMLElement>("#menu")!;
   private tab: Tab = "histoire";
+  /** Dans l'onglet Tours : les gardiens ont leur propre liste. */
+  private guards = false;
   private profile!: Profile;
   /** Une animation est en cours. */
   private busy = false;
@@ -53,7 +55,10 @@ export class Menu {
       else if (go === "endless") this.endlessSheet();
       else if (go === "unit") this.unitSheet(this.catalog.towers[arg!]!);
       else if (go === "pull") this.pull(Number(arg) as 1 | 10);
-      else if (go === "settings") showSettings(closeSheet);
+      else if (go === "kind") {
+        this.guards = arg === "gardiens";
+        this.refresh();
+      } else if (go === "settings") showSettings(closeSheet);
     });
     setInterval(() => {
       if (this.root.hidden || this.busy || this.tab !== "invocation") return;
@@ -170,7 +175,7 @@ export class Menu {
       return `<li>${unit ? `<img src="${this.faces[d.id]}" alt="" class="${known ? "" : "shadow"}" />` : `<i class="glue big"></i>`}<span>${unit ? (known ? unit.short : "???") : "2 Colle"}<small>${sure ? (d.id === level.trophy ? "Assuré" : "Ensuite") : `${Math.round((d.weight / total) * 100)} %`}</small></span></li>`;
     }).join("");
     const guest = level.gift && !(level.gift in this.profile.units) ? this.catalog.towers[level.gift]! : null;
-    const gift = guest ? `<div class="loot r-runique" style="margin-top:10px"><img src="${this.faces[guest.id]}" alt="" class="shadow" /><div><b>Un gardien</b><span>Il te rejoint à la première victoire.</span></div></div>` : "";
+    const gift = guest ? `<div class="loot r-${guest.rarity}" style="margin-top:10px"><img src="${this.faces[guest.id]}" alt="" class="shadow" /><div><b>Un gardien</b><span>Il te rejoint à la première victoire.</span></div></div>` : "";
     openSheet(`<h1 id="screen-title">${level.name}</h1><p>${level.story}</p>
       ${isTrial(level) ? `<p class="note">Une épreuve : bats le gardien, et il te rejoint.</p>` : `<div class="segment" role="group" aria-label="Difficulté"><button data-id="normal" aria-pressed="${!hard}">Normal</button><button data-id="hard" aria-pressed="${hard}" aria-disabled="${!hardOpen}">Indigeste</button></div>
       <p class="note">${hard ? "Ennemis plus solides et élites en renfort. Plus de Gravats au départ, bien plus de Prismes et de Colle. Viens avec des personnages évolués." : hardOpen ? "Indigeste est débloqué : plus dur, mieux payé." : "Gagne ce niveau pour débloquer Indigeste."}</p>`}
@@ -201,16 +206,26 @@ export class Menu {
       return id ? `<button class="slot r-${this.catalog.towers[id]!.rarity}" data-go="unit" data-arg="${id}"><img src="${this.face(id)}" alt="" /><b>${this.catalog.towers[id]!.short}</b></button>` : `<div class="slot empty">Libre</div>`;
     }).join("");
     const guardian = this.profile.guardian && this.catalog.towers[this.profile.guardian]!;
-    const keeper = guardian ? `<button class="keeper" data-go="unit" data-arg="${guardian.id}"><img src="${this.faces[guardian.id]}" alt="" /><span><b>${guardian.name}</b><small><b>Gardien</b> ${guardian.power!.name}</small></span></button>`
-      : `<div class="keeper empty">${all.some((t) => t.power && t.id in units) ? "Place de gardien libre : choisis-en un dans ta collection." : "Place de gardien : le premier s'obtient au niveau 2-4."}</div>`;
-    const cards = all.map((unit) => {
+    const keeper = guardian ? `<button class="keeper r-${guardian.rarity}" data-go="unit" data-arg="${guardian.id}"><img src="${this.faces[guardian.id]}" alt="" /><span><b>${guardian.name}</b><small><b>Gardien</b> ${guardian.power!.name}</small></span></button>`
+      : `<button class="keeper empty" data-go="kind" data-arg="gardiens">${all.some((t) => t.power && t.id in units) ? "Place de gardien libre : touche pour en choisir un." : "Place de gardien : le premier s'obtient au niveau 2-4."}</button>`;
+    const plain = all.filter((t) => !t.power);
+    const guards = all.filter((t) => t.power);
+    const cards = plain.map((unit) => {
       const owned = units[unit.id];
       if (!owned) return `<button class="unit missing" data-go="unit" data-arg="${unit.id}"><img src="${this.faces[unit.id]}" alt="" class="shadow" /><b>???</b><small>${featured.has(unit.id) ? "En bannière" : hint(unit.sources)}</small></button>`;
-      const state = unit.power ? "Gardien" : owned.evolved ? "Évolué" : canEvolve(this.catalog, this.profile, unit.id) ? "Évolution prête" : `${owned.copies} / ${COPIES_TO_EVOLVE}`;
-      return `<button class="unit r-${unit.rarity}" data-go="unit" data-arg="${unit.id}"><img src="${this.face(unit.id)}" alt="" /><b>${unit.short}</b><small>${state}</small>${membersOf(this.profile).includes(unit.id) ? '<em>Équipe</em>' : ""}</button>`;
+      const state = owned.evolved ? "Évolué" : canEvolve(this.catalog, this.profile, unit.id) ? "Évolution prête" : `${owned.copies} / ${COPIES_TO_EVOLVE}`;
+      return `<button class="unit r-${unit.rarity}" data-go="unit" data-arg="${unit.id}"><img src="${this.face(unit.id)}" alt="" /><b>${unit.short}</b><small>${state}</small>${team.includes(unit.id) ? '<em>Équipe</em>' : ""}</button>`;
     }).join("");
+    const guardCards = guards.map((unit) => {
+      const image = (shadow: string) => `<img src="${this.faces[unit.id]}" alt=""${shadow} />`;
+      if (!(unit.id in units)) return `<button class="guard missing" data-go="unit" data-arg="${unit.id}">${image(' class="shadow"')}<span><b>???</b><small>${RARITY[unit.rarity]}</small><small>${featured.has(unit.id) ? "En bannière" : hint(unit.sources)}</small></span></button>`;
+      return `<button class="guard r-${unit.rarity}" data-go="unit" data-arg="${unit.id}">${image("")}<span><b>${unit.name}</b><small class="rank">${RARITY[unit.rarity]}</small><small>${unit.power!.name}, ${powerCost(unit)} points</small></span>${guardian === unit ? "<em>Équipe</em>" : ""}</button>`;
+    }).join("");
+    const kind = (id: string, label: string, list: TowerDef[], on: boolean) =>
+      `<button data-go="kind" data-arg="${id}" aria-pressed="${on}">${label} <small>${list.filter((t) => t.id in units).length} / ${list.length}</small></button>`;
     return `<section class="team"><h2>Ton équipe</h2><div class="slots">${slots}</div>${keeper}${this.bonuses()}</section>
-      <section><h2>Collection <span class="count">${Object.keys(units).length} sur ${all.length}</span></h2><div class="grid">${cards}</div></section>`;
+      <section><div class="segment kinds" role="group" aria-label="Collection">${kind("tours", "Tours", plain, !this.guards)}${kind("gardiens", "Gardiens", guards, this.guards)}</div>
+      ${this.guards ? `<div class="guards">${guardCards}</div>` : `<div class="grid">${cards}</div>`}</section>`;
   }
   private bonuses(): string {
     const list = factionsOf(this.catalog.towers, this.profile.team).sort((a, b) => b.step - a.step || b.count - a.count);
@@ -245,9 +260,9 @@ export class Menu {
       <div class="needs"><span class="${owned.copies >= COPIES_TO_EVOLVE ? "ok" : ""}">${owned.copies} / ${COPIES_TO_EVOLVE} exemplaires</span><span class="glue ${this.profile.colle >= glue ? "ok" : ""}">${this.profile.colle} / ${glue} Colle</span></div>
       <button class="btn up" data-id="evolve" aria-disabled="${!canEvolve(this.catalog, this.profile, unit.id)}">Faire évoluer</button></div>`;
     openSheet(`<div class="cast r-${unit.rarity}"><img src="${this.faces[path === 1 ? `${unit.id}-2` : unit.id]}" alt="" class="${path === 1 && !owned?.evolved ? "shadow" : ""}" /></div>
-      <h1 id="screen-title">${unit.name}</h1><p class="tags"><b class="r-${unit.rarity}">${RARITY[unit.rarity]}</b> ${ROLE[unit.role]}, ${FACTION[unit.faction]}<br />${strongAgainst(unit.nature)}</p>
+      <h1 id="screen-title">${unit.name}</h1><p class="tags"><b class="r-${unit.rarity}">${RARITY[unit.rarity]}</b> ${unit.power ? "Gardien, " : ""}${ROLE[unit.role]}, ${FACTION[unit.faction]}<br />${strongAgainst(unit.nature)}</p>
       <p class="lore">${unit.lore}</p><p>${unit.summary}${unit.max && !unit.power ? ` ${unit.max} au maximum par partie.` : ""}</p>
-      ${unit.power ? `<div class="power"><h2>${unit.power.name}</h2><p>${unit.power.summary}</p></div><p class="note" style="margin-top:12px">Gardien : un seul par partie, sur le socle doré. Il ne se revend pas. Son pouvoir se charge avec ${POWER_COST} ennemis vaincus ; une élite compte pour 5, un boss pour 10.</p>` : `<h2>À partir du niveau 3</h2>
+      ${unit.power ? `<div class="power"><h2>${unit.power.name}</h2><p>${powerText(unit)}</p><p class="cost">Se charge en <b>${powerCost(unit)} points</b></p></div><p class="note" style="margin-top:12px">Gardien : un seul par partie, sur le socle doré. Il ne se revend pas. Un ennemi vaincu vaut 1 point, une élite 5, un boss 10. Plus un gardien est rare, plus son pouvoir est fort, et long à charger.</p>` : `<h2>À partir du niveau 3</h2>
       <div class="segment" role="group" aria-label="Branche">${unit.paths.map((p, i) => `<button data-id="path${i}" aria-pressed="${i === path}">${p.name}${i === 1 && !owned?.evolved ? " (évolution)" : ""}</button>`).join("")}</div>`}
       <p class="branch">${branch.summary}</p>${unit.attack === "aura" ? `<p class="note">Elle aide les tours dans son cercle, jamais une autre tour de soutien. Deux bonus du même genre ne se cumulent pas : le meilleur compte. Deux genres différents, oui. La vitesse n'accélère pas la production de Gravats.</p>` : ""}${table}${evolution}
       ${owned ? `<div class="two"><button class="btn" data-id="close">Fermer</button>
@@ -273,7 +288,7 @@ export class Menu {
     return bannerAt(this.catalog, this.hour);
   }
   private gacha(): string {
-    const { prismes, pity, guardianPity } = this.profile;
+    const { prismes, pity, runiquePity } = this.profile;
     const banner = this.banner();
     const star = starOf(banner);
     const others = banner.filter((t) => t !== star && !t.power).reverse();
@@ -293,7 +308,7 @@ export class Menu {
     return `<section class="summon"><div class="banner r-${star.rarity}"><p class="timer">Bannière suivante dans <b>${timeLeft()}</b></p>
       <button class="star" data-go="unit" data-arg="${star.id}"><img src="${this.faces[star.id]}" alt="" /><b>${star.name}</b><small class="rank">${RARITY[star.rarity]}</small><small>${state(star)}</small></button>
       <ul class="others">${others.map((t) => `<li><button class="r-${t.rarity}" data-go="unit" data-arg="${t.id}"><img src="${this.faces[t.id]}" alt="" /><b>${t.short}</b><small class="rank">${RARITY[t.rarity]}</small><small>${state(t)}</small></button></li>`).join("")}</ul>
-      ${guardians.map((t) => `<button class="keeper" data-go="unit" data-arg="${t.id}"><img src="${this.faces[t.id]}" alt="" /><span><b>${t.name}</b><small><b>Gardien</b> ${state(t)}, garanti dans ${left(GUARDIAN_PITY, guardianPity)}</small></span></button>`).join("")}</div>
+      ${guardians.map((t) => `<button class="keeper r-${t.rarity}" data-go="unit" data-arg="${t.id}"><img src="${this.faces[t.id]}" alt="" /><span><b>${t.name}</b><small><b>Gardien</b> ${RARITY[t.rarity]}, ${state(t).toLowerCase()}${["runique", "primordial"].includes(t.rarity) ? `, garanti dans ${left(RUNIQUE_PITY, runiquePity)}` : ""}</small></span></button>`).join("")}</div>
       <div class="two">${button(1)}${button(10)}</div>
       <p class="note">Seuls ces personnages peuvent sortir. Ils changent toutes les heures, pour tout le monde en même temps.<br />Gravé garanti dans ${left(PITY, pity)}. Les compteurs de garantie se gardent d'une bannière à l'autre. Un tirage de 10 contient au moins un Poli.</p>
       <h2>Taux</h2><table class="rates"><tbody>${rates}</tbody></table>

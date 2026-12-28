@@ -42,10 +42,11 @@ export interface TowerLevel {
 }
 /**
  * Effet actif d'un gardien, sur toute la carte.
+ * Valeurs pour la force 1 : powerOf (sim.ts) les ajuste à la rareté.
  * fige : cloue les ennemis au sol. maree : une vague remonte le chemin. crescendo : toutes les tours accélèrent.
  */
 export interface PowerDef {
-  kind: "fige" | "maree" | "crescendo"; name: string; summary: string;
+  kind: "fige" | "maree" | "crescendo"; name: string;
   time?: number;
   mark?: number;
   /** Multiplie les dégâts actuels du gardien. */
@@ -230,7 +231,7 @@ export interface GameState {
   auto: boolean;
   gravats: number; coreHp: number; kills: number; nextId: number;
   towers: Tower[]; enemies: Enemy[]; projectiles: Projectile[]; allies: Ally[]; tides: Tide[];
-  /** Charge du pouvoir du gardien, de 0 à POWER_COST. */
+  /** Charge du pouvoir du gardien, de 0 au coût de son pouvoir. */
   gauge: number;
   /** Temps restant où toutes les tours attaquent plus vite, et de combien. */
   frenzyTicks: number; frenzy: number;

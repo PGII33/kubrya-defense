@@ -39,6 +39,7 @@ const FANFARE: Record<Rarity, Sound["play"]> = {
   poli: (k) => tune(k, [3, 7, 10, 15], 0.07, 0.3, 0.16),
   grave: (k) => { tune(k, [3, 7, 10, 15, 19], 0.09, 0.5, 0.17); tune(k, [-9, -9], 0.36, 0.6, 0.12, "sawtooth"); sparkle(k, 0.4, 8); },
   runique: (k) => { tune(k, [0, 4, 7, 12, 16, 19, 24], 0.09, 0.6, 0.17); tune(k, [-12, -5], 0.36, 0.8, 0.12, "sawtooth"); sparkle(k, 0.5, 12); },
+  primordial: (k) => { tune(k, [0, 3, 7, 12, 15, 19, 24, 27], 0.1, 0.8, 0.18); tune(k, [-24, -17, -12], 0.36, 1, 0.14, "sawtooth"); sparkle(k, 0.6, 18); },
 };
 
 const boom = (k: Kit, size: number) => {

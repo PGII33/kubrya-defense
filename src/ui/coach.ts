@@ -83,7 +83,7 @@ const STEPS: Record<Lesson, Step[]> = {
   ],
   gardien: [
     openTab("tours", "Un gardien t'a rejoint ! Viens le voir dans le menu Tours."),
-    read("Il a sa propre place, en plus des cinq autres. Un seul gardien par partie : touche-le pour lire son pouvoir.", "#menu .keeper"),
+    read("Il a sa propre place, en plus des cinq autres. Un seul gardien par partie. Les autres sont rangés à part, dans la liste « Gardiens ».", "#menu .keeper"),
   ],
   socle: [
     { text: ({ game }) => (game!.selected === game!.content.map.pedestal ? "Touche sa carte pour le poser. C'est pour toute la partie : il ne se revend pas." : "Ce socle doré est réservé à ton gardien. Tu as assez de Gravats : touche-le."),

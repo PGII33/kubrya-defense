@@ -1,9 +1,9 @@
 import { FACTION_BONUS, type BonusFaction } from "../core/factions";
 import { BEATS, type Faction, type Nature, type Rarity, type Role } from "../core/rules";
-import type { AuraKind } from "../core/sim";
-import type { AttackKind, Source, TowerLevel } from "../core/types";
+import { powerOf, type AuraKind } from "../core/sim";
+import type { AttackKind, Source, TowerDef, TowerLevel } from "../core/types";
 
-export const RARITY: Record<Rarity, string> = { brut: "Brut", taille: "Taillé", poli: "Poli", grave: "Gravé", runique: "Runique" };
+export const RARITY: Record<Rarity, string> = { brut: "Brut", taille: "Taillé", poli: "Poli", grave: "Gravé", runique: "Runique", primordial: "Primordial" };
 export const NATURE: Record<Nature, string> = { vif: "Vif", dense: "Dense", creux: "Creux" };
 export const ROLE: Record<Role, string> = { degats: "Dégâts", controle: "Contrôle", soutien: "Soutien", economie: "Économie" };
 export const FACTION: Record<Faction, string> = {
@@ -17,6 +17,14 @@ export const AURA: Record<AuraKind, string> = { boost: "Dégâts", haste: "Vites
 
 const nb = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
 const pc = (n: number) => `${Math.round(n * 100)}\u00a0%`;
+
+/** Ce que fait le pouvoir d'un gardien, avec les valeurs de sa rareté. */
+export function powerText(def: TowerDef): string {
+  const { kind, time, mark, damage, push } = powerOf(def);
+  if (kind === "fige") return `Fige ${nb(time!)} s tous les ennemis au sol, qui reçoivent ${pc(mark!)} de dégâts en plus. Un boss ralentit seulement ; les volants passent au-dessus.`;
+  if (kind === "maree") return `Une vague part du Noyau et remonte le chemin : elle inflige ${nb(damage!)} fois ses dégâts à tout le monde et repousse de ${nb(push!)} cases, 1 pour un boss.`;
+  return `Toutes tes tours attaquent deux fois plus vite pendant ${nb(time!)} s. La production de Gravats ne change pas.`;
+}
 
 /** Effet d'un bonus de faction, au premier ou au second palier. */
 export function bonusText(faction: BonusFaction, step: number): string {

@@ -1,5 +1,5 @@
-import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, earlyBonus, guardianOf, isGuardian, isOver, levelOf, levelsOf, linkedTo, POWER_COST, sellValue, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
-import { AURA, statsOf } from "./labels";
+import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, earlyBonus, guardianOf, isGuardian, isOver, levelOf, levelsOf, linkedTo, powerCost, sellValue, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
+import { AURA, powerText, statsOf } from "./labels";
 import type { Command, Content, GameState, PathIndex, TargetMode, Tower, TowerLevel } from "../core/types";
 
 export interface HudActions {
@@ -142,12 +142,13 @@ export class Hud {
       this.actions.resized();
     }
     if (!tower) return;
-    const full = state.gauge >= POWER_COST;
+    const cost = powerCost(content.towers[tower.type]!);
+    const full = state.gauge >= cost;
     this.disable(power, !canUsePower(content, state));
     power.classList.toggle("full", full);
     power.dataset.why = full ? "Aucun ennemi en vue" : "Vaincs des ennemis pour charger le pouvoir";
-    this.text("small", full ? "Prêt ! Touche pour le lancer" : `${state.gauge} / ${POWER_COST}`, power);
-    const width = `${Math.round((state.gauge / POWER_COST) * 100)}%`;
+    this.text("small", full ? "Prêt ! Touche pour le lancer" : `${state.gauge} / ${cost}`, power);
+    const width = `${Math.round((state.gauge / cost) * 100)}%`;
     const bar = power.querySelector<HTMLElement>("u")!;
     if (bar.style.width !== width) bar.style.width = width;
   }
@@ -218,7 +219,7 @@ export class Hud {
     if (onPedestal) {
       const def = team[0] && towers[team[0].id]!;
       if (!def) return `<h2>Le socle du gardien</h2><p>Il attend un gardien : une tour unique, avec un pouvoir qui touche toute la carte. Le premier rejoint ton équipe quand tu gagnes le niveau 2-4.</p>`;
-      return `<button class="card guardian" data-do="place" data-slot="${slot}" data-tower="${def.id}"><img src="${this.faces[def.id]}" alt="" /><b>${def.name}</b><span>${def.power!.name} : ${def.power!.summary}</span><em class="price">${def.base[0]!.cost}</em></button>`;
+      return `<button class="card guardian r-${def.rarity}" data-do="place" data-slot="${slot}" data-tower="${def.id}"><img src="${this.faces[def.id]}" alt="" /><b>${def.name}</b><span>${def.power!.name} : ${powerText(def)}</span><em class="price">${def.base[0]!.cost}</em></button>`;
     }
     return `<div class="cards" style="--n:${team.length}">${team.map(({ id, evolved }) => {
       const def = this.content.towers[id]!;
