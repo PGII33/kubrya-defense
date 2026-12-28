@@ -1,9 +1,9 @@
-import type { Route } from "./route";
+import type { Route, Way } from "./route";
 import type { Faction, Nature, Rarity, Role } from "./rules";
 
 export type TargetMode = "premier" | "solide" | "proche";
-/** aura : aide les tours voisines. invocation : envoie des alliés sur le chemin. aucune : ne fait que récolter. nuage : blesse ce qui le traverse. lien : attache des ennemis entre eux. */
-export type AttackKind = "lien" | "tir" | "onde" | "nuage" | "aura" | "invocation" | "aucune";
+/** aura : aide les tours voisines. invocation : envoie des alliés sur le chemin. aucune : ne fait que récolter. nuage : blesse ce qui le traverse. lien : attache des ennemis entre eux. renvoi : fait repartir un ennemi du début. */
+export type AttackKind = "renvoi" | "lien" | "tir" | "onde" | "nuage" | "aura" | "invocation" | "aucune";
 /** depart : possédé d'office. histoire : butin des niveaux. gacha : Invocation. epreuve : combat contre un gardien. */
 export type Source = "depart" | "histoire" | "gacha" | "epreuve";
 /** Branche d'amélioration choisie au niveau 3 : 0 = d'origine, 1 = débloquée par l'évolution. */
@@ -50,15 +50,21 @@ export interface TowerLevel {
   link?: number; linkTime?: number; linkShare?: number;
   /** Multiplie les dégâts contre les volants, et les cloue au sol ce temps-là. */
   skybane?: number; pin?: number;
+  /** Part de la cuirasse rongée, et durée. */
+  rust?: number; rustTime?: number;
+  /** Les tours à portée se réveillent plus vite : 1 double la vitesse. */
+  wake?: number;
+  /** Ennemis ordinaires renvoyés à l'entrée à chaque coup. Un même ennemi ne l'est qu'une fois. */
+  reroute?: number;
 }
 /**
  * Effet actif d'un gardien, sur toute la carte.
  * Valeurs pour la force 1 : powerOf (sim.ts) les ajuste à la rareté.
  * fige : cloue les ennemis au sol. maree : une vague remonte le chemin. crescendo : toutes les tours accélèrent.
- * troupe : des alliés sortent du Noyau et remontent le chemin.
+ * troupe : des alliés sortent du Noyau et remontent le chemin. train : il traverse la carte et rapporte des Gravats.
  */
 export interface PowerDef {
-  kind: "fige" | "maree" | "crescendo" | "troupe"; name: string;
+  kind: "fige" | "maree" | "crescendo" | "troupe" | "train"; name: string;
   time?: number;
   mark?: number;
   /** Multiplie les dégâts actuels du gardien. */
@@ -68,6 +74,8 @@ export interface PowerDef {
   haste?: number;
   /** Alliés envoyés, et coups que porte chacun. */
   count?: number; hits?: number;
+  /** Gravats par ennemi touché. */
+  loot?: number;
   /** Part du coût retirée par une relique. */
   discount?: number;
 }
@@ -101,8 +109,10 @@ export interface BossDef {
   targets?: number;
   /** Part de ses points de vie que le boss récupère à chaque attaque réussie. */
   drain?: number;
-  /** Marée lancée depuis l'entrée : assomme les tours au bord du chemin. */
-  tide?: { every: number; stunTime: number; reach: number };
+  /** Marée ou train lancé depuis l'entrée : assomme les tours au bord du chemin. */
+  tide?: { every: number; stunTime: number; reach: number; look?: TideLook };
+  /** Saut en avant, en cases : à l'atterrissage, il assomme les tours proches. */
+  jump?: { every: number; cells: number; reach: number; stunTime: number };
 }
 export interface EnemyDef {
   id: string; name: string; model: string; nature: Nature; note: string;
@@ -110,6 +120,8 @@ export interface EnemyDef {
   /** Part du ralentissement, du gel et du recul ignorée, de 0 à 1. */
   slowResist: number;
   flying: boolean;
+  /** Vitesse donnée à ses voisins. Deux meneurs ne se cumulent pas. */
+  hasten?: number;
   /** Part des points de vie rendue aux voisins chaque seconde. */
   heal: number;
   /** Part des points de vie retirée à chaque coup reçu, brûlures exclues. */
@@ -145,8 +157,11 @@ export interface MapDef {
   width: number; height: number;
   coreHp: number; startGravats: number; prepTime: number; earlyBonusPerSecond: number; sellRatio: number;
   path: [number, number][];
-  /** Second tracé, de même longueur : les vagues changent de chemin toutes les « every » vagues. */
-  detour?: { path: [number, number][]; every: number };
+  /**
+   * Second tracé, de même longueur. Les vagues changent de chemin toutes les « every » vagues, ou suivent « plan », vague par vague.
+   * look : ce qui barre le tracé fermé.
+   */
+  detour?: { path: [number, number][]; look: "rayons" | "gare"; every?: number; plan?: Way[] };
   slots: [number, number][];
   /** Numéro de la dalle réservée au gardien. */
   pedestal: number;
@@ -173,7 +188,7 @@ export interface ThemeDef {
   sky: string[]; ground: string[]; road: string[]; soil: string[]; slot: string[];
   /** Couleur des lignes du menu, si le sol est trop clair pour du texte blanc. */
   card?: string;
-  decor: "foret" | "grenier" | "recif" | "cuisine" | "foire" | "rayons"; sun: string; light: number;
+  decor: "foret" | "grenier" | "recif" | "cuisine" | "foire" | "rayons" | "gare"; sun: string; light: number;
   /** Ce que ce thème apporte au mode infini. */
   endless: { monsters: [string, string]; elites: [string, string]; boss: string };
 }
@@ -231,6 +246,12 @@ export interface Enemy {
   bond: number; bondTicks: number; bondShare: number;
   /** Un volant cloué au sol se bat comme les autres. */
   pinTicks: number;
+  /** Part de cuirasse rongée. */
+  rust: number; rustTicks: number;
+  /** Déjà renvoyé à l'entrée. */
+  rerouted: boolean;
+  /** Pas avant le prochain saut, puis pas restants en l'air. */
+  leapIn: number; leap: number;
 }
 export interface Projectile {
   id: number; from: string; x: number; y: number; targetId: number;
@@ -239,8 +260,9 @@ export interface Projectile {
 /** Allié invoqué : remonte le chemin et frappe ce qu'il croise. */
 export interface Ally { id: number; /** Modèle affiché. */ look: string; route: Route; dist: number; hits: number; damage: number; nature: Nature; hit: number[] }
 /** Vague qui parcourt le chemin. foe : elle vient d'un boss et assomme les tours ; sinon elle repousse les ennemis. */
+export type TideLook = "vague" | "train";
 export interface Tide {
-  id: number; route: Route; dist: number; foe: boolean; hit: number[];
+  id: number; route: Route; look: TideLook; /** Gravats par ennemi touché. */ loot: number; dist: number; foe: boolean; hit: number[];
   damage: number; nature: Nature; push: number; stunTime: number; reach: number;
 }
 /** Nuage posé sur le chemin : blesse chaque seconde les ennemis au sol qui le traversent. */
@@ -265,9 +287,13 @@ export type GameEvent =
   /** La jauge du gardien vient de se remplir. */
   | { type: "pret" }
   /** Un boss lance une marée, puis une tour est trempée. */
-  | { type: "maree" }
+  | { type: "maree"; look: TideLook }
+  /** Un boss bondit, puis retombe. */
+  | { type: "saut" | "ecrase"; x: number; y: number }
+  /** Un ennemi repart de l'entrée. */
+  | { type: "renvoi"; tower: number; x: number; y: number }
   | { type: "trempee"; tower: number }
-  | { type: "vol"; x: number; y: number; gain: number }
+  | { type: "vol" | "butin"; x: number; y: number; gain: number }
   | { type: "vague"; wave: number; bonus: number; income: number };
 
 /** choix : mode infini, le joueur doit choisir le prochain thème. */

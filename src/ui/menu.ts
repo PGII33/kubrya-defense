@@ -273,7 +273,7 @@ export class Menu {
     openSheet(`<h1 id="screen-title">${level.name}</h1><p>${level.story}</p>
       ${isTrial(level) ? `<p class="note">Une épreuve : bats le gardien, et il te rejoint.</p>` : `<div class="segment" role="group" aria-label="Difficulté"><button data-id="normal" aria-pressed="${!hard}">Normal</button><button data-id="hard" aria-pressed="${hard}" aria-disabled="${!hardOpen}">Indigeste</button></div>
       <p class="note">${hard ? "Ennemis plus solides et élites en renfort. Plus de Gravats au départ, bien plus de Prismes et de Colle. Viens avec des personnages évolués." : hardOpen ? "Indigeste est débloqué : plus dur, mieux payé." : "Gagne ce niveau pour débloquer Indigeste."}</p>`}
-      ${level.map.detour ? `<div class="power"><h2>Rayonnages coulissants</h2><p>Deux chemins. Ils changent toutes les ${level.map.detour.every} vagues, et tu le vois venir. Pose tes tours là où elles couvrent les deux.</p></div>` : ""}
+      ${level.map.detour ? `<div class="power">${level.map.detour.look === "gare" ? "<h2>Tableau des départs</h2><p>Deux entrées. Avant chaque vague, le tableau annonce la voie 1, la voie 2, ou les deux à la fois. Les barrières ferment celle qui ne sert pas.</p>" : `<h2>Rayonnages coulissants</h2><p>Deux chemins. Ils changent toutes les ${level.map.detour.every} vagues, et tu le vois venir. Pose tes tours là où elles couvrent les deux.</p>`}</div>` : ""}
       ${this.threats(level)}<h2>Ennemis</h2><ul class="foe-list">${foes}</ul>
       <h2>Butin d'une victoire</h2><p class="note">${level.prismes} Prismes et un de ces butins.${level.id in this.profile.cleared ? "" : " Première victoire : 100 Prismes et 1 Colle de plus."}</p><ul class="drops">${drops}</ul>${gift}
       <h2>Ton équipe</h2><div class="team-line">${membersOf(this.profile).map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
@@ -404,9 +404,9 @@ export class Menu {
     return `<section class="summon"><div class="banner r-${star.rarity}"><p class="timer">Bannière suivante dans <b>${timeLeft()}</b></p>
       <button class="star" data-go="unit" data-arg="${star.id}"><img src="${this.faces[star.id]}" alt="" /><b>${star.name}</b><small class="rank">${RARITY[star.rarity]}</small><small>${state(star)}</small></button>
       <ul class="others">${others.map((t) => `<li><button class="r-${t.rarity}" data-go="unit" data-arg="${t.id}"><img src="${this.faces[t.id]}" alt="" /><b>${t.short}</b><small class="rank">${RARITY[t.rarity]}</small><small>${state(t)}</small></button></li>`).join("")}</ul>
-      ${guardians.map((t) => `<button class="keeper r-${t.rarity}" data-go="unit" data-arg="${t.id}"><img src="${this.faces[t.id]}" alt="" /><span><b>${t.name}</b><small><b>Gardien</b> ${RARITY[t.rarity]}, ${state(t).toLowerCase()}${["runique", "primordial"].includes(t.rarity) ? `, garanti dans ${left(RUNIQUE_PITY, runiquePity)}` : ""}</small></span></button>`).join("")}</div>
+      ${guardians.map((t) => `<button class="keeper r-${t.rarity}" data-go="unit" data-arg="${t.id}"><img src="${this.faces[t.id]}" alt="" /><span><b>${t.name}</b><small><b>Gardien</b> ${RARITY[t.rarity]}, ${state(t).toLowerCase()}</small></span></button>`).join("")}</div>
       <div class="two">${button(1)}${button(10)}</div>
-      <p class="note">Seuls ces personnages peuvent sortir. Ils changent toutes les heures, pour tout le monde en même temps.<br />Gravé garanti dans ${left(PITY, pity)}. Les compteurs de garantie se gardent d'une bannière à l'autre. Un tirage de 10 contient au moins un Poli.</p>
+      <p class="note">Seuls ces personnages peuvent sortir. Ils changent toutes les heures, pour tout le monde en même temps.<br />Gravé garanti dans ${left(PITY, pity)}, Runique dans ${left(RUNIQUE_PITY, runiquePity)}. Les compteurs de garantie se gardent d'une bannière à l'autre. Un tirage de 10 contient au moins un Poli.</p>
       <h2>Taux</h2><table class="rates"><tbody>${rates}</tbody></table>
       <p class="note">Les Bruts ne s'invoquent pas : ils se gagnent dans l'Histoire. Un exemplaire en trop rend des Prismes. Aucun achat en argent réel.</p></section>`;
   }

@@ -39,14 +39,14 @@ it("l'épreuve se gagne avec une équipe complète, évoluée ou non, mais pas a
   }
 }, 60_000);
 it("chaque gardien aide, sans rendre l'Indigeste facile à lui seul", () => {
-  for (const guardian of ["souche", "scaphandre", "bourdon", "armoire"]) {
+  for (const guardian of ["souche", "scaphandre", "bourdon", "armoire", "chef"]) {
     const won = LEVELS.filter((id) => play(`${id}+`, { ...PLANS.complete, guardian }).phase === "victoire").length;
     const without = LEVELS.filter((id) => play(`${id}+`, PLANS.complete).phase === "victoire").length;
     expect(won, guardian).toBeGreaterThanOrEqual(without);
     expect(won, guardian).toBeLessThan(LEVELS.length);
   }
 }, 300_000);
-it("le thème 6 demande une équipe plus riche que celle du départ", () => {
+it("les thèmes 6 et 7 demandent une équipe plus riche que celle du départ", () => {
   const late = LEVELS.filter((id) => !EARLY.includes(id));
   expect(late.filter((id) => play(id, PLANS.depart).phase === "defaite").length).toBeGreaterThan(late.length / 2);
 }, 60_000);

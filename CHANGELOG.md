@@ -7,6 +7,16 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
+## 0.12.0 (28 décembre 2026)
+- Septième thème, la Gare des heures perdues : 4 niveaux, leur version Indigeste, sa musique, et sa place dans le mode infini et le défi du jour.
+- Deux entrées par carte : le tableau des départs annonce la voie 1, la voie 2, ou les deux à la fois.
+- Monstres capturables : la Valise, qui libère un Réveil, et le Réveil, qui accélère ses voisins. Nouveau boss, le Pied, qui saute par-dessus un morceau du chemin. Il devient jouable (Petit Pied).
+- Deux personnages dans les bannières :
+  - Monsieur Rouille (Rouagiers, Poli) ronge les cuirasses et réveille plus vite les tours assommées.
+  - L'Aiguilleur (Rouagiers, Runique) renvoie un ennemi à l'entrée. C'est le premier Runique qui n'est pas un gardien.
+- Chaque bannière montre maintenant deux Runiques. La garantie des 120 tirages donne l'un ou l'autre.
+- Épreuve du Chef de gare, après le 7-4. Le battre donne un gardien Runique, qui lance un train sur tout le chemin.
+
 ## 0.11.0 (28 décembre 2026)
 - Sixième thème, la Bibliothèque qui chuchote : 4 niveaux, leur version Indigeste, sa musique, et sa place dans le mode infini et le défi du jour.
 - Rayonnages coulissants : la carte a deux chemins, qui changent toutes les 2 ou 3 vagues. Ils bougent avant la vague, pour laisser le temps de réagir.

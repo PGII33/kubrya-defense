@@ -38,6 +38,7 @@ export const SHOT_STYLES: Record<string, ShotStyle> = {
   encyclopedie: { size: [0.3, 0.12, 0.24], spin: true, lob: 0.9 }, "encyclopedie-2": { size: [0.42, 0.16, 0.34], spin: true, lob: 1.2, color: "#2f4d78", trail: ["#fff3d2"], rate: 18 },
   marquepage: { size: [0.1, 0.03, 0.34], trail: ["#59b3bf"], rate: 14 }, "marquepage-2": { size: [0.12, 0.03, 0.42], color: "#c43c5e", trail: ["#ffd24d", "#e24d6b"], rate: 24 },
   voilette: { size: [0.09, 0.09, 0.4], color: "#ffd6f0", trail: ["#7ffbe6", "#ffffff"], rate: 34 }, "voilette-2": { size: [0.11, 0.11, 0.5], color: "#a9d0ff", trail: ["#ffd24d", "#ffffff"], rate: 34 },
+  chef: { size: [0.14, 0.14, 0.4], color: "#fff6df", trail: ["#ffffff", "#c43c3a"], rate: 26 },
   bernique: { size: [0.16, 0.16, 0.16], spin: true }, "bernique-2": { size: [0.26, 0.26, 0.26], spin: true, color: "#ffd24d", trail: ["#ff8268", "#c98cff"], rate: 24 },
   scaphandre: { size: [0.34, 0.34, 0.2], spin: true, lob: 1.2, color: "#5f6b7c", trail: WATER, rate: 26 },
 };
@@ -79,6 +80,9 @@ export const WAVE_STYLES: Record<string, Mark> = {
   boule: ({ effects }, p, radius, colors) => effects.snow(p.x, p.z, radius, colors, 20),
   "boule-2": all(ring, ({ effects }, p, radius) => effects.snow(p.x, p.z, radius, ["#ffffff", "#7f9ee0", "#c9b8ff"], 40)),
   "tam-2": all(ring, again(0.6)), armoire: all(ring, ({ effects }, p) => effects.burst(p.x, 0.6, p.z, ["#f5f2ea", "#ec5b4c", "#ffd24d"], 10, 2)),
+  reveil: all(ring, again(0.6)), "reveil-2": all(ring, again(0.7), again(0.4), sow("note", 4, 0.6, 0.8, 0.9)),
+  "mini-pied": all(ring, ({ effects }, p) => effects.burst(p.x, 0.1, p.z, ["#8a7a6a", "#c9b8a8"], 14, 2.2, 0.13)), "mini-pied-2": all(ring, again(0.6), ({ effects }, p) => effects.burst(p.x, 0.1, p.z, ["#7fc4d0", "#c9b8a8"], 22, 2.8, 0.15)),
+  rouille: all(ring, steam(["#8fd268", "#b8683a"])), "rouille-2": all(ring, again(0.6), steam(["#e6ff5a", "#66786e"])),
   "mini-nez-2": all(ring, steam(["#9be38a", "#7ffbe6"])),
   souche: all(ring, sow("racine", 6, 0.75, 0.7, 0)), bourdon: all(ring, again(0.7), again(0.4)),
 };

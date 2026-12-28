@@ -21,6 +21,7 @@ export const THREAT: Record<Exclude<ThreatId, SpecialId>, [string, string]> = {
   ignifuges: ["Ignifugés", "Les brûlures ne leur font rien."],
   froids: ["Insensibles au froid", "Ni ralentis, ni figés, ni repoussés."],
   soigneurs: ["Soigneurs", "Ils soignent leurs voisins. Frappe tout le groupe."],
+  meneurs: ["Meneurs", "Ils accélèrent leurs voisins. Ralentis, fige ou repousse."],
   foule: ["Foule", "Ils arrivent par dizaines. Vise en zone."],
 };
 
@@ -31,9 +32,10 @@ const pc = (n: number) => `${Math.round(n * 100)}\u00a0%`;
 
 /** Ce que fait le pouvoir d'un gardien, avec les valeurs de sa rareté. */
 export function powerText(def: TowerDef): string {
-  const { kind, time, mark, damage, push, count, hits } = powerOf(def);
+  const { kind, time, mark, damage, push, count, hits, loot } = powerOf(def);
   if (kind === "fige") return `Fige ${nb(time!)} s tous les ennemis au sol, qui reçoivent ${pc(mark!)} de dégâts en plus. Un boss ralentit seulement ; les volants passent au-dessus.`;
   if (kind === "maree") return `Une vague part du Noyau et remonte le chemin : elle inflige ${nb(damage!)} fois ses dégâts à tout le monde et repousse de ${nb(push!)} cases, 1 pour un boss.`;
+  if (kind === "train") return `Un train part du Noyau et traverse tout le chemin : ${nb(damage!)} fois ses dégâts à tout le monde, et ${loot} Gravats par ennemi touché.`;
   if (kind === "troupe") return `${count} Bibelots sortent du Noyau et remontent le chemin. Chacun frappe ${hits} ennemis au sol, avec ${nb(damage!)} fois ses dégâts. Les volants passent au-dessus.`;
   return `Toutes tes tours attaquent deux fois plus vite pendant ${nb(time!)} s. La production de Gravats ne change pas.`;
 }
@@ -62,6 +64,9 @@ export function statsOf(level: TowerLevel, attack: AttackKind): [string, string]
     ["Partage", level.linkShare && `${pc(level.linkShare)}, ${nb(level.linkTime!)} s`],
     ["Volants", level.skybane && `x${nb(level.skybane)}`],
     ["Cloue au sol", level.pin && `${nb(level.pin)} s`],
+    ["Renvoie", level.reroute && nb(level.reroute)],
+    ["Ronge", level.rust && `${pc(level.rust)}, ${nb(level.rustTime!)} s`],
+    ["Réveil", level.wake && `x${nb(1 + level.wake)}`],
     ["Grand coup", level.beat && `x${nb(level.beatPower!)}`],
     ["Cadence", attack !== "aura" && attack !== "aucune" && `${nb(level.cooldown)} s`],
     ["Portée", level.range && nb(level.range)],

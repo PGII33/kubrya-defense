@@ -11,8 +11,8 @@ describe("données", () => {
     for (const tower of Object.values(CATALOG.towers)) {
       expect(tower.base).toHaveLength(2);
       expect(tower.paths).toHaveLength(tower.power ? 1 : 2);
-      // Aujourd'hui, seuls des gardiens dépassent le Gravé.
-      if (["runique", "primordial"].includes(tower.rarity)) expect(tower.power).toBeDefined();
+      // Aujourd'hui, aucun personnage ne dépasse le Runique.
+      expect(tower.rarity).not.toBe("primordial");
       if (tower.power) expect(tower.max).toBe(1);
       for (const path of tower.paths) expect(path.levels).toHaveLength(3);
       expect(tower.sources.length).toBeGreaterThan(0);
@@ -36,9 +36,12 @@ describe("données", () => {
     expect(new Set(slots.map(String)).size).toBe(slots.length);
     expect(slots[level.map.pedestal]).toBeDefined();
     if (level.map.detour) {
-      // Même départ, même arrivée, même longueur : une distance a le même sens sur les deux tracés.
-      const { path: other } = level.map.detour;
-      expect([other[0], other.at(-1), pathLength(other)]).toEqual([path[0], path.at(-1), pathLength(path)]);
+      // Même arrivée et même longueur : une distance a le même sens sur les deux tracés. Une gare a deux entrées.
+      const { path: other, look, plan, every } = level.map.detour;
+      expect([other.at(-1), pathLength(other)]).toEqual([path.at(-1), pathLength(path)]);
+      expect(String(other[0]) === String(path[0])).toBe(look === "rayons");
+      if (plan) expect(plan).toHaveLength(level.waves.length);
+      else expect(every).toBeGreaterThan(0);
       const seen = new Set<string>();
       for (let d = 0; d <= pathLength(other); d++) {
         const { x, y } = pointAt(other, d);

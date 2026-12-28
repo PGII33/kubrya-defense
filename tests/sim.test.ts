@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG, contentOf } from "../src/content";
 import { applyCommands, auraOn, createGame, earlyBonus, enemyPosition, linkedTo, powerCost, powerOf, rangeOf, step, TICKS_PER_SECOND } from "../src/core/sim";
-import { pathOf, routeOf, turnsAt } from "../src/core/route";
+import { pathOf, routeOf, turnsAt, wayOf } from "../src/core/route";
 import { RARITIES, waveIncome } from "../src/core/rules";
 import type { Command, Enemy, GameState } from "../src/core/types";
 import { decide, PLANS } from "./bot";
@@ -17,7 +17,7 @@ const advance = (state: GameState, seconds: number) => {
 const poser = (slot: number, tower: string): Command => ({ type: "poser", slot, tower });
 const enemy = (id: number, type: string, dist: number, hp = 1000): Enemy => ({
   id, type, dist, hp, maxHp: 1000, lane: 0, slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0,
-  stunIn: 60, spitIn: 9999, shieldIn: 9999, shieldTicks: 0, tideIn: 9999, revived: false, route: 0, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0,
+  stunIn: 60, spitIn: 9999, shieldIn: 9999, shieldTicks: 0, tideIn: 9999, revived: false, route: 0, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0, rust: 0, rustTicks: 0, rerouted: false, leapIn: 9999, leap: 0,
 });
 /** Une vague en cours avec ces ennemis, et une tour au niveau et sur la branche voulus à la dalle 2, près du début du chemin. */
 const duel = (type: string, level: number, path: 0 | 1, enemies: Enemy[]): GameState => {
@@ -225,7 +225,7 @@ describe("nouveautés 0.3", () => {
       return state.enemies.reduce((sum, e) => sum + 1e9 - e.hp, 0);
     };
     for (const def of Object.values(CATALOG.towers)) {
-      if (def.attack === "aura" || def.attack === "aucune" || def.id === "chaussette" || def.power) continue;
+      if (def.attack === "aura" || def.attack === "aucune" || def.id === "chaussette" || def.attack === "invocation" || def.power) continue;
       for (const level of [2, 4]) {
         expect(total(def.id, level, 1, 1), `${def.id} seul`).toBeGreaterThan(total(def.id, level, 0, 1) * 1.1);
         expect(total(def.id, level, 1, 6), `${def.id} groupe`).toBeGreaterThan(total(def.id, level, 0, 6) * 1.6);
@@ -339,6 +339,60 @@ describe("chemin changeant", () => {
   });
 });
 
+describe("la Gare", () => {
+  const station = contentOf("7-1");
+  const start: GameState = { ...createGame(station, [{ id: "pip", evolved: false }], 3), nextId: 100 };
+  const far = (id: number, type: string, dist = 1): Enemy => ({ ...enemy(id, type, dist, 1e6), maxHp: 1e6 });
+  it("le tableau des départs donne la voie de chaque vague, ou les deux", () => {
+    expect([1, 3, 7].map((wave) => wayOf(station.map, wave))).toEqual([0, 1, 2]);
+    let state = step(station, { ...start, wave: 6 }, [{ type: "lancerVague" }]);
+    for (let i = 0; i < 240; i++) state = step(station, state);
+    const routes = state.enemies.map((e) => e.route);
+    expect(Math.abs(routes.filter((r) => r === 0).length - routes.filter((r) => r === 1).length)).toBeLessThanOrEqual(1);
+    expect(pathOf(station.map, 0)[0]).not.toEqual(pathOf(station.map, 1)[0]);
+  });
+  it("un Réveil accélère ses voisins, sans se cumuler, ni lui-même, ni un boss", () => {
+    const walked = (foes: Enemy[]) => advance({ ...rich(), phase: "vague", wave: 1, enemies: foes }, 1).enemies.map((e, i) => e.dist - foes[i]!.dist);
+    const [alone] = walked([far(1, "theiere", 5)]);
+    const [helped, clock] = walked([far(1, "theiere", 5), far(2, "reveil", 5)]);
+    expect(helped! / alone!).toBeCloseTo(1.35, 1);
+    expect(clock).toBeCloseTo(CONTENT.enemies.reveil!.speed);
+    expect(walked([far(1, "theiere", 5), far(2, "reveil", 5), far(3, "reveil", 5)])[0]).toBeCloseTo(helped!, 1);
+    expect(walked([far(1, "machoire", 5), far(2, "reveil", 5)])[0]).toBeCloseTo(CONTENT.enemies.machoire!.speed);
+  });
+  it("le Pied saute trois cases et assomme les tours où il retombe", () => {
+    const slot = CONTENT.map.slots.findIndex(([x, y]) => { const p = enemyPosition(CONTENT, { dist: 6, lane: 0 }); return (p.x - x) ** 2 + (p.y - y) ** 2 <= 2; });
+    let state = applyCommands(CONTENT, { ...rich(), phase: "vague", wave: 1, enemies: [{ ...far(1, "pied", 3), leapIn: 1, stunIn: 9999 }], nextId: 50 }, [poser(slot, "pip")]);
+    const seen: string[] = [];
+    for (let i = 0; i < 30; i++) {
+      state = step(CONTENT, state);
+      seen.push(...state.events.map((e) => e.type).filter((t) => t === "saut" || t === "ecrase"));
+    }
+    expect(seen).toEqual(["saut", "ecrase"]);
+    expect(state.enemies[0]!.dist).toBeGreaterThan(5.9);
+    expect(state.towers[0]!.stun).toBeGreaterThan(0);
+  });
+  it("Monsieur Rouille ronge les cuirasses et réveille ses voisines deux fois plus vite", () => {
+    const hit = (rust: number) => 1e6 - advance(duel("pip", 0, 0, [{ ...far(1, "bocal"), rust, rustTicks: 90, maxHp: 100 }]), 0.7).enemies[0]!.hp;
+    expect(hit(1)).toBeGreaterThan(hit(0) * 1.5);
+    const near = applyCommands(CONTENT, rich(), [poser(0, "pip"), poser(1, "rouille")]);
+    const asleep = { ...near, towers: near.towers.map((t) => (t.type === "pip" ? { ...t, stun: 60 } : t)) };
+    const { slots } = CONTENT.map;
+    const inRange = (slots[0]![0] - slots[1]![0]) ** 2 + (slots[0]![1] - slots[1]![1]) ** 2 <= CATALOG.towers.rouille!.base[0]!.range ** 2;
+    expect(advance(asleep, 0.5).towers[0]!.stun).toBe(inRange ? 30 : 45);
+  });
+  it("L'Aiguilleur renvoie un ennemi ordinaire à l'entrée, une seule fois ; ni élite, ni boule à neige", () => {
+    const sent = step(CONTENT, duel("aiguilleur", 0, 0, [far(1, "theiere", 2)]));
+    expect(sent.enemies[0]).toMatchObject({ dist: 0, rerouted: true });
+    expect(sent.events.some((e) => e.type === "renvoi")).toBe(true);
+    for (const foe of [{ ...far(1, "theiere", 2), rerouted: true }, far(1, "ebouillanteuse", 2), far(1, "boule", 2), far(1, "machoire", 2)]) {
+      const after = step(CONTENT, duel("aiguilleur", 0, 0, [foe]));
+      expect(after.enemies[0]!.dist, foe.type).toBeGreaterThan(1.9);
+      expect(after.enemies[0]!.hp, foe.type).toBeLessThan(1e6);
+    }
+  });
+});
+
 describe("la Bibliothèque", () => {
   const far = (id: number, type: string, dist = 1): Enemy => ({ ...enemy(id, type, dist, 1e6), maxHp: 1e6 });
   it("Barbe-Lierre attache des ennemis : un coup sur l'un blesse les autres, une seule fois", () => {
@@ -433,7 +487,7 @@ describe("gardiens", () => {
     expect(applyCommands(CONTENT, guard("souche", target), [power]).gauge).toBe(0);
   });
   it("plus un gardien est rare, plus son pouvoir est fort et plus il coûte", () => {
-    for (const id of ["souche", "scaphandre", "bourdon", "armoire"]) {
+    for (const id of ["souche", "scaphandre", "bourdon", "armoire", "chef"]) {
       const ranks = RARITIES.map((rarity) => ({ ...CATALOG.towers[id]!, rarity }));
       const force = (def: (typeof ranks)[number]) => { const p = powerOf(def); return (p.time ?? 1) * (p.damage ?? 1) * (p.push ?? 1); };
       for (let i = 1; i < ranks.length; i++) {
@@ -486,6 +540,14 @@ describe("gardiens", () => {
     expect(state.allies).toHaveLength(0);
     expect(1e5 - state.enemies[0]!.hp).toBeCloseTo(count! * damage! * CATALOG.towers.armoire!.base[0]!.damage!);
     expect(state.enemies[1]!.hp).toBe(1e5);
+  });
+  it("le train du Chef de gare blesse tout le monde sans repousser, et rapporte des Gravats", () => {
+    let state = applyCommands(CONTENT, guard("chef", [enemy(1, "theiere", 20, 1e6), enemy(2, "parapluie", 12, 1e6)]), [power]);
+    const { gravats } = state;
+    expect(state.tides[0]).toMatchObject({ look: "train", foe: false, push: 0 });
+    for (let i = 0; i < 200 && state.tides.length; i++) state = step(CONTENT, { ...state, towers: [], enemies: state.enemies.map((e, j) => ({ ...e, dist: [20, 12][j]! })) });
+    for (const e of state.enemies) expect(e.hp).toBeLessThan(1e6);
+    expect(state.gravats).toBe(gravats + 2 * powerOf(CATALOG.towers.chef!).loot!);
   });
   it("Mémé Armoire, en boss, ouvre ses portes au milieu du chemin", () => {
     const start: GameState = { ...rich(), phase: "vague", wave: 1, nextId: 50, enemies: [{ ...enemy(1, "meme", 1), spitIn: 1 }] };

@@ -44,5 +44,29 @@
       { "hp": 11.75, "groups": [{ "enemy": "botte", "count": 14, "interval": 0.85, "delay": 0 },{ "enemy": "ours-foire", "count": 2, "interval": 4, "delay": 5 }] },
       { "hp": 13.75, "groups": [{ "enemy": "theiere", "count": 10, "interval": 1.1, "delay": 0 },{ "enemy": "meme", "count": 1, "interval": 1, "delay": 6 },{ "enemy": "chaussette", "count": 18, "interval": 0.6, "delay": 12 }] }
     ]
+  },
+  {
+    "id": "epreuve-chef", "theme": "gare", "after": "7-4",
+    "name": "Le train de minuit",
+    "story": "Il contrôle les billets. Tu n'en as pas. Le Noyau non plus.",
+    "prismes": 420,
+    "drops": [ { "id": "chef", "weight": 15 }, { "id": "colle", "weight": 85 } ],
+    "trophy": "chef",
+    "emblem": "chef",
+    "map": { "width": 11, "height": 8, "coreHp": 20, "startGravats": 290, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 2, 0 ], [ 2, 2 ], [ 5, 2 ], [ 5, 5 ], [ 1, 5 ], [ 1, 7 ], [ 9, 7 ], [ 9, 5 ], [ 7, 5 ] ], "detour": { "look": "gare", "plan": [0,1,2,0,2,1,2,0,2,1,2,2], "path": [ [ 8, 0 ], [ 8, 2 ], [ 5, 2 ], [ 5, 5 ], [ 1, 5 ], [ 1, 7 ], [ 9, 7 ], [ 9, 5 ], [ 7, 5 ] ] }, "slots": [ [ 3, 1 ], [ 3, 3 ], [ 4, 3 ], [ 6, 3 ], [ 7, 3 ], [ 4, 1 ], [ 6, 1 ], [ 7, 1 ], [ 3, 4 ], [ 3, 6 ], [ 5, 6 ], [ 7, 6 ], [ 6, 6 ], [ 8, 6 ], [ 10, 4 ], [ 2, 4 ], [ 7, 4 ], [ 6, 4 ], [ 4, 4 ] ], "pedestal": 18 },
+    "waves": [
+      { "hp": 1, "groups": [{ "enemy": "valise", "count": 8, "interval": 1.3, "delay": 0 }] },
+      { "hp": 1.35, "groups": [{ "enemy": "reveil", "count": 12, "interval": 0.9, "delay": 0 }] },
+      { "hp": 1.8, "groups": [{ "enemy": "valise", "count": 12, "interval": 1, "delay": 0 }] },
+      { "hp": 2.4, "groups": [{ "enemy": "marquepage", "count": 22, "interval": 0.5, "delay": 0 },{ "enemy": "reveil", "count": 5, "interval": 1.3, "delay": 2 }] },
+      { "hp": 3.1, "special": "trempee", "groups": [{ "enemy": "encyclopedie", "count": 13, "interval": 0.95, "delay": 0 }] },
+      { "hp": 3.9, "groups": [{ "enemy": "valise", "count": 14, "interval": 0.9, "delay": 0 },{ "enemy": "reveil", "count": 5, "interval": 1.2, "delay": 3 }] },
+      { "hp": 4.9, "groups": [{ "enemy": "boule", "count": 15, "interval": 0.8, "delay": 0 },{ "enemy": "carillon", "count": 1, "interval": 1, "delay": 4 }] },
+      { "hp": 6, "special": "ruee", "groups": [{ "enemy": "chaussette", "count": 30, "interval": 0.36, "delay": 0 },{ "enemy": "reveil", "count": 10, "interval": 0.9, "delay": 2 }] },
+      { "hp": 7.3, "groups": [{ "enemy": "valise", "count": 16, "interval": 0.8, "delay": 0 },{ "enemy": "malle", "count": 1, "interval": 1, "delay": 4 }] },
+      { "hp": 8.7, "groups": [{ "enemy": "cocotte", "count": 18, "interval": 0.7, "delay": 0 },{ "enemy": "carillon", "count": 1, "interval": 1, "delay": 4 }] },
+      { "hp": 10.3, "groups": [{ "enemy": "valise", "count": 18, "interval": 0.7, "delay": 0 },{ "enemy": "malle", "count": 1, "interval": 1, "delay": 4 },{ "enemy": "carillon", "count": 1, "interval": 1, "delay": 8 }] },
+      { "hp": 12, "groups": [{ "enemy": "valise", "count": 10, "interval": 1.1, "delay": 0 },{ "enemy": "chef", "count": 1, "interval": 1, "delay": 6 },{ "enemy": "reveil", "count": 8, "interval": 1.2, "delay": 12 }] }
+    ]
   }
 ]

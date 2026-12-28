@@ -7,8 +7,8 @@ export const BANNER_SIZE: Record<Rarity, number> = { brut: 0, taille: 2, poli: 2
 
 export const gachaPool = (catalog: Catalog): TowerDef[] => Object.values(catalog.towers).filter((t) => t.sources.includes("gacha"));
 
-/** Personnage mis en avant : le Gravé de l'heure. Les gardiens ont leur propre place. */
-export const starOf = (banner: TowerDef[]): TowerDef => banner.filter((t) => !t.power).at(-1)!;
+/** Personnage mis en avant : le Gravé de l'heure, qui change toujours. Les Runiques reviennent trop souvent pour cela. */
+export const starOf = (banner: TowerDef[]): TowerDef => banner.find((t) => !t.power && t.rarity === "grave")!;
 
 /** Ordre de passage d'une rareté pendant un tour complet : chacun est mélangé différemment. */
 function lap(ids: string[], rarity: number, number: number): string[] {
