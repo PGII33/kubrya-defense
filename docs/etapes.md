@@ -25,5 +25,9 @@ Les versions sont décrites dans `CHANGELOG.md`. Équilibrage : des robots jouen
    - Épreuve : une carte spéciale où le gardien est le boss, avec son propre pouvoir. Le battre le fait rejoindre l'équipe.
    - Première version : 3 gardiens, un par façon de l'obtenir.
    - Chaque niveau reste gagnable sans gardien.
-2. **Variété et spectacle** : ce qui manque le plus aujourd'hui selon Micky. Contenu à définir avec lui.
+2. **Variété et spectacle** : ce qui manque le plus aujourd'hui selon Micky. Contenu choisi avec lui :
+   - Reliques, en mode infini seulement : une au choix parmi trois après chaque boss.
+   - Défi du jour : une carte et une règle tirées de la date, les mêmes pour tous.
+   - Entrées et chutes de boss, pouvoirs de gardien en grand, attaques reconnaissables, musique par thème.
+   - Gardées pour plus tard : cartes à mécanisme et vagues spéciales.
 3. **À plusieurs** : même carte ensemble, duel, et classement entre amis. Pas d'échanges de personnages.
