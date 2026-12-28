@@ -1,4 +1,4 @@
-import { withBonus, withFactions, type Bonus } from "./factions";
+import { withFactions } from "./factions";
 import { pathLength, pointAt } from "./path";
 import { nextRandom } from "./rng";
 import { createGame } from "./sim";
@@ -13,8 +13,6 @@ export const BLOCK = 5;
 /** Au-delà, la carte ne grandit plus : elle doit rester lisible sur un téléphone. */
 export const MAX_ZONES = 6;
 const OFFERS = 3;
-const CHOICE_GRAVATS = 80;
-const CHOICE_HEAL = 3;
 const [WIDTH, HEIGHT] = [7, 6];
 
 type Point = [number, number];
@@ -117,13 +115,7 @@ function wavesOf(catalog: Catalog, theme: ThemeDef, before: ThemeDef | undefined
 export function endlessContent(catalog: Catalog, team: TeamMember[], run: EndlessRun): Content {
   const themes = run.themes.map((id) => catalog.themes.find((t) => t.id === id)!);
   const waves = themes.flatMap((theme, i) => wavesOf(catalog, theme, themes[i - 1], i));
-  const content = withFactions({ towers: catalog.towers, enemies: catalog.enemies, waves, map: mapOf(run) }, team);
-  const total: Bonus = {};
-  // Le premier thème est imposé : il ne donne pas de bonus. Les Gravats sont versés au moment du choix.
-  for (const { endless } of themes.slice(1))
-    for (const [key, value] of Object.entries(endless.bonus) as [keyof Bonus, number][]) if (key !== "gravats") total[key] = (total[key] ?? 0) + value;
-  if (total.discount) total.discount = Math.min(0.5, total.discount);
-  return withBonus(content, total);
+  return withFactions({ towers: catalog.towers, enemies: catalog.enemies, waves, map: mapOf(run) }, team);
 }
 
 export function createEndless(catalog: Catalog, team: TeamMember[], seed: number, auto = false): { state: GameState; content: Content } {
@@ -138,22 +130,13 @@ export const offerOf = (catalog: Catalog, run: EndlessRun): ThemeDef[] =>
 /** Vrai si le prochain choix agrandit la carte. */
 export const grows = (run: EndlessRun): boolean => run.themes.length < MAX_ZONES;
 
-/** Ajoute le thème choisi : zone, monstres, bonus, quelques Gravats et un Noyau un peu réparé. Renvoie null si le choix est invalide. */
+/** Ajoute le thème choisi : sa zone et ses monstres. Renvoie null si le choix est invalide. */
 export function chooseTheme(catalog: Catalog, previous: GameState, id: string): { state: GameState; content: Content } | null {
   if (previous.phase !== "choix" || !previous.run) return null;
-  const theme = offerOf(catalog, previous.run).find((t) => t.id === id);
-  if (!theme) return null;
+  if (!offerOf(catalog, previous.run).some((t) => t.id === id)) return null;
   const run: EndlessRun = { ...previous.run, themes: [...previous.run.themes, id] };
-  const content = endlessContent(catalog, previous.team, run);
-  return {
-    content,
-    // Le départ attend le joueur : il a une nouvelle zone à défendre.
-    state: {
-      ...previous, run, phase: "preparation", prepTicks: -1, events: [],
-      gravats: previous.gravats + CHOICE_GRAVATS + (theme.endless.bonus.gravats ?? 0),
-      coreHp: Math.min(content.map.coreHp, previous.coreHp + CHOICE_HEAL),
-    },
-  };
+  // Le départ attend le joueur : il a une nouvelle zone à défendre.
+  return { content: endlessContent(catalog, previous.team, run), state: { ...previous, run, phase: "preparation", prepTicks: -1, events: [] } };
 }
 
 /** Vagues entièrement repoussées. */

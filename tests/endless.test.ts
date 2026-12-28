@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CATALOG } from "../src/content";
 import { BLOCK, chooseTheme, createEndless, endlessContent, grows, MAX_ZONES, offerOf, wavesHeld } from "../src/core/endless";
 import { pathLength, pointAt } from "../src/core/path";
-import { newProfile, parseProfile, settleEndless, teamOf } from "../src/core/profile";
+import { ENDLESS_PAY, newProfile, parseProfile, settleEndless, teamOf } from "../src/core/profile";
 import { applyCommands, isOver, step } from "../src/core/sim";
 import type { GameState } from "../src/core/types";
 import { PLANS, playEndless } from "./bot";
@@ -47,8 +47,8 @@ describe("mode infini", () => {
     expect(chooseTheme(CATALOG, state, THEMES.find((id) => !offer.includes(id))!)).toBeNull();
     expect(chooseTheme(CATALOG, { ...state, phase: "vague" }, offer[0]!)).toBeNull();
     const next = chooseTheme(CATALOG, { ...state, coreHp: 10 }, offer[0]!)!;
-    expect(next.state).toMatchObject({ phase: "preparation", prepTicks: -1, coreHp: 13 });
-    expect(next.state.gravats).toBeGreaterThan(state.gravats);
+    expect(next.state).toMatchObject({ phase: "preparation", prepTicks: -1, coreHp: 10, gravats: state.gravats });
+    expect(next.content.towers).toEqual(CATALOG.towers);
     expect(next.content.waves).toHaveLength(BLOCK * 2);
     expect(offerOf(CATALOG, state.run!).map((t) => t.id)).toEqual(offer);
   });
@@ -62,11 +62,6 @@ describe("mode infini", () => {
     expect(grows(next.state.run!)).toBe(true);
     expect(step(next.content, next.state, [{ type: "lancerVague" }]).wave).toBe(BLOCK + 1);
   });
-  it("les bonus des thèmes choisis se cumulent, sauf celui du départ", () => {
-    const damage = (...themes: string[]) => endlessContent(CATALOG, team, { seed: 1, themes }).towers.pip!.base[0]!.damage!;
-    expect(damage("volcan")).toBe(CATALOG.towers.pip!.base[0]!.damage);
-    expect(damage("ile", "volcan", "volcan")).toBeGreaterThan(damage("ile", "volcan"));
-  });
   it("on garde ses gains même en perdant ; paliers et record une seule fois", () => {
     const profile = newProfile(CATALOG, 1);
     const lost: GameState = { ...createEndless(CATALOG, teamOf(profile), 1).state, phase: "defaite", wave: 13 };
@@ -78,6 +73,14 @@ describe("mode infini", () => {
     expect(parseProfile(CATALOG, JSON.stringify(first.profile))).toEqual(first.profile);
     expect(settleEndless(CATALOG, first.profile, lost).reward).toMatchObject({ record: false, prismes: 146, steps: 0 });
     expect(settleEndless(CATALOG, profile, { ...lost, wave: 1 }).reward).toMatchObject({ waves: 0, prismes: 0, drops: [] });
+  });
+  it("un boss toutes les 5 vagues, escorté d'élites à chaque palier de récompense", () => {
+    const { waves } = endlessContent(CATALOG, team, { seed: 1, themes: [...THEMES, ...THEMES] });
+    waves.forEach(({ groups }, i) => {
+      const foes = groups.map((g) => CATALOG.enemies[g.enemy]!);
+      expect(foes.some((e) => e.boss)).toBe((i + 1) % BLOCK === 0);
+      if ((i + 1) % ENDLESS_PAY.step === 0) expect(foes.some((e) => !e.boss && e.model.endsWith("-2"))).toBe(true);
+    });
   });
   it("finit toujours, plus loin avec une équipe évoluée", () => {
     for (const seed of [1, 2, 3]) {

@@ -1,4 +1,3 @@
-import type { Bonus } from "./factions";
 import type { Faction, Nature, Rarity, Role } from "./rules";
 
 export type TargetMode = "premier" | "solide" | "proche";
@@ -118,7 +117,7 @@ export interface ThemeDef {
   card?: string;
   decor: "foret" | "grenier" | "recif" | "cuisine" | "foire"; sun: string; light: number;
   /** Ce que ce thème apporte au mode infini. */
-  endless: { monsters: [string, string]; elites: [string, string]; boss: string; bonus: Bonus };
+  endless: { monsters: [string, string]; elites: [string, string]; boss: string };
 }
 /** Tout ce que contient le jeu. */
 export interface Catalog {

@@ -18,7 +18,7 @@ canvas { position: fixed; inset: 0; width: 100vw; height: 100dvh; touch-action: 
 
 #app[hidden] { display: none !important; }
 #app {
-  position: fixed; inset: 0; height: 100dvh; display: grid; grid-template: auto 1fr 226px / 1fr; pointer-events: none;
+  position: fixed; inset: 0; height: 100dvh; display: grid; grid-template: auto 1fr 240px / 1fr; pointer-events: none;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 #top, #panel { pointer-events: auto; }
@@ -75,6 +75,12 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .sell.sure { background: var(--red); color: #3a0f08; }
 .stats { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 13.5px; }
 .stats b { color: var(--text); }
+.stats .better { color: var(--green); }
+#panel .auras { flex: none; display: flex; gap: 4px; margin-top: -4px; overflow-x: auto; scrollbar-width: none; }
+.chip { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 3px; border-radius: 5px; background: var(--ink); color: var(--a, var(--text)); font-size: 12.5px; font-weight: 700; }
+.chip img { width: 22px; height: 22px; }
+.chip.boost { --a: #ff9a8a; } .chip.haste { --a: var(--gold); } .chip.reach { --a: #6ff0e4; }
+.chip.off { padding-left: 6px; color: var(--soft); font-weight: 500; }
 .actions.choose { grid-template-columns: 1fr 1fr; }
 .choose .btn { min-height: 0; padding: 7px 8px; font-size: 16px; }
 .choose .btn small { font-size: 12px; line-height: 1.2; }
@@ -200,11 +206,9 @@ tbody tr { border-top: 1px solid #ffffff1c; }
 .path:hover { filter: brightness(1.12); }
 .path b { font: 17px/1.1 var(--title); }
 .path img { width: 46px; height: 46px; margin: 0 -4px; }
-.path em { padding: 4px 8px; border-radius: 4px; background: #1b2132cc; color: var(--gold); font: 600 13px/1.2 system-ui, sans-serif; text-shadow: none; }
 @media (max-width: 560px) {
   .paths { grid-template-columns: 1fr; }
-  .path { min-height: 0; display: grid; grid-template-columns: 1fr auto; padding: 8px 10px; text-align: left; justify-items: start; }
-  .path .who { grid-row: 1 / 3; grid-column: 2; }
+  .path { min-height: 64px; flex-direction: row; padding: 8px 12px; text-align: left; }
 }
 .num { display: grid; place-items: center; width: 48px; height: 40px; flex: none; border-radius: 5px; background: #1b2132b8; font: 19px var(--title); text-shadow: none; }
 .won .num { background: var(--gold); color: #35260a; }
@@ -248,7 +252,7 @@ tbody tr { border-top: 1px solid #ffffff1c; }
 .rates img { width: 42px; height: 42px; vertical-align: middle; }
 
 @media (min-width: 760px) and (min-height: 501px) {
-  #app { grid-template-rows: auto 1fr 204px; }
+  #app { grid-template-rows: auto 1fr 222px; }
   #top { padding: 14px 18px; gap: 10px; }
   #panel { justify-self: center; width: min(680px, 100% - 32px); margin-bottom: 14px; border-radius: 8px; box-shadow: 0 5px 0 var(--edge); }
 }
@@ -262,6 +266,7 @@ tbody tr { border-top: 1px solid #ffffff1c; }
   .card img { position: absolute; left: 4px; top: 50%; translate: 0 -50%; width: 50px; height: 50px; }
   .price { position: absolute; right: 8px; top: 50%; translate: 0 -50%; margin: 0; }
   .actions.choose { grid-template-columns: 1fr; }
+  #panel .auras { flex-wrap: wrap; }
   #panel .face { display: none; }
   #panel .row { flex-wrap: wrap; justify-content: flex-end; }
   #panel .row .grow { order: 1; flex-basis: 100%; }
@@ -274,6 +279,8 @@ tbody tr { border-top: 1px solid #ffffff1c; }
 .sheet p { margin-bottom: 10px; }
 }
 @media (max-width: 400px) {
+  #panel { padding: 8px 12px; gap: 8px; }
+  #panel .stats { font-size: 13px; line-height: 1.25; }
   #panel .face { display: none; }
   .cards { gap: 5px; }
   .card b { font-size: 12px; }

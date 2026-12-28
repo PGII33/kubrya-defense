@@ -315,22 +315,45 @@ function afflict(def: EnemyDef, enemy: Enemy, level: TowerLevel) {
   enemy.immuneTicks = enemy.freezeTicks + ticks(IMMUNITY);
 }
 
-/** Meilleurs bonus reçus : deux auras du même genre ne se cumulent pas. */
-function auraOn(content: Content, state: GameState, tower: Tower): { haste: number; boost: number; reach: number } {
-  const aura = { haste: 0, boost: 0, reach: 0 };
+export const AURAS = ["boost", "haste", "reach"] as const;
+/** boost : dégâts. haste : vitesse d'attaque. reach : portée. */
+export type AuraKind = (typeof AURAS)[number];
+export interface Aura extends Record<AuraKind, number> {
+  /** Tour qui donne chaque bonus retenu. */
+  from: Partial<Record<AuraKind, number>>;
+  /** Bonus à portée mais moins forts que celui retenu, donc sans effet. */
+  ignored: { kind: AuraKind; tower: number }[];
+}
+/** Bonus reçus. Deux bonus du même genre ne se cumulent pas : le meilleur compte. Deux genres différents, oui. */
+export function auraOn(content: Content, state: GameState, tower: Tower): Aura {
+  const aura: Aura = { haste: 0, boost: 0, reach: 0, from: {}, ignored: [] };
+  // Une aura n'en aide pas une autre.
+  if (attackOf(content, tower) === "aura") return aura;
   for (const other of state.towers) {
     if (other === tower || other.stun > 0 || attackOf(content, other) !== "aura") continue;
     const level = levelOf(content, other);
     if (distance2(slotPoint(content, other), slotPoint(content, tower)) > level.range ** 2) continue;
-    aura.haste = Math.max(aura.haste, level.haste ?? 0);
-    aura.boost = Math.max(aura.boost, level.boost ?? 0);
-    aura.reach = Math.max(aura.reach, level.reach ?? 0);
+    for (const kind of AURAS) {
+      const value = level[kind] ?? 0;
+      if (!value) continue;
+      const loser = value > aura[kind] ? aura.from[kind] : other.id;
+      if (loser !== undefined) aura.ignored.push({ kind, tower: loser });
+      if (value > aura[kind]) {
+        aura[kind] = value;
+        aura.from[kind] = other.id;
+      }
+    }
   }
   return aura;
 }
-/** Portée réelle, aura comprise. Une aura n'allonge pas une autre aura. */
+/** Portée réelle, aura comprise. */
 export const rangeOf = (content: Content, state: GameState, tower: Tower): number =>
-  levelOf(content, tower).range * (attackOf(content, tower) === "aura" ? 1 : 1 + auraOn(content, state, tower).reach);
+  levelOf(content, tower).range * (1 + auraOn(content, state, tower).reach);
+/** Tours liées par un bonus : celles qu'une aura aide vraiment, ou celles qui aident la tour donnée. */
+export function linkedTo(content: Content, state: GameState, tower: Tower): Tower[] {
+  const givers = (t: Tower) => Object.values(auraOn(content, state, t).from);
+  return attackOf(content, tower) === "aura" ? state.towers.filter((t) => givers(t).includes(tower.id)) : state.towers.filter((t) => givers(tower).includes(t.id));
+}
 
 function runTowers(content: Content, state: GameState) {
   const positions = new Map(state.enemies.map((e) => [e.id, enemyPosition(content, e)]));

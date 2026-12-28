@@ -1,9 +1,9 @@
 import {
-  Box3, BoxGeometry, Color, DirectionalLight, DoubleSide, DynamicDrawUsage, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
+  Box3, BoxGeometry, Color, ConeGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
   MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, RingGeometry, Scene, Vector3, WebGLRenderer,
 } from "three";
 import { pathLength, pointAt } from "../core/path";
-import { BRANCH_LEVEL, enemyPosition, rangeOf } from "../core/sim";
+import { attackOf, AURAS, auraOn, BRANCH_LEVEL, enemyPosition, rangeOf, type AuraKind } from "../core/sim";
 import type { Content, Enemy, GameEvent, GameState, ThemeDef } from "../core/types";
 import { Effects } from "./effects";
 import { bakeIsland } from "./island";
@@ -55,6 +55,10 @@ const SHOTS: Record<string, string[]> = {
   "mini-machoire": ["#fff3d2", "#a63d5e"], "mini-oeil": ["#c98cff", "#ff6a55"], "mini-main": ["#ffd24d", "#8b62ad"],
 };
 
+/** Une couleur par genre de bonus, la même que dans le panneau (style.css). */
+const AURA_COLORS: Record<AuraKind, string> = { boost: "#ff7a66", haste: "#ffd24d", reach: "#6ff0e4" };
+const MAX_ARROWS = 150;
+
 interface Actor { group: Group; parts: Mesh<BoxGeometry, MeshLambertMaterial>[]; flash: number; action: number; level: number; type: string }
 export interface StageRect { left: number; top: number; width: number; height: number }
 
@@ -76,6 +80,9 @@ export class View {
   private bars = new InstancedMesh(new BoxGeometry(1, 1, 0.01), new MeshBasicMaterial({ depthTest: false }), MAX_BARS);
   private shots = new InstancedMesh(new BoxGeometry(0.14, 0.14, 0.14), new MeshLambertMaterial({ emissive: "#333333" }), MAX_SHOTS);
   private pips = new InstancedMesh(new BoxGeometry(0.12, 0.12, 0.12), new MeshLambertMaterial({ color: "#ffd24d", emissive: "#6b4a00" }), MAX_PIPS);
+  /** Une flèche au-dessus d'une tour par bonus reçu. */
+  private arrows = new InstancedMesh(new ConeGeometry(0.13, 0.22, 4), new MeshBasicMaterial({ depthTest: false, transparent: true }), MAX_ARROWS);
+  private links = Array.from({ length: 12 }, () => new Mesh(new RingGeometry(0.56, 0.66, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: "#7ed957", side: DoubleSide, depthTest: false })));
   private range = new Mesh(new RingGeometry(0.965, 1, 72), new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.9, side: DoubleSide, depthTest: false }));
   private marker = new Mesh(new RingGeometry(0.62, 0.74, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: "#ffd24d", side: DoubleSide, depthTest: false }));
   private matrix = new Matrix4();
@@ -101,7 +108,7 @@ export class View {
 
     this.scene.add(this.core);
 
-    for (const mesh of [this.bars, this.shots, this.pips]) {
+    for (const mesh of [this.bars, this.shots, this.pips, this.arrows]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false;
       mesh.count = 0;
@@ -109,8 +116,9 @@ export class View {
     }
     for (let i = 0; i < MAX_SHOTS; i++) this.shots.setColorAt(i, new Color("#ffffff"));
     for (let i = 0; i < MAX_BARS; i++) this.bars.setColorAt(i, new Color("#ffffff"));
-    this.bars.renderOrder = 5;
-    for (const mesh of [this.range, this.marker]) {
+    for (let i = 0; i < MAX_ARROWS; i++) this.arrows.setColorAt(i, new Color("#ffffff"));
+    this.bars.renderOrder = this.arrows.renderOrder = 5;
+    for (const mesh of [this.range, this.marker, ...this.links]) {
       mesh.rotation.x = -Math.PI / 2;
       mesh.renderOrder = 4;
       mesh.visible = false;
@@ -240,7 +248,12 @@ export class View {
     return best;
   }
 
-  select(slot: number | null, range: number) {
+  /** linked : dalles des tours qui aident la tour choisie, ou qu'elle aide. */
+  select(slot: number | null, range: number, linked: number[] = []) {
+    this.links.forEach((mesh, i) => {
+      mesh.visible = slot !== null && i < linked.length;
+      if (mesh.visible) mesh.position.copy(this.world(...this.content.map.slots[linked[i]!]!, PAD_Y + 0.02));
+    });
     this.marker.visible = slot !== null;
     this.range.visible = slot !== null && range > 0;
     if (slot === null) return;
@@ -359,6 +372,7 @@ export class View {
     this.bars.instanceColor!.needsUpdate = true;
 
     let pip = 0;
+    let arrow = 0;
     for (const tower of state.towers) {
       const actor = this.towers.get(tower.id)!;
       const [x, y] = this.content.map.slots[tower.slot]!;
@@ -385,7 +399,21 @@ export class View {
           position.x + Math.cos(angle) * offset + Math.sin(angle) * 0.52, PAD_Y - 0.08, position.z - Math.sin(angle) * offset + Math.cos(angle) * 0.52);
         this.pips.setMatrixAt(pip++, this.matrix);
       }
+      const aura = auraOn(this.content, state, tower);
+      const kinds = attackOf(this.content, tower) === "aucune" ? [] : AURAS.filter((kind) => aura[kind] > 0);
+      kinds.forEach((kind, i) => {
+        if (arrow >= MAX_ARROWS) return;
+        const angle = this.cameraAngle();
+        const offset = (i - (kinds.length - 1) / 2) * 0.27;
+        const rise = 1.28 * scale + ((this.time * 0.7 + i * 0.3 + tower.id * 0.17) % 1) * 0.14;
+        this.matrix.makeRotationY(angle).setPosition(position.x + Math.cos(angle) * offset, PAD_Y + rise, position.z - Math.sin(angle) * offset);
+        this.arrows.setMatrixAt(arrow, this.matrix);
+        this.arrows.setColorAt(arrow++, TINT.set(AURA_COLORS[kind]));
+      });
     }
+    this.arrows.count = arrow;
+    this.arrows.instanceMatrix.needsUpdate = true;
+    this.arrows.instanceColor!.needsUpdate = true;
     this.pips.count = pip;
     this.pips.instanceMatrix.needsUpdate = true;
 

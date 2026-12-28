@@ -84,10 +84,10 @@ export class Menu {
       <dl><dt>Ton record</dt><dd>${endless ? `${endless} vagues` : "Aucun"}</dd></dl>
       <h2>Comment ça marche</h2><ul class="rules"><li>Toutes les ${BLOCK} vagues, un boss, puis tu choisis un thème parmi trois.</li>
         <li>Sa zone s'ajoute <b>devant l'entrée du chemin</b> : ton Noyau et tes tours ne bougent pas. La carte s'agrandit cinq fois.</li>
-        <li>Chaque thème amène ses monstres, son boss et un bonus pour toutes tes tours.</li></ul>
+        <li>Chaque thème amène ses monstres et son boss.</li></ul>
       <h2>Récompenses</h2><ul class="rules"><li>${ENDLESS_PAY.wave} Prismes par vague tenue, ${ENDLESS_PAY.boss} Prismes et 1 Colle par boss.</li>
         <li>Un monstre capturé toutes les ${ENDLESS_PAY.step} vagues, parmi les thèmes traversés.</li>
-        <li>La première fois que tu tiens 10, 20, 30 vagues… : ${ENDLESS_PAY.stepPrismes} Prismes et ${ENDLESS_PAY.stepColle} Colle de plus.</li>
+        <li><b>Paliers</b> aux vagues 10, 20, 30… : le boss vient avec ses élites. La première fois que tu en bats un : ${ENDLESS_PAY.stepPrismes} Prismes et ${ENDLESS_PAY.stepColle} Colle de plus.</li>
         <li>Tu gardes tout, même si le Noyau tombe.</li></ul>
       <h2>Ton équipe</h2><div class="team-line">${this.profile.team.map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
       <div class="two stick"><button class="btn" data-id="team">Changer d'équipe</button><button class="btn go" data-id="play">Jouer</button></div>
@@ -197,7 +197,7 @@ export class Menu {
       <p class="lore">${unit.lore}</p><p>${unit.summary}${unit.max ? ` ${unit.max} au maximum par partie.` : ""}</p>
       <h2>À partir du niveau 3</h2>
       <div class="segment" role="group" aria-label="Branche">${unit.paths.map((p, i) => `<button data-id="path${i}" aria-pressed="${i === path}">${p.name}${i === 1 && !owned.evolved ? " (évolution)" : ""}</button>`).join("")}</div>
-      <p class="branch">${branch.summary}</p>${table}${evolution}
+      <p class="branch">${branch.summary}</p>${unit.attack === "aura" ? `<p class="note">Elle aide les tours dans son cercle, jamais une autre tour de soutien. Deux bonus du même genre ne se cumulent pas : le meilleur compte. Deux genres différents, oui. La vitesse n'accélère pas la production de Gravats.</p>` : ""}${table}${evolution}
       <div class="two"><button class="btn" data-id="close">Fermer</button>
       <button class="btn go" data-id="team" aria-disabled="${inTeam ? this.profile.team.length === 1 : full}">${inTeam ? "Retirer de l'équipe" : full ? "Équipe pleine" : "Mettre dans l'équipe"}</button></div>`, {
       close: closeSheet,

@@ -1,9 +1,9 @@
-import { grows, offerOf } from "../core/endless";
+import { BLOCK, grows, offerOf } from "../core/endless";
 import { COPIES_TO_EVOLVE, type EndlessReward, type Reward } from "../core/profile";
 import { isHard } from "../core/levels";
 import { TICKS_PER_SECOND } from "../core/sim";
 import type { Catalog, GameState, LevelDef } from "../core/types";
-import { describeBonus, RARITY } from "./labels";
+import { RARITY } from "./labels";
 import { openSheet } from "./sheet";
 
 type Faces = Record<string, string>;
@@ -16,19 +16,19 @@ export function showPause(resume: () => void, restart: (() => void) | null, quit
     <button class="btn" data-id="quit">${restart ? "Abandonner<small>Sans récompense</small>" : "Arrêter là<small>Tu gardes tes gains</small>"}</button>`, { close: resume, restart: restart ?? (() => {}), quit });
 }
 
-/** Mode infini : trois thèmes, avec leurs monstres, leur boss et leur bonus. */
+/** Mode infini : trois thèmes, avec leurs monstres et leur boss. */
 export function showChoice(catalog: Catalog, state: GameState, faces: Faces, actions: { choose: (theme: string) => void; look: () => void; stop: () => void }) {
   const run = state.run!;
   const themes = offerOf(catalog, run);
   const cards = themes.map((theme) => {
-    const { monsters, boss, bonus } = theme.endless;
+    const { monsters, boss } = theme.endless;
     const img = (id: string) => `<img src="${faces[catalog.enemies[id]!.model]}" alt="${catalog.enemies[id]!.name}" />`;
     return `<button class="path" data-id="${theme.id}" style="--sky:linear-gradient(${theme.sky.join(",")})"><b>${theme.name}</b>
-      <span class="who">${monsters.map(img).join("")}${img(boss)}</span><em>${describeBonus(bonus)}</em></button>`;
+      <span class="who">${monsters.map(img).join("")}${img(boss)}</span></button>`;
   }).join("");
   openSheet(`<h1 id="screen-title">${state.wave} vagues tenues</h1>
     <p>${grows(run) ? "Un nouveau morceau du monde se recolle devant l'entrée du chemin. Lequel ?" : "La carte est au complet. Qui attaque ensuite ?"}</p>
-    <div class="paths">${cards}</div><p class="note">Le bonus vaut pour toutes tes tours, jusqu'à la fin de la partie. Tu reçois aussi 80 Gravats et 3 points de Noyau.</p>
+    <div class="paths">${cards}</div><p class="note">Ses monstres et son boss forment les ${BLOCK} prochaines vagues.</p>
     <div class="two"><button class="btn" data-id="close">Voir la carte</button><button class="btn" data-id="stop">Arrêter là<small>Tu gardes tes gains</small></button></div>`, {
     ...Object.fromEntries(themes.map((t) => [t.id, () => actions.choose(t.id)])), close: actions.look, stop: actions.stop,
   }, true);

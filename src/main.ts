@@ -4,7 +4,7 @@ import { CATALOG, contentOf } from "./content";
 import { chooseTheme, createEndless, ENDLESS } from "./core/endless";
 import { isUnlocked, settle, settleEndless, teamOf, type Profile, type Reward } from "./core/profile";
 import { baseId, findLevel, isHard, nextLevelId } from "./core/levels";
-import { applyCommands, createGame, isOver, rangeOf, step, TICKS_PER_SECOND } from "./core/sim";
+import { applyCommands, createGame, isOver, linkedTo, rangeOf, step, TICKS_PER_SECOND } from "./core/sim";
 import type { Command, Content, GameEvent, GameState } from "./core/types";
 import { View } from "./render/view";
 import { loadProfile, newSeed, saveProfile } from "./save";
@@ -264,7 +264,8 @@ function frame(now: number) {
   const { state, previous, accumulator, content } = match;
   const shown = selected ?? hovered;
   const tower = shown === null ? undefined : state.towers.find((t) => t.slot === shown);
-  view.select(shown, tower ? rangeOf(content, state, tower) : selected === null ? 0 : previewRange ?? content.towers[state.team[0]!.id]!.base[0]!.range);
+  view.select(shown, tower ? rangeOf(content, state, tower) : selected === null ? 0 : previewRange ?? content.towers[state.team[0]!.id]!.base[0]!.range,
+    tower ? linkedTo(content, state, tower).map((t) => t.slot) : []);
   hud.update(state, selected, paused, speed);
   view.render(previous, state, isOver(state) ? 1 : accumulator / TICK, paused ? 0 : dt, !paused);
   if (!paused && view.adapt(real)) reframe();

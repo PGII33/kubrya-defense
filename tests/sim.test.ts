@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG, contentOf } from "../src/content";
-import { applyCommands, createGame, earlyBonus, enemyPosition, rangeOf, step, TICKS_PER_SECOND } from "../src/core/sim";
+import { applyCommands, auraOn, createGame, earlyBonus, enemyPosition, linkedTo, rangeOf, step, TICKS_PER_SECOND } from "../src/core/sim";
 import type { Command, Enemy, GameState } from "../src/core/types";
 import { decide, PLANS } from "./bot";
 
@@ -184,6 +184,29 @@ describe("nouveautés 0.3", () => {
     expect(rangeOf(CONTENT, lit, lit.towers[0]!)).toBeGreaterThan(rangeOf(CONTENT, alone, alone.towers[0]!));
     const hand = duel("mini-main", 0, 0, [enemy(1, "theiere", 2)]);
     expect(advance(hand, 0.1).gravats).toBe(hand.gravats + CATALOG.towers["mini-main"]!.base[0]!.loot!);
+  });
+  it("deux bonus du même genre ne se cumulent pas, deux genres différents oui", () => {
+    // La dalle 3 est voisine des dalles 2, 4 et 0.
+    let state = applyCommands(CONTENT, duel("pip", 0, 0, []), [poser(3, "maestro"), poser(4, "maestro"), poser(6, "loupiote")]);
+    const [pip, first, second, lamp] = state.towers;
+    state = applyCommands(CONTENT, state, [{ type: "ameliorer", id: second!.id }]);
+    const wide = { ...CONTENT, towers: Object.fromEntries(Object.entries(CONTENT.towers).map(([id, d]) => [id, d.attack === "aura" ? { ...d, base: d.base.map((l) => ({ ...l, range: 20 })) } : d])) };
+    const aura = auraOn(wide, state, pip!);
+    expect(aura.haste).toBe(CATALOG.towers.maestro!.base[1]!.haste);
+    expect(aura.reach).toBe(CATALOG.towers.loupiote!.base[0]!.reach);
+    expect(aura.from).toEqual({ haste: second!.id, reach: lamp!.id });
+    expect(aura.ignored).toEqual([{ kind: "haste", tower: first!.id }]);
+    expect(linkedTo(wide, state, second!).map((t) => t.id)).toEqual([pip!.id]);
+    expect(linkedTo(wide, state, first!)).toEqual([]);
+    const stunned = { ...state, towers: state.towers.map((t) => (t.id === second!.id ? { ...t, stun: 30 } : t)) };
+    expect(auraOn(wide, stunned, pip!).from.haste).toBe(first!.id);
+  });
+  it("la vitesse n'accélère pas la production de Gravats", () => {
+    const income = (helper: boolean) => {
+      const start = applyCommands(CONTENT, duel("boulon", 0, 0, [enemy(1, "theiere", 0, 1e9)]), helper ? [poser(3, "maestro")] : []);
+      return advance(start, 11).gravats - start.gravats;
+    };
+    expect(income(true)).toBe(income(false));
   });
   it("la Main vole des Gravats en assommant une tour, sans passer sous zéro", () => {
     const start = { ...duel("pip", 0, 0, [enemy(1, "main", 1)]), gravats: 30 };
