@@ -3,13 +3,15 @@ import "./ui/style.css";
 import { refreshIfOutdated, startApp } from "./app";
 import { playEvents, sfx, startAudio } from "./audio";
 import { CATALOG, contentOf } from "./content";
+import { DAILY, dailyContent, dailyOf, DAY, type Daily } from "./core/daily";
 import { chooseRelic, chooseTheme, createEndless, ENDLESS, relicOffer } from "./core/endless";
-import { isUnlocked, LESSONS, settle, settleEndless, teamOf, type Profile, type Reward } from "./core/profile";
+import { isUnlocked, LESSONS, settle, settleDaily, settleEndless, teamOf, type Profile, type Reward } from "./core/profile";
 import { baseId, findLevel, isHard, isTrial, nextLevelId } from "./core/levels";
 import { applyCommands, createGame, isOver, linkedTo, nextIsFree, rangeOf, step, TICKS_PER_SECOND } from "./core/sim";
 import type { Command, Content, GameEvent, GameState } from "./core/types";
 import { View } from "./render/view";
 import { loadProfile, newSeed, saveProfile } from "./save";
+import { setMusic } from "./music";
 import { motion } from "./settings";
 import { clearCinema, showBoss, showPower } from "./ui/cinema";
 import { Coach } from "./ui/coach";
@@ -27,8 +29,12 @@ const faces = view.portraits([...Object.keys(CATALOG.towers), ...Object.keys(CAT
 
 /** Tout ce qui n'existe que pendant une partie. */
 interface Match {
-  /** Numéro du niveau, ou « infini ». */
+  /** Numéro du niveau, « infini » ou « defi ». */
   id: string;
+  /** Défi en cours : celui du jour où la partie a commencé. */
+  daily?: Daily;
+  /** Dernier thème affiché. */
+  theme: string;
   content: Content; state: GameState; previous: GameState; accumulator: number; endDelay: number;
   /** Affiche les récompenses, déjà enregistrées. Null tant que la partie dure. */
   showResult: (() => void) | null;
@@ -84,6 +90,13 @@ function play(id: string) {
     start({ id, content, state }, state.run!.themes, "Mode infini");
     return;
   }
+  if (id === DAILY) {
+    const daily = dailyOf(CATALOG, Math.floor(Date.now() / DAY));
+    const content = dailyContent(CATALOG, daily, team);
+    // Même graine pour tous : le hasard du défi est le même chez chacun.
+    start({ id, daily, content, state: createGame(content, team, daily.day, profile.auto) }, [daily.level.theme], `Défi : ${CATALOG.dailyRules.find((r) => r.id === daily.rule)!.name}`);
+    return;
+  }
   const level = findLevel(CATALOG, id)!;
   const content = contentOf(id, team);
   start({ id, content, state: createGame(content, team, newSeed(), profile.auto) }, [level.theme],
@@ -99,9 +112,9 @@ function show(content: Content, themes: string[]) {
   select(null);
 }
 
-function start(game: Pick<Match, "id" | "content" | "state">, themes: string[], title: string) {
+function start(game: Pick<Match, "id" | "daily" | "content" | "state">, themes: string[], title: string) {
   cut();
-  match = { ...game, previous: game.state, accumulator: 0, endDelay: 0, showResult: null };
+  match = { ...game, theme: themes.at(-1)!, previous: game.state, accumulator: 0, endDelay: 0, showResult: null };
   show(game.content, themes);
   // Lancer un niveau termine l'accueil ; quitter les menus n'interrompt pas leur leçon, elle reprendra.
   if (!profile.tutorial.includes("debut")) remember({ ...profile, tutorial: [...profile.tutorial, "debut"] });
@@ -213,7 +226,7 @@ function pause(value: boolean) {
 /** Remplace la partie par sa suite, après un choix du mode infini. */
 function go(next: { content: Content; state: GameState } | null | undefined): boolean {
   if (!match || !next) return false;
-  Object.assign(match, { content: next.content, state: next.state, previous: next.state, accumulator: 0 });
+  Object.assign(match, { content: next.content, state: next.state, previous: next.state, accumulator: 0, theme: next.state.run!.themes.at(-1)! });
   show(next.content, next.state.run!.themes);
   reframe();
   return true;
@@ -262,6 +275,13 @@ function finish(game: Match) {
     const { profile: next, reward } = settleEndless(CATALOG, profile, state);
     remember(next);
     game.showResult = () => showEndlessEnd(CATALOG, state, reward, next.endless, faces, { restart, menu });
+    return;
+  }
+  if (game.daily) {
+    const { level } = game.daily;
+    const { profile: after, reward } = settleDaily(profile, game.daily, state);
+    remember(after);
+    game.showResult = () => showEnd(CATALOG, level, state, reward, 0, faces, { restart, menu, next: null }, game.content.map.coreHp);
     return;
   }
   if (state.phase === "victoire") coach.finish();
@@ -314,6 +334,13 @@ function reframe() {
 new ResizeObserver(reframe).observe(stage);
 addEventListener("resize", reframe);
 
+/** La musique suit la partie : calme, vague, boss. En pause, elle baisse. */
+function listen() {
+  if (!match) return setMusic("menu", 0);
+  const { state, content } = match;
+  setMusic(match.theme, isOver(state) || state.phase !== "vague" ? 0 : state.enemies.some((e) => content.enemies[e.type]!.boss) ? 2 : 1, paused);
+}
+
 /** Le choix de thème s'ouvre seul une fois ; ensuite, un bouton le rouvre. */
 let offered = false;
 const TICK = 1 / TICKS_PER_SECOND;
@@ -324,6 +351,7 @@ function frame(now: number) {
   const dt = Math.min(real, 0.1);
   last = now;
   const held = coach.update({ game: match && { content: match.content, state: match.state, selected }, tab: menu.current });
+  listen();
   if (!match) return;
   if (film && !paused && (film.left -= dt) <= 0) film = null;
   if (!paused && !held && !isOver(match.state)) {

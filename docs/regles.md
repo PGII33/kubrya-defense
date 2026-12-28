@@ -46,6 +46,14 @@ Le tirage vient de la graine. Une relique déjà prise, ou sans effet possible s
 - **Couverture du gardien** : pouvoir 25 % moins cher.
 - **Pansement** : +3 points de Noyau, tout de suite puis après chaque boss.
 
+## Défi du jour
+S'ouvre après le niveau 1-4 (`src/core/daily.ts`, règles dans `data/regles-defi.json`). Tout se déduit du jour : même défi et même hasard pour tous, sans serveur.
+- La carte d'un des 20 niveaux, 10 vagues de deux thèmes avec leurs boss, et une règle. Deux jours de suite n'ont jamais la même.
+- Ennemis 1,5 fois plus solides qu'au début du mode infini. Un robot gagne environ un jour sur deux avec l'équipe de départ, quatre sur cinq avec une équipe complète.
+- Première victoire du jour : 290 Prismes et 2 Colle. Ensuite : 40 Prismes. Une défaite rapporte jusqu'à 60 % de ces 40 Prismes et n'empêche pas de réessayer.
+- Le jour change à minuit UTC, soit 1 h du matin en France l'hiver et 2 h l'été.
+- Le meilleur Noyau du jour est enregistré, en vue du classement.
+
 ## Bonus entre tours
 Loupiote et Maestro aident les tours dans leur cercle, jamais une autre tour de soutien.
 - **Même genre : pas de cumul**, le meilleur compte. Si A et C augmentent les dégâts de B, B ne reçoit que le plus fort.

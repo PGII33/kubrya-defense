@@ -42,14 +42,42 @@ export class Effects {
   }
 
   /** Anneau de spores qui s'étend jusqu'à la portée réelle de l'onde. */
-  ring(x: number, y: number, z: number, radius: number, colors: string[], life = 0.45) {
+  ring(x: number, y: number, z: number, radius: number, colors: string[], life = 0.45, inward = false) {
     const count = Math.round(12 + radius * 4);
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * Math.PI * 2;
       this.add(colors[i % colors.length]!, {
-        x, y, z, vx: (Math.cos(angle) * radius) / life, vz: (Math.sin(angle) * radius) / life, vy: 0, life, max: life, size: 0.12, gravity: 0,
+        x: inward ? x + Math.cos(angle) * radius : x, y, z: inward ? z + Math.sin(angle) * radius : z,
+        vx: ((Math.cos(angle) * radius) / life) * (inward ? -1 : 1), vz: ((Math.sin(angle) * radius) / life) * (inward ? -1 : 1), vy: 0, life, max: life, size: 0.12, gravity: 0,
       });
     }
+  }
+
+  /** Vapeur ou spores qui montent lentement dans un cercle. */
+  cloud(x: number, y: number, z: number, radius: number, colors: string[], count: number, life: number) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const far = Math.sqrt(Math.random()) * radius * 0.8;
+      const time = life * (0.6 + Math.random() * 0.4);
+      this.add(colors[i % colors.length]!, {
+        x: x + Math.cos(angle) * far, y: y * Math.random(), z: z + Math.sin(angle) * far, vx: 0, vz: 0, vy: 0.5 + Math.random() * 0.6, life: time, max: time, size: 0.09 + Math.random() * 0.08, gravity: 0,
+      });
+    }
+  }
+
+  /** Flocons qui tombent dans un cercle. */
+  snow(x: number, z: number, radius: number, colors: string[], count: number) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const far = Math.sqrt(Math.random()) * radius;
+      const life = 0.6 + Math.random() * 0.4;
+      this.add(colors[i % colors.length]!, { x: x + Math.cos(angle) * far, y: 1.5 + Math.random() * 0.4, z: z + Math.sin(angle) * far, vx: 0.2, vz: 0, vy: -1.8, life, max: life, size: 0.1, gravity: 0 });
+    }
+  }
+
+  /** Un cube laissé derrière un projectile. */
+  trail(x: number, y: number, z: number, color: string) {
+    this.add(color, { x, y, z, vx: 0, vz: 0, vy: 0.15, life: 0.3, max: 0.3, size: 0.09, gravity: 0 });
   }
 
   clear() {

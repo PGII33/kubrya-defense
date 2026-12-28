@@ -421,6 +421,13 @@ const RACINE: VoxelBox[] = [
 ];
 const NOTE: VoxelBox[] = [...ball(-2, 1.5, 0, 2.4, 1.7, 1.2, "#ffd24d"), [0, 0, 1, 10, 0, 0, "#ffd24d"], [1, 3, 9, 10, 0, 0, "#ffd24d"], [3, 4, 7, 8, 0, 0, "#ffe58a"]];
 
+const COEUR: VoxelBox[] = [[-3, -1, 4, 6, 0, 1, "#ff6f8f"], [1, 3, 4, 6, 0, 1, "#ff6f8f"], [-3, 3, 3, 5, 0, 1, "#ff6f8f"], [-2, 2, 2, 2, 0, 1, "#e24d6b"], [-1, 1, 1, 1, 0, 1, "#e24d6b"], [0, 0, 0, 0, 0, 1, "#e24d6b"], [-2, -2, 5, 5, 2, 2, "#ffffff"]];
+/** Cadran posé au sol par l'Heure zéro. */
+const HORLOGE: VoxelBox[] = [
+  ...ball(0, 0, 0, 9, 0.6, 9, "#a99bdc"), ...ball(0, 0, 0, 7.4, 0.6, 7.4, "#fff3d2"), ...[[0, -6], [6, 0], [0, 6], [-6, 0]].map(([x, z]): VoxelBox => [x!, x!, 1, 1, z!, z!, "#4a2f66"]),
+  [0, 0, 1, 1, -5, 0, "#4a2f66"], [0, 4, 1, 1, 0, 0, "#c8402f"],
+];
+
 /** Reliques du mode infini : seulement des portraits. */
 const RELIQUES: Record<string, VoxelBox[]> = {
   allumettes: [[-6, 6, 0, 3, -4, 4, "#c8402f"], [-6, 6, 1, 2, 5, 5, "#33283a"], [-5, 5, 4, 4, -3, 3, "#f4e4c1"], ...[-4, 0, 4].flatMap((x): VoxelBox[] => [[x, x, 5, 9, 0, 0, "#e0bd86"], [x - 1, x + 1, 10, 11, 0, 0, x ? "#c8402f" : "#ff9b3d"]]), [0, 0, 12, 14, 0, 0, "#ffd24d"]],
@@ -462,6 +469,8 @@ export const MODELS: Record<string, VoxelModel> = {
   vague: bakeModel(VAGUE, 0.06),
   racine: bakeModel(RACINE, 0.058),
   note: bakeModel(NOTE, 0.045),
+  coeur: bakeModel(COEUR, 0.05),
+  horloge: bakeModel(HORLOGE, 0.07),
   ...Object.fromEntries(Object.entries(RELIQUES).map(([id, boxes]) => [`relique-${id}`, bakeModel(boxes, 0.05)])),
   noyau: bakeModel(NOYAU, 0.07),
 };

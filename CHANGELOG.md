@@ -7,6 +7,11 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
+## 0.8.0 (28 décembre 2026)
+- Défi du jour : une carte, dix vagues et une règle par jour, les mêmes pour tous. Sept règles. Première victoire du jour : 290 Prismes et 2 Colle.
+- Attaques reconnaissables : rayons, projectiles en cloche, traînées, vapeur, neige, notes, racines, cadran au sol. Les évolutions ont les leurs.
+- Musique : un air par monde et un pour les menus, qui s'étoffe pendant les vagues et change devant un boss. Volume à part dans les réglages.
+
 ## 0.7.0 (28 décembre 2026)
 - Reliques, en mode infini : après chaque boss, une au choix parmi trois, gardée jusqu'à la fin de la partie. Dix reliques.
 - Entrée des boss : la caméra s'approche et leur nom s'affiche. Un appui la passe.

@@ -1,0 +1,9 @@
+[
+  { "id": "course", "name": "Course folle", "text": "Les ennemis courent 35 % plus vite, mais sont un peu moins solides." },
+  { "id": "geants", "name": "Géants", "text": "Deux fois moins d'ennemis, deux fois plus solides." },
+  { "id": "foule", "name": "Grosse foule", "text": "Presque deux fois plus d'ennemis, mais bien plus fragiles." },
+  { "id": "avare", "name": "Coffre plein", "text": "Beaucoup de Gravats au départ, moitié moins par ennemi. Pose bien dès le début." },
+  { "id": "cristal", "name": "Noyau de cristal", "text": "Ton Noyau n'a que 5 points de vie. Rien ne doit passer." },
+  { "id": "longue-vue", "name": "Longue-vue", "text": "Toutes les tours portent 30 % plus loin, mais frappent 20 % moins fort." },
+  { "id": "vedette", "name": "Faction vedette", "text": "Une faction frappe 50 % plus fort aujourd'hui." }
+]

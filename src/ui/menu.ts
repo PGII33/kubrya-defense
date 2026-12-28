@@ -1,8 +1,9 @@
 import {
-  canEvolve, COPIES_TO_EVOLVE, ENDLESS_PAY, evolve, EVOLVE_COLLE, gachaRates, RUNIQUE_PITY, isUnlocked, membersOf, PITY, pull, PULL_COST, TEAM_SIZE, toggleTeam, type Gain, type Profile,
+  canEvolve, COPIES_TO_EVOLVE, DAILY_PAY, ENDLESS_PAY, evolve, EVOLVE_COLLE, gachaRates, RUNIQUE_PITY, isUnlocked, membersOf, PITY, pull, PULL_COST, TEAM_SIZE, toggleTeam, type Gain, type Profile,
 } from "../core/profile";
 import { install, installMode } from "../app";
 import { bannerAt, starOf } from "../core/banner";
+import { DAILY, DAILY_AFTER, dailyOf, DAY } from "../core/daily";
 import { BLOCK, ENDLESS, ENDLESS_AFTER } from "../core/endless";
 import { factionsOf, FACTION_STEPS } from "../core/factions";
 import { baseId, findLevel, HARD, isHard, isTrial } from "../core/levels";
@@ -21,6 +22,11 @@ const hourNow = () => Math.floor(Date.now() / HOUR);
 const timeLeft = () => {
   const seconds = Math.ceil((HOUR - (Date.now() % HOUR)) / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
+const today = () => Math.floor(Date.now() / DAY);
+const dayLeft = () => {
+  const minutes = Math.ceil((DAY - (Date.now() % DAY)) / 60_000);
+  return minutes >= 60 ? `${Math.floor(minutes / 60)}\u00a0h\u00a0${String(minutes % 60).padStart(2, "0")}` : `${minutes} min`;
 };
 const GEAR = '<svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M9 1h4v3h2V3h3v3h-1v2h4v5h-4v2h1v3h-3v-1h-2v4H9v-4H7v1H4v-3h1v-2H1V8h4V6H4V3h3v1h2zM8 8v6h6V8z"/></svg>';
 
@@ -42,6 +48,8 @@ export class Menu {
   private busy = false;
   /** Heure de la bannière affichée. */
   private hour = hourNow();
+  /** Jour du défi affiché. */
+  private day = today();
 
   constructor(private catalog: Catalog, private faces: Record<string, string>, private actions: MenuActions) {
     this.root.addEventListener("click", (event) => {
@@ -53,6 +61,7 @@ export class Menu {
       else if (go === "install") void install().then(() => this.refresh());
       else if (go === "tutorial") this.actions.tutorial();
       else if (go === "endless") this.endlessSheet();
+      else if (go === "daily") this.dailySheet();
       else if (go === "unit") this.unitSheet(this.catalog.towers[arg!]!);
       else if (go === "pull") this.pull(Number(arg) as 1 | 10);
       else if (go === "kind") {
@@ -61,7 +70,9 @@ export class Menu {
       } else if (go === "settings") showSettings(closeSheet);
     });
     setInterval(() => {
-      if (this.root.hidden || this.busy || this.tab !== "invocation") return;
+      if (this.root.hidden || this.busy) return;
+      if (this.tab === "histoire" && this.day !== today()) this.refresh();
+      if (this.tab !== "invocation") return;
       if (this.hour !== hourNow()) this.refresh();
       else this.root.querySelector(".timer b")!.textContent = timeLeft();
     }, 1000);
@@ -91,6 +102,7 @@ export class Menu {
     const scroll = this.root.querySelector("main")?.scrollTop ?? 0;
     this.tab = tab;
     this.hour = hourNow();
+    this.day = today();
     const body = { histoire: () => this.story(), tours: () => this.units(), invocation: () => this.gacha() }[tab]();
     const ready = Object.keys(this.profile.units).some((id) => canEvolve(this.catalog, this.profile, id));
     this.root.innerHTML = `<header><h1>Kubrya Defense</h1><div class="purse"><span class="gem" aria-label="${this.profile.prismes} Prismes">${this.profile.prismes}</span><span class="glue" aria-label="${this.profile.colle} pots de Colle">${this.profile.colle}</span><button class="btn gear" data-go="settings" aria-label="Réglages">${GEAR}</button></div></header>
@@ -106,7 +118,7 @@ export class Menu {
 
   // Histoire
   private story(): string {
-    return `<div class="themes">${this.endlessCard()}${this.catalog.themes.map((theme) => {
+    return `<div class="themes">${this.dailyCard()}${this.endlessCard()}${this.catalog.themes.map((theme) => {
       const levels = this.catalog.levels.filter((l) => l.theme === theme.id);
       const open = isUnlocked(this.catalog, this.profile, levels[0]!.id);
       return `<section class="theme" style="--sky:linear-gradient(${theme.sky.join(",")});--ground:${theme.card ?? theme.ground[0]};--soil:${theme.soil[0]}">
@@ -118,6 +130,31 @@ export class Menu {
     const mode = installMode();
     if (mode === "bouton") return `<p class="version"><button class="btn go" data-go="install">Installer le jeu<small>Il se met à jour tout seul</small></button></p>`;
     return mode === "apple" ? `<p class="version">Pour installer le jeu : ouvre-le dans Safari, touche Partager, puis « Sur l'écran d'accueil ».</p>` : "";
+  }
+  private dailyCard(): string {
+    const open = DAILY_AFTER in this.profile.cleared;
+    const { level, rule } = dailyOf(this.catalog, this.day);
+    const won = this.profile.daily?.day === this.day;
+    const name = this.catalog.dailyRules.find((r) => r.id === rule)!.name;
+    return `<button class="endless daily${won ? " won" : ""}" data-go="daily" aria-disabled="${!open}"><span class="what"><strong>Défi du jour</strong>
+      <small>${!open ? `Bats le boss du niveau ${DAILY_AFTER} pour l'ouvrir` : won ? `Gagné ! Prochain dans ${dayLeft()}` : `${name}, encore ${dayLeft()}`}</small></span>
+      <img src="${this.faces[this.catalog.enemies[level.emblem]!.model]}" alt="" class="${open ? "" : "shadow"}" /></button>`;
+  }
+  private dailySheet() {
+    const { level, rule, faction } = dailyOf(this.catalog, this.day);
+    const { name, text } = this.catalog.dailyRules.find((r) => r.id === rule)!;
+    const won = this.profile.daily?.day === this.day && this.profile.daily;
+    openSheet(`<h1 id="screen-title">Défi du jour</h1><p>Une carte et une règle nouvelles chaque jour, les mêmes pour tous tes amis. ${level.waves.length} vagues, deux boss.</p>
+      <div class="power"><h2>${name}${faction ? ` : ${FACTION[faction]}` : ""}</h2><p>${faction ? `Les ${FACTION[faction]} frappent 50 % plus fort aujourd'hui.` : text}</p></div>
+      <h2>Ennemis</h2><div class="team-line">${this.foes(level).map((id) => { const { model, name: foe } = this.catalog.enemies[id]!; return `<img src="${this.faces[model]}" alt="${foe}" title="${foe}" />`; }).join("")}</div>
+      <h2>Récompense</h2><p class="note">${won ? `Déjà gagné aujourd'hui, avec ${won.coreHp} points de Noyau. Tu peux rejouer pour faire mieux : ${level.prismes} Prismes par victoire.` : `Première victoire du jour : ${DAILY_PAY.prismes + level.prismes} Prismes et ${DAILY_PAY.colle} Colle. Autant d'essais que tu veux.`} Prochain défi dans ${dayLeft()}.</p>
+      <h2>Ton équipe</h2><div class="team-line">${membersOf(this.profile).map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
+      <div class="two stick"><button class="btn" data-id="team">Changer d'équipe</button><button class="btn go" data-id="play">Jouer</button></div>
+      <button class="btn flat" data-id="close">Fermer</button>`, {
+      play: () => { closeSheet(); this.actions.play(DAILY); },
+      team: () => { closeSheet(); this.open("tours"); },
+      close: closeSheet,
+    });
   }
   private endlessCard(): string {
     const open = ENDLESS_AFTER in this.profile.cleared;
