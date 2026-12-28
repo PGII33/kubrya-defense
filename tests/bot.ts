@@ -1,4 +1,5 @@
 import { CATALOG, contentOf } from "../src/content";
+import { chooseTheme, createEndless, offerOf } from "../src/core/endless";
 import { pathLength, pointAt } from "../src/core/path";
 import { BRANCH_LEVEL, canPlace, createGame, isOver, step, upgradeCost } from "../src/core/sim";
 import type { Command, Content, GameState, PathIndex } from "../src/core/types";
@@ -52,6 +53,24 @@ export function play(levelId: string, plan: Plan, seed = 1): GameState {
   const slots = rankSlots(content);
   let state = createGame(content, team, seed);
   for (let i = 0; i < 30 * 60 * 30 && !isOver(state); i++) state = step(content, state, decide(content, state, plan, slots));
+  return state;
+}
+/** Partie infinie : prend toujours le premier thème proposé et occupe les nouvelles zones. */
+export function playEndless(plan: Plan, seed = 1): GameState {
+  const team = [...new Set(plan.order)].map((id) => ({ id, evolved: plan.path === 1 }));
+  let { content, state } = createEndless(CATALOG, team, seed);
+  let slots = rankSlots(content);
+  let towers = plan.towers;
+  for (let i = 0; i < 30 * 60 * 90 && !isOver(state); i++) {
+    if (state.phase === "choix") {
+      ({ content, state } = chooseTheme(CATALOG, state, offerOf(CATALOG, state.run!)[0]!.id)!);
+      slots = rankSlots(content);
+      towers += 3;
+    }
+    const commands = decide(content, state, { ...plan, towers }, slots);
+    if (state.phase === "preparation" && state.prepTicks < 0) commands.push({ type: "lancerVague" });
+    state = step(content, state, commands);
+  }
   return state;
 }
 export const LEVELS = CATALOG.levels.map((l) => l.id);

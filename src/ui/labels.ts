@@ -1,4 +1,4 @@
-import { FACTION_BONUS, type BonusFaction } from "../core/factions";
+import { FACTION_BONUS, type Bonus, type BonusFaction } from "../core/factions";
 import { BEATS, type Faction, type Nature, type Rarity, type Role } from "../core/rules";
 import type { AttackKind, Source, TowerLevel } from "../core/types";
 
@@ -16,10 +16,10 @@ const nb = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
 const pc = (n: number) => `${Math.round(n * 100)}\u00a0%`;
 
 /** Effet d'un bonus de faction, au premier ou au second palier. */
-export function bonusText(faction: BonusFaction, step: number): string {
-  const bonus = FACTION_BONUS[faction][step - 1]!;
+export const bonusText = (faction: BonusFaction, step: number): string => describeBonus(FACTION_BONUS[faction][step - 1]!, " au départ");
+export function describeBonus(bonus: Bonus, when = ""): string {
   if (bonus.slowTime) return `ralentissements ${pc(bonus.slowTime)} plus longs`;
-  if (bonus.gravats) return `+${bonus.gravats} Gravats au départ`;
+  if (bonus.gravats) return `+${bonus.gravats} Gravats${when}`;
   if (bonus.range) return `portée +${pc(bonus.range)}`;
   if (bonus.speed) return `vitesse d'attaque +${pc(bonus.speed)}`;
   if (bonus.damage) return `dégâts +${pc(bonus.damage)}`;

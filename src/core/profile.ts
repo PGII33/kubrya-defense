@@ -1,3 +1,4 @@
+import { BLOCK, wavesHeld } from "./endless";
 import { baseId, findLevel, HARD, isHard } from "./levels";
 import { nextRandom } from "./rng";
 import { activeRates, pickWeighted, RARITIES, type Rarity } from "./rules";
@@ -28,6 +29,8 @@ export interface Profile {
   cleared: Record<string, number>;
   /** Dernier choix du joueur pour les vagues automatiques. */
   auto: boolean;
+  /** Record du mode infini, en vagues repoussées. */
+  endless: number;
 }
 export interface Gain { id: string; isNew: boolean; refund: number }
 export interface Reward {
@@ -41,7 +44,7 @@ export function newProfile(catalog: Catalog, seed: number): Profile {
   return {
     version: 1, rng: seed | 0, prismes: 0, colle: 0, pity: 0,
     units: Object.fromEntries(starters.map((id) => [id, { copies: 1, evolved: false }])),
-    team: starters, cleared: {}, auto: false,
+    team: starters, cleared: {}, auto: false, endless: 0,
   };
 }
 
@@ -103,6 +106,28 @@ export function settle(catalog: Catalog, previous: Profile, levelId: string, sta
   profile.prismes += prismes;
   profile.colle += colle;
   return { profile, reward: { won: true, prismes, firstClear, colle, drop } };
+}
+
+/** Mode infini : ce que rapportent les vagues repoussées. Un palier (toutes les 10 vagues) ne se touche qu'une fois. */
+export const ENDLESS_PAY = { wave: 8, boss: 25, step: 10, stepPrismes: 150, stepColle: 2 } as const;
+export interface EndlessReward { waves: number; record: boolean; prismes: number; colle: number; steps: number; drops: Gain[] }
+
+/** Récompense une partie infinie, perdue ou arrêtée : on garde toujours ses gains. */
+export function settleEndless(catalog: Catalog, previous: Profile, state: GameState): { profile: Profile; reward: EndlessReward } {
+  const profile = copy(previous);
+  const waves = wavesHeld(state);
+  const bosses = Math.floor(waves / BLOCK);
+  const steps = Math.max(0, Math.floor(waves / ENDLESS_PAY.step) - Math.floor(previous.endless / ENDLESS_PAY.step));
+  const prismes = waves * ENDLESS_PAY.wave + bosses * ENDLESS_PAY.boss + steps * ENDLESS_PAY.stepPrismes;
+  const colle = bosses + steps * ENDLESS_PAY.stepColle;
+  profile.prismes += prismes;
+  profile.colle += colle;
+  // Un monstre capturé toutes les 10 vagues, parmi les thèmes traversés.
+  const themes = catalog.themes.filter((t) => state.run?.themes.includes(t.id));
+  const pool = [...new Set(themes.flatMap((t) => t.endless.monsters.map((id) => catalog.enemies[id]!.model)))];
+  const drops = pool.length ? Array.from({ length: Math.floor(waves / ENDLESS_PAY.step) }, () => gain(catalog, profile, pool[Math.floor(random(profile) * pool.length)]!)) : [];
+  profile.endless = Math.max(previous.endless, waves);
+  return { profile, reward: { waves, record: waves > previous.endless, prismes, colle, steps, drops } };
 }
 
 export const gachaPool = (catalog: Catalog): TowerDef[] => Object.values(catalog.towers).filter((t) => t.sources.includes("gacha"));
@@ -167,7 +192,7 @@ export function parseProfile(catalog: Catalog, text: string | null): Profile | n
     }
     const team = Array.isArray(raw.team) ? [...new Set(raw.team)].filter((id) => id in profile.units).slice(0, TEAM_SIZE) : [];
     if (team.length) profile.team = team;
-    return Object.assign(profile, { prismes: count(raw.prismes), colle: count(raw.colle), pity: count(raw.pity), auto: raw.auto === true });
+    return Object.assign(profile, { prismes: count(raw.prismes), colle: count(raw.colle), pity: count(raw.pity), auto: raw.auto === true, endless: count(raw.endless) });
   } catch {
     return null;
   }

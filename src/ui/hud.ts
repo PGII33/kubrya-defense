@@ -8,6 +8,8 @@ export interface HudActions {
   togglePause(): void;
   toggleSpeed(): void;
   preview(range: number | null): void;
+  /** Mode infini : rouvre le choix du prochain thème. */
+  choose(): void;
 }
 const TARGETS: [TargetMode, string][] = [["premier", "Premier"], ["solide", "Plus solide"], ["proche", "Plus proche"]];
 /** Après l'arrivée du choix de branche, on ignore un instant les appuis lancés pour le bouton précédent. */
@@ -69,6 +71,7 @@ export class Hud {
     if (action === "pause") this.actions.togglePause();
     else if (action === "speed") this.actions.toggleSpeed();
     else if (action === "close") this.actions.close();
+    else if (action === "choose") this.actions.choose();
     else if (action === "launch") this.actions.send({ type: "lancerVague" });
     else if (action === "auto") {
       this.actions.send({ type: "auto", on: !this.state.auto });
@@ -96,7 +99,7 @@ export class Hud {
     this.state = state;
     this.text("#core span", String(state.coreHp));
     this.text("#money span", String(state.gravats));
-    this.text("#wave span", `Vague ${state.wave}/${this.content.waves.length}`);
+    this.text("#wave span", state.run ? `Vague ${state.wave}` : `Vague ${state.wave}/${this.content.waves.length}`);
     const pause = this.top.querySelector('[data-do="pause"]')!;
     if (pause.getAttribute("aria-label") !== (paused ? "Reprendre" : "Pause")) {
       pause.setAttribute("aria-label", paused ? "Reprendre" : "Pause");
@@ -111,7 +114,7 @@ export class Hud {
     rate.setAttribute("aria-pressed", String(speed > 1));
 
     const tower = slot === null ? undefined : state.towers.find((t) => t.slot === slot);
-    const key = slot === null ? `vague ${state.wave}` : tower ? `tour ${tower.id} ${tower.level} ${tower.target}` : `slot ${slot}`;
+    const key = slot === null ? `vague ${state.wave} ${state.phase === "choix"}` : tower ? `tour ${tower.id} ${tower.level} ${tower.target}` : `slot ${slot}`;
     if (key !== this.key) {
       // Seulement si l'on vient d'améliorer cette tour, pas si on l'ouvre.
       const upgraded = tower && this.key.startsWith(`tour ${tower.id} ${tower.level - 1} `);
@@ -142,7 +145,7 @@ export class Hud {
       const bonus = earlyBonus(content, state);
       const left = Math.ceil(state.prepTicks / TICKS_PER_SECOND);
       this.text("small", !ready ? "Les ennemis arrivent encore" : state.wave === 0 ? "Pose d'abord une ou deux tours"
-        : state.auto && state.phase === "preparation" ? "C'est parti" : `+${bonus} Gravats si tu lances maintenant${state.phase === "preparation" ? ` (départ dans ${left} s)` : ""}`, launch);
+        : state.prepTicks < 0 ? "Prends ton temps, elle n'attend que toi" : state.auto && state.phase === "preparation" ? "C'est parti" : `+${bonus} Gravats si tu lances maintenant${state.phase === "preparation" ? ` (départ dans ${left} s)` : ""}`, launch);
     }
     this.panel.querySelector('[data-do="auto"]')?.setAttribute("aria-pressed", String(state.auto));
     for (const card of this.panel.querySelectorAll<HTMLElement>("[data-tower]")) {
@@ -168,6 +171,8 @@ export class Hud {
 
   private waveHtml(): string {
     const next = this.content.waves[this.state.wave];
+    if (this.state.phase === "choix") return `<div><h2>Le chemin s'arrête là</h2><p>À toi de choisir la suite.</p></div><button class="btn go wide" data-do="choose">Choisir le prochain thème</button>`;
+    if (!next && this.state.run) return `<h2>Le boss du thème</h2><p>Repousse cette vague pour choisir la suite du chemin.</p>`;
     if (!next) return `<h2>Dernière vague</h2><p>Personne ne passe. Personne.</p>`;
     const counts = new Map<string, number>();
     for (const group of next.groups) counts.set(group.enemy, (counts.get(group.enemy) ?? 0) + group.count);

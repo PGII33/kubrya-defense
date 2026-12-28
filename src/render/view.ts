@@ -13,7 +13,8 @@ import { meshOf } from "./voxel";
 const FLY_HEIGHT = 0.45;
 const ROAD_Y = -0.25;
 const PAD_Y = 0.25;
-const MAX_BARS = 160;
+const MAX_BARS = 320;
+const MAX_PIPS = 260;
 const MAX_SHOTS = 128;
 const COLORS: Record<string, string[]> = {
   "theiere-2": ["#8f3560", "#efbf46", "#fff3d2"],
@@ -74,7 +75,7 @@ export class View {
   private sun = new DirectionalLight("#fff0d0", 2.6);
   private bars = new InstancedMesh(new BoxGeometry(1, 1, 0.01), new MeshBasicMaterial({ depthTest: false }), MAX_BARS);
   private shots = new InstancedMesh(new BoxGeometry(0.14, 0.14, 0.14), new MeshLambertMaterial({ emissive: "#333333" }), MAX_SHOTS);
-  private pips = new InstancedMesh(new BoxGeometry(0.12, 0.12, 0.12), new MeshLambertMaterial({ color: "#ffd24d", emissive: "#6b4a00" }), 80);
+  private pips = new InstancedMesh(new BoxGeometry(0.12, 0.12, 0.12), new MeshLambertMaterial({ color: "#ffd24d", emissive: "#6b4a00" }), MAX_PIPS);
   private range = new Mesh(new RingGeometry(0.965, 1, 72), new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.9, side: DoubleSide, depthTest: false }));
   private marker = new Mesh(new RingGeometry(0.62, 0.74, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: "#ffd24d", side: DoubleSide, depthTest: false }));
   private matrix = new Matrix4();
@@ -119,7 +120,7 @@ export class View {
   }
 
   /** Change de niveau : nouvelle île, plus aucun personnage. */
-  load(content: Content, theme: ThemeDef) {
+  load(content: Content, theme: ThemeDef, themes: ThemeDef[] = [theme]) {
     this.content = content;
     if (this.island) {
       this.world3d.remove(this.island);
@@ -128,7 +129,7 @@ export class View {
       this.island.dispose();
     }
     this.follow({ towers: [], enemies: [], allies: [] });
-    this.island = meshOf(bakeIsland(content.map, theme));
+    this.island = meshOf(bakeIsland(content.map, theme, themes));
     const origin = this.world(0, 0);
     this.island.position.set(origin.x - 0.125, 0, origin.z - 0.125);
     this.world3d.add(this.island);
@@ -136,6 +137,11 @@ export class View {
     this.core.position.copy(this.world(end.x, end.y));
     this.hemisphere.intensity = theme.light;
     this.sun.color.set(theme.sun);
+    // L'ombre couvre toute l'île, même agrandie.
+    const reach = Math.max(1, content.map.width / 12, content.map.height / 8);
+    this.sun.position.set(-5, 11, 6).multiplyScalar(reach);
+    Object.assign(this.sun.shadow.camera, { left: -9 * reach, right: 9 * reach, top: 8 * reach, bottom: -8 * reach, far: 30 * reach });
+    this.sun.shadow.camera.updateProjectionMatrix();
     this.effects.clear();
     this.coreHit = this.shake = 0;
   }

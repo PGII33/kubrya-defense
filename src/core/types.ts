@@ -1,3 +1,4 @@
+import type { Bonus } from "./factions";
 import type { Faction, Nature, Rarity, Role } from "./rules";
 
 export type TargetMode = "premier" | "solide" | "proche";
@@ -96,6 +97,8 @@ export interface MapDef {
   coreHp: number; startGravats: number; prepTime: number; earlyBonusPerSecond: number; sellRatio: number;
   path: [number, number][];
   slots: [number, number][];
+  /** Mode infini : chaque zone garde l'aspect de son thème. */
+  zones?: { theme: string; x: number; y: number; width: number; height: number }[];
 }
 export interface LevelDef {
   id: string; theme: string; name: string; story: string;
@@ -114,6 +117,8 @@ export interface ThemeDef {
   /** Couleur des lignes du menu, si le sol est trop clair pour du texte blanc. */
   card?: string;
   decor: "foret" | "grenier" | "recif" | "cuisine" | "foire"; sun: string; light: number;
+  /** Ce que ce thème apporte au mode infini. */
+  endless: { monsters: [string, string]; elites: [string, string]; boss: string; bonus: Bonus };
 }
 /** Tout ce que contient le jeu. */
 export interface Catalog {
@@ -170,11 +175,16 @@ export type GameEvent =
   | { type: "vol"; x: number; y: number; gain: number }
   | { type: "vague"; wave: number; bonus: number };
 
-export type Phase = "preparation" | "vague" | "victoire" | "defaite";
+/** choix : mode infini, le joueur doit choisir le prochain thème. */
+export type Phase = "preparation" | "vague" | "choix" | "victoire" | "defaite";
+/** Partie infinie : la carte et les vagues s'en déduisent entièrement. */
+export interface EndlessRun { seed: number; themes: string[] }
 /** État complet d'une partie : sérialisable en JSON. */
 export interface GameState {
   tick: number; rng: number; phase: Phase;
   team: TeamMember[];
+  /** Null hors du mode infini. */
+  run: EndlessRun | null;
   /** Nombre de vagues lancées. */
   wave: number;
   /** Pas restants avant le lancement automatique ; -1 : attend le joueur. */

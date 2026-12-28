@@ -27,7 +27,7 @@ const ticks = (seconds: number) => Math.round(seconds * TICKS_PER_SECOND);
 
 export function createGame(content: Content, team: TeamMember[], seed: number, auto = false): GameState {
   return {
-    auto,
+    auto, run: null,
     tick: 0, rng: seed | 0, phase: "preparation", team, wave: 0, prepTicks: -1,
     gravats: content.map.startGravats, coreHp: content.map.coreHp, kills: 0, nextId: 1,
     towers: [], enemies: [], projectiles: [], allies: [], spawnQueue: [], events: [],
@@ -65,7 +65,7 @@ export const canLaunch = (content: Content, state: GameState): boolean =>
 /** Gravats gagnés en lançant la prochaine vague maintenant. */
 export function earlyBonus(content: Content, state: GameState): number {
   if (state.wave === 0) return 0;
-  const seconds = state.phase === "vague" ? content.map.prepTime : state.prepTicks * DT;
+  const seconds = state.phase === "vague" ? content.map.prepTime : Math.max(0, state.prepTicks) * DT;
   return Math.floor(seconds * content.map.earlyBonusPerSecond);
 }
 
@@ -79,7 +79,7 @@ export function applyCommands(content: Content, previous: GameState, commands: C
 /** Avance la partie d'un pas de 1/30 s, sans modifier l'état reçu. */
 export function step(content: Content, previous: GameState, commands: Command[] = []): GameState {
   const state = applyCommands(content, previous, commands);
-  if (isOver(state)) return state;
+  if (isOver(state) || state.phase === "choix") return state;
   state.tick++;
   if (state.phase === "preparation") {
     if (state.prepTicks > 0) state.prepTicks--;
@@ -97,7 +97,7 @@ export function step(content: Content, previous: GameState, commands: Command[] 
   if (state.phase === "vague" && !state.enemies.length && !state.spawnQueue.length) {
     state.projectiles = [];
     state.allies = [];
-    state.phase = state.wave >= content.waves.length ? "victoire" : "preparation";
+    state.phase = state.wave < content.waves.length ? "preparation" : state.run ? "choix" : "victoire";
     state.prepTicks = ticks(content.map.prepTime);
   }
   return state;

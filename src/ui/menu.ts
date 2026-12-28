@@ -1,6 +1,7 @@
 import {
-  canEvolve, COPIES_TO_EVOLVE, evolve, EVOLVE_COLLE, gachaPool, gachaRates, isUnlocked, PITY, pull, PULL_COST, TEAM_SIZE, toggleTeam, type Gain, type Profile,
+  canEvolve, COPIES_TO_EVOLVE, ENDLESS_PAY, evolve, EVOLVE_COLLE, gachaPool, gachaRates, isUnlocked, PITY, pull, PULL_COST, TEAM_SIZE, toggleTeam, type Gain, type Profile,
 } from "../core/profile";
+import { BLOCK, ENDLESS, ENDLESS_AFTER } from "../core/endless";
 import { factionsOf, FACTION_STEPS } from "../core/factions";
 import { baseId, findLevel, HARD, isHard } from "../core/levels";
 import { levelsOf } from "../core/sim";
@@ -29,6 +30,7 @@ export class Menu {
       const { go, arg } = node.dataset;
       if (go === "tab") this.open(arg as Tab);
       else if (go === "level") this.levelSheet(this.catalog.levels.find((l) => l.id === arg)!);
+      else if (go === "endless") this.endlessSheet();
       else if (go === "unit") this.unitSheet(this.catalog.towers[arg!]!);
       else if (go === "pull") this.pull(Number(arg) as 1 | 10);
     });
@@ -61,13 +63,39 @@ export class Menu {
 
   // Histoire
   private story(): string {
-    return `<div class="themes">${this.catalog.themes.map((theme) => {
+    return `<div class="themes">${this.endlessCard()}${this.catalog.themes.map((theme) => {
       const levels = this.catalog.levels.filter((l) => l.theme === theme.id);
       const open = isUnlocked(this.catalog, this.profile, levels[0]!.id);
       return `<section class="theme" style="--sky:linear-gradient(${theme.sky.join(",")});--ground:${theme.card ?? theme.ground[0]};--soil:${theme.soil[0]}">
         <div class="band"><h2>${theme.name}</h2><p>${open ? theme.story : "Bats le boss précédent pour y monter."}</p></div>
         <ol>${levels.map((level) => this.levelRow(level)).join("")}</ol></section>`;
     }).join("")}</div><p class="version">Version ${__VERSION__}. Ta progression est gardée dans ce navigateur.</p>`;
+  }
+  private endlessCard(): string {
+    const open = ENDLESS_AFTER in this.profile.cleared;
+    const { endless } = this.profile;
+    return `<button class="endless" data-go="endless" aria-disabled="${!open}"><span class="what"><strong>Mode infini</strong>
+      <small>${open ? (endless ? `Record : ${endless} vagues` : "La carte grandit, les vagues aussi") : `Bats le boss du niveau ${ENDLESS_AFTER} pour l'ouvrir`}</small></span>
+      ${["machoire", "langue", "nez"].map((id) => `<img src="${this.faces[id]}" alt="" class="${open ? "" : "shadow"}" />`).join("")}</button>`;
+  }
+  private endlessSheet() {
+    const { endless } = this.profile;
+    openSheet(`<h1 id="screen-title">Mode infini</h1><p>Les morceaux du monde se recollent, Gloutombre aussi. Tiens le plus longtemps possible.</p>
+      <dl><dt>Ton record</dt><dd>${endless ? `${endless} vagues` : "Aucun"}</dd></dl>
+      <h2>Comment ça marche</h2><ul class="rules"><li>Toutes les ${BLOCK} vagues, un boss, puis tu choisis un thème parmi trois.</li>
+        <li>Sa zone s'ajoute <b>devant l'entrée du chemin</b> : ton Noyau et tes tours ne bougent pas. La carte s'agrandit cinq fois.</li>
+        <li>Chaque thème amène ses monstres, son boss et un bonus pour toutes tes tours.</li></ul>
+      <h2>Récompenses</h2><ul class="rules"><li>${ENDLESS_PAY.wave} Prismes par vague tenue, ${ENDLESS_PAY.boss} Prismes et 1 Colle par boss.</li>
+        <li>Un monstre capturé toutes les ${ENDLESS_PAY.step} vagues, parmi les thèmes traversés.</li>
+        <li>La première fois que tu tiens 10, 20, 30 vagues… : ${ENDLESS_PAY.stepPrismes} Prismes et ${ENDLESS_PAY.stepColle} Colle de plus.</li>
+        <li>Tu gardes tout, même si le Noyau tombe.</li></ul>
+      <h2>Ton équipe</h2><div class="team-line">${this.profile.team.map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
+      <div class="two stick"><button class="btn" data-id="team">Changer d'équipe</button><button class="btn go" data-id="play">Jouer</button></div>
+      <button class="btn flat" data-id="close">Fermer</button>`, {
+      play: () => { closeSheet(); this.actions.play(ENDLESS); },
+      team: () => { closeSheet(); this.open("tours"); },
+      close: closeSheet,
+    });
   }
   private foes(level: LevelDef): string[] {
     return [...new Set(level.waves.flatMap((w) => w.groups.map((g) => g.enemy)))];
