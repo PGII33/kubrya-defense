@@ -4,13 +4,13 @@
     "summary": "Tire sur un ennemi.",
     "base": [
       { "cost": 50, "range": 2.2, "cooldown": 0.8, "damage": 10 },
-      { "cost": 45, "range": 2.3, "cooldown": 0.8, "damage": 18 }
+      { "cost": 45, "range": 2.3, "cooldown": 0.8, "damage": 16 }
     ],
     "paths": [
       { "name": "Lance-pierre", "attack": "tir", "summary": "Le caillou rebondit d'un ennemi à l'autre.", "levels": [
-        { "cost": 80, "range": 2.5, "cooldown": 0.75, "damage": 27, "bounces": 1 },
-        { "cost": 140, "range": 2.6, "cooldown": 0.7, "damage": 44, "bounces": 1 },
-        { "cost": 220, "range": 2.8, "cooldown": 0.65, "damage": 66, "bounces": 2 }
+        { "cost": 80, "range": 2.5, "cooldown": 0.75, "damage": 24, "bounces": 1 },
+        { "cost": 140, "range": 2.6, "cooldown": 0.7, "damage": 40, "bounces": 1 },
+        { "cost": 220, "range": 2.8, "cooldown": 0.65, "damage": 59, "bounces": 2 }
       ] },
       { "name": "Tireur de comètes", "attack": "tir", "summary": "Des tirs lents qui explosent sur tout un groupe.", "levels": [
         { "cost": 200, "range": 2.5, "cooldown": 1.1, "damage": 68, "splash": 0.8 },
@@ -223,19 +223,19 @@
     "id": "boulon", "attack": "aucune", "max": 3, "groundOnly": false, "tag": "Gravats",
     "summary": "Produit des Gravats pendant les vagues.",
     "base": [
-      { "cost": 80, "range": 0, "cooldown": 5, "income": 6, "incomeEvery": 5 },
-      { "cost": 70, "range": 0, "cooldown": 5, "income": 11, "incomeEvery": 5 }
+      { "cost": 80, "range": 0, "cooldown": 5, "income": 3, "incomeEvery": 5 },
+      { "cost": 70, "range": 0, "cooldown": 5, "income": 6, "incomeEvery": 5 }
     ],
     "paths": [
       { "name": "Robot jardinier", "attack": "aucune", "summary": "La meilleure récolte possible.", "levels": [
-        { "cost": 120, "range": 0, "cooldown": 5, "income": 18, "incomeEvery": 5 },
-        { "cost": 190, "range": 0, "cooldown": 5, "income": 28, "incomeEvery": 5 },
-        { "cost": 300, "range": 0, "cooldown": 5, "income": 43, "incomeEvery": 5 }
+        { "cost": 120, "range": 0, "cooldown": 5, "income": 9, "incomeEvery": 5 },
+        { "cost": 190, "range": 0, "cooldown": 5, "income": 14, "incomeEvery": 5 },
+        { "cost": 300, "range": 0, "cooldown": 5, "income": 22, "incomeEvery": 5 }
       ] },
       { "name": "Canon tournesol", "attack": "tir", "summary": "Récolte encore mieux, et tire des graines.", "levels": [
-        { "cost": 300, "range": 2.3, "cooldown": 0.8, "damage": 45, "income": 20, "incomeEvery": 5 },
-        { "cost": 480, "range": 2.5, "cooldown": 0.75, "damage": 77, "income": 32, "incomeEvery": 5 },
-        { "cost": 750, "range": 2.7, "cooldown": 0.7, "damage": 125, "income": 50, "incomeEvery": 5 }
+        { "cost": 300, "range": 2.3, "cooldown": 0.8, "damage": 45, "income": 10, "incomeEvery": 5 },
+        { "cost": 480, "range": 2.5, "cooldown": 0.75, "damage": 77, "income": 16, "incomeEvery": 5 },
+        { "cost": 750, "range": 2.7, "cooldown": 0.7, "damage": 125, "income": 25, "incomeEvery": 5 }
       ] }
     ]
   },

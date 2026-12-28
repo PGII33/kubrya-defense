@@ -20,6 +20,10 @@ export const POWER: Record<Rarity, { cost: number; strength: number }> = {
   grave: { cost: 100, strength: 1.25 }, runique: { cost: 125, strength: 1.5 }, primordial: { cost: 150, strength: 2 },
 };
 
+/** Gravats reçus en lançant une vague, quelle que soit l'équipe. La première n'en donne pas : la carte fournit déjà ceux du départ. */
+export const WAVE_INCOME = { base: 20, step: 12 } as const;
+export const waveIncome = (wave: number): number => (wave < 2 ? 0 : WAVE_INCOME.base + WAVE_INCOME.step * wave);
+
 /** Taux réels : une rareté sans personnage est retirée, et le reste ramené à 100 %. */
 export function activeRates(available: Iterable<Rarity>): { rarity: Rarity; rate: number }[] {
   const present = new Set(available);

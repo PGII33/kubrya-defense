@@ -66,8 +66,8 @@ describe("données", () => {
     for (const level of CATALOG.levels) {
       const hard = contentOf(`${level.id}+`);
       expect(hard.waves.at(-1)!.hp).toBeGreaterThan(level.waves.at(-1)!.hp);
-      for (const wave of hard.waves) for (const group of wave.groups) expect(CATALOG.enemies[group.enemy]).toBeDefined();
-      expect(contentOf(level.id).waves).toEqual(level.waves);
+      for (const wave of hard.waves) for (const group of wave.groups) expect(hard.enemies[group.enemy]).toBeDefined();
+      expect(contentOf(level.id).waves.map((w) => w.hp)).toEqual(level.waves.map((w) => w.hp));
     }
   });
   it("chaque thème a quatre niveaux, de mieux en mieux payés", () => {

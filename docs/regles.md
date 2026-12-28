@@ -22,6 +22,21 @@
 - La première attend le joueur. Ensuite, la suivante part 12 s après la fin de la précédente, ou plus tôt contre des Gravats.
 - **Auto** : la suivante part 1 s après la victoire, bonus de Gravats compris. Le choix est gardé d'une partie à l'autre.
 
+- **Revenu** : lancer une vague rapporte 20 Gravats, plus 12 par numéro de vague (`waveIncome`). La première ne rapporte rien. Le même pour toutes les équipes.
+
+### Vagues spéciales
+Décrites dans `data/vagues-speciales.json`, placées dans `data/levels.json` avec `special`. Une ou deux par niveau à partir du 1-4, jamais avec un boss.
+Tous les ennemis de la vague changent, élites comprises, et rapportent 25 % de Gravats en plus. Un anneau de couleur les signale.
+- **Cuirassée** : chaque coup est amorti, moitié moins pour une élite. Frapper fort ou brûler.
+- **Ruée** : 40 % plus rapides, 10 % moins solides.
+- **Savonneuse** : ni ralentis, ni figés, ni repoussés.
+- **Trempée** : insensibles aux brûlures, 15 % plus solides.
+
+En mode infini, une vague spéciale précède chaque boss à partir de la vague 9. Le défi du jour en a deux.
+
+### À prévoir
+La fiche d'un niveau liste ses dangers et les membres de l'équipe qui savent y répondre (`src/core/threats.ts`). On les juge à leur niveau 3, évolution comprise. C'est un conseil, pas une règle.
+
 ## Mode infini
 S'ouvre après le niveau 1-4 (`src/core/endless.ts`). La carte et les vagues se déduisent de la graine et des thèmes choisis.
 - Toutes les 5 vagues, un boss, puis un choix parmi trois thèmes. Le temps s'arrête pendant le choix.
@@ -52,7 +67,7 @@ Le tirage vient de la graine. Une relique déjà prise, ou sans effet possible s
 ## Défi du jour
 S'ouvre après le niveau 1-4 (`src/core/daily.ts`, règles dans `data/regles-defi.json`). Tout se déduit du jour : même défi et même hasard pour tous, sans serveur.
 - La carte d'un des 20 niveaux, 10 vagues de deux thèmes avec leurs boss, et une règle. Deux jours de suite n'ont jamais la même.
-- Ennemis 1,5 fois plus solides qu'au début du mode infini. Un robot gagne environ un jour sur deux avec l'équipe de départ, quatre sur cinq avec une équipe complète.
+- Ennemis 1,6 fois plus solides qu'au début du mode infini. Un robot gagne environ un jour sur trois avec l'équipe de départ, sept sur dix avec une équipe complète.
 - Première victoire du jour : 290 Prismes et 2 Colle. Ensuite : 40 Prismes. Une défaite rapporte jusqu'à 60 % de ces 40 Prismes et n'empêche pas de réessayer.
 - Le jour change à minuit UTC, soit 1 h du matin en France l'hiver et 2 h l'été.
 - Le meilleur Noyau du jour est enregistré, en vue du classement.
@@ -140,4 +155,4 @@ Une vague de l'Histoire rapporte 70 points au plus : à partir de Poli, il en fa
 - Deux soigneurs ennemis ne se cumulent pas.
 - Grille-pain : insensible aux brûlures. Cocotte-minute : accélère sous la moitié de sa vie. Ourson : se relève une fois. Boule à neige : ni ralentie, ni figée, ni repoussée.
 
-Les nombres sont des points de départ, à régler en jouant. `tests/balance.test.ts` vérifie que chaque niveau reste gagnable avec l'équipe de départ, et en Indigeste avec une équipe évoluée.
+Les nombres sont des points de départ, à régler en jouant. `tests/balance.test.ts` vérifie que chaque niveau reste gagnable avec l'équipe de départ, sans Boulon avec des monstres capturés, et en Indigeste avec une équipe évoluée.

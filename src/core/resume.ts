@@ -60,7 +60,7 @@ export function parseRun(catalog: Catalog, text: string | null): { content: Cont
       && Number.isInteger(state.wave) && state.wave >= 1 && state.wave <= content.waves.length && state.coreHp > 0
       && slots.size === state.towers.length
       && state.towers.every((t) => team.some((m) => m.id === t.type) && t.slot in content.map.slots && [0, 1, 2, 3, 4].includes(t.level) && !!catalog.towers[t.type]!.paths[t.path])
-      && [...state.enemies.map((e) => e.type), ...state.spawnQueue.map((s) => s.enemy)].every((id) => Object.hasOwn(catalog.enemies, id));
+      && [...state.enemies.map((e) => e.type), ...state.spawnQueue.map((s) => s.enemy)].every((id) => Object.hasOwn(content.enemies, id));
     return sound ? { content, state } : null;
   } catch {
     return null;

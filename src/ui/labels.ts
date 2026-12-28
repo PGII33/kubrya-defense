@@ -1,7 +1,8 @@
 import { FACTION_BONUS, type BonusFaction } from "../core/factions";
 import { BEATS, type Faction, type Nature, type Rarity, type Role } from "../core/rules";
 import { powerOf, type AuraKind } from "../core/sim";
-import type { AttackKind, Source, TowerDef, TowerLevel } from "../core/types";
+import type { ThreatId } from "../core/threats";
+import type { AttackKind, Source, SpecialId, TowerDef, TowerLevel } from "../core/types";
 
 export const RARITY: Record<Rarity, string> = { brut: "Brut", taille: "Taillé", poli: "Poli", grave: "Gravé", runique: "Runique", primordial: "Primordial" };
 export const NATURE: Record<Nature, string> = { vif: "Vif", dense: "Dense", creux: "Creux" };
@@ -12,6 +13,16 @@ export const FACTION: Record<Faction, string> = {
 const SOURCE: Record<Source, string> = { depart: "Départ", histoire: "Histoire", gacha: "Gacha", epreuve: "Épreuve" };
 export const hint = (sources: Source[]): string => sources.map((s) => SOURCE[s]).join(", ");
 export const strongAgainst = (nature: Nature): string => `${NATURE[nature]}, fort contre ${NATURE[BEATS[nature]]}`;
+
+/** Dangers à prévoir. Ceux des vagues spéciales sont décrits dans data/. */
+export const THREAT: Record<Exclude<ThreatId, SpecialId>, [string, string]> = {
+  volants: ["Volants", "Les effets au sol passent dessous."],
+  blindes: ["Blindés", "Chaque coup est amorti. Frappe fort, ou brûle."],
+  ignifuges: ["Ignifugés", "Les brûlures ne leur font rien."],
+  froids: ["Insensibles au froid", "Ni ralentis, ni figés, ni repoussés."],
+  soigneurs: ["Soigneurs", "Ils soignent leurs voisins. Frappe tout le groupe."],
+  foule: ["Foule", "Ils arrivent par dizaines. Vise en zone."],
+};
 
 export const AURA: Record<AuraKind, string> = { boost: "Dégâts", haste: "Vitesse", reach: "Portée" };
 

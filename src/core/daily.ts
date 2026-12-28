@@ -1,6 +1,7 @@
 import { wavesOf } from "./endless";
 import { FACTION_BONUS, withFactions, type BonusFaction } from "./factions";
 import { nextRandom } from "./rng";
+import { withSpecials } from "./specials";
 import type { Catalog, Content, DailyRuleId, EnemyDef, LevelDef, TeamMember, TowerDef, TowerLevel, WaveDef } from "./types";
 
 /** Identifiant du mode, à la place d'un numéro de niveau. */
@@ -9,7 +10,7 @@ export const DAILY = "defi";
 export const DAILY_AFTER = "1-4";
 export const DAY = 86_400_000;
 /** Solidité des ennemis par rapport au début du mode infini. */
-const HARDER = 1.5;
+const HARDER = 1.6;
 /** Une carte, des ennemis et une règle qui se déduisent du jour : les mêmes pour tous, sans serveur. */
 export interface Daily { day: number; level: LevelDef; rule: DailyRuleId; faction: BonusFaction | null }
 
@@ -28,11 +29,13 @@ export function dailyOf(catalog: Catalog, day: number): Daily {
   const shift = Math.floor(day / rules.length) % (rules.length - 1) + 1;
   const rule = rules[((day % rules.length) * shift) % rules.length]!;
   const faction = pick(Object.keys(FACTION_BONUS) as BonusFaction[]);
+  // Une vague spéciale dans chaque moitié, jamais avec un boss.
+  const special = [pick(catalog.specials).id, pick(catalog.specials).id];
   return {
     day, rule, faction: rule === "vedette" ? faction : null,
     level: {
       id: DAILY, theme: place.theme, name: "Défi du jour", story: "", prismes: 40, emblem: second.endless.boss, drops: [],
-      map: { ...place.map, startGravats: 220 }, waves: [...wavesOf(catalog, first, undefined, 0), ...wavesOf(catalog, second, first, 1)].map((w) => ({ ...w, hp: round(w.hp * HARDER) })),
+      map: { ...place.map, startGravats: 220 }, waves: [...wavesOf(catalog, first, undefined, 0), ...wavesOf(catalog, second, first, 1)].map((w, i) => ({ ...w, hp: round(w.hp * HARDER), ...(i % 5 === 3 && { special: special[Math.floor(i / 5)]! }) })),
     },
   };
 }
@@ -61,4 +64,4 @@ function applyRule(content: Content, { rule, faction }: Daily): Content {
 }
 
 export const dailyContent = (catalog: Catalog, daily: Daily, team: TeamMember[]): Content =>
-  withFactions(applyRule({ towers: catalog.towers, enemies: catalog.enemies, waves: daily.level.waves, map: daily.level.map }, daily), team);
+  withSpecials(catalog, withFactions(applyRule({ towers: catalog.towers, enemies: catalog.enemies, waves: daily.level.waves, map: daily.level.map }, daily), team));

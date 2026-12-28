@@ -2,6 +2,7 @@ import {
   Box3, BoxGeometry, Color, ConeGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
   MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, RingGeometry, Scene, Vector3, WebGLRenderer,
 } from "three";
+import { CATALOG } from "../content";
 import { pathLength, pointAt } from "../core/path";
 import { attackOf, AURAS, auraOn, BRANCH_LEVEL, enemyPosition, rangeOf, type AuraKind } from "../core/sim";
 import type { Content, Enemy, GameEvent, GameState, PowerDef, ThemeDef, Tower, TowerLevel } from "../core/types";
@@ -64,6 +65,8 @@ const SHOTS: Record<string, string[]> = {
 /** Une couleur par genre de bonus, la même que dans le panneau (style.css). */
 const AURA_COLORS: Record<AuraKind, string> = { boost: "#ff7a66", haste: "#ffd24d", reach: "#6ff0e4" };
 const MAX_ARROWS = 150;
+const MAX_HALOS = 160;
+const HALO_COLORS = Object.fromEntries(CATALOG.specials.map((s) => [s.id, s.color]));
 /** Une déferlante : la crête, puis deux vagues qui la suivent. Recul en cases et taille. */
 const CRESTS = [[0, 1], [0.75, 0.8], [1.4, 0.6]] as const;
 const TIDE = ["#5fc4e4", "#8fe0f2", "#ffffff"];
@@ -109,6 +112,8 @@ export class View {
   private pips = new InstancedMesh(new BoxGeometry(0.12, 0.12, 0.12), new MeshLambertMaterial({ color: "#ffd24d", emissive: "#6b4a00" }), MAX_PIPS);
   /** Une flèche au-dessus d'une tour par bonus reçu. */
   private arrows = new InstancedMesh(new ConeGeometry(0.13, 0.22, 4), new MeshBasicMaterial({ depthTest: false, transparent: true }), MAX_ARROWS);
+  /** Anneau au sol sous les ennemis d'une vague spéciale, de la couleur de la vague. */
+  private halos = new InstancedMesh(new RingGeometry(0.27, 0.38, 4, 1).rotateX(-Math.PI / 2), new MeshBasicMaterial({ side: DoubleSide }), MAX_HALOS);
   private links = Array.from({ length: 12 }, () => new Mesh(new RingGeometry(0.56, 0.66, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: "#7ed957", side: DoubleSide, depthTest: false })));
   private range = new Mesh(new RingGeometry(0.965, 1, 72), new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.9, side: DoubleSide, depthTest: false }));
   private marker = new Mesh(new RingGeometry(0.62, 0.74, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: "#ffd24d", side: DoubleSide, depthTest: false }));
@@ -135,7 +140,7 @@ export class View {
 
     this.scene.add(this.core);
 
-    for (const mesh of [this.bars, this.shots, this.beams, this.pips, this.arrows]) {
+    for (const mesh of [this.bars, this.shots, this.beams, this.pips, this.arrows, this.halos]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false;
       mesh.count = 0;
@@ -145,6 +150,7 @@ export class View {
     for (let i = 0; i < MAX_BEAMS; i++) this.beams.setColorAt(i, new Color("#ffffff"));
     for (let i = 0; i < MAX_BARS; i++) this.bars.setColorAt(i, new Color("#ffffff"));
     for (let i = 0; i < MAX_ARROWS; i++) this.arrows.setColorAt(i, new Color("#ffffff"));
+    for (let i = 0; i < MAX_HALOS; i++) this.halos.setColorAt(i, new Color("#ffffff"));
     this.bars.renderOrder = this.arrows.renderOrder = 5;
     for (const mesh of [this.range, this.marker, ...this.links]) {
       mesh.rotation.x = -Math.PI / 2;
@@ -510,6 +516,7 @@ export class View {
     const before = new Map(previous.enemies.map((e) => [e.id, e]));
     const positions = new Map<number, Vector3>();
     let bar = 0;
+    let halo = 0;
 
     for (const enemy of state.enemies) {
       const actor = this.enemies.get(enemy.id)!;
@@ -525,7 +532,17 @@ export class View {
       this.pose(actor, enemy, dist, Math.atan2(at.dx, at.dy), dt, moving);
       this.roots.get(enemy.id)?.group.position.copy(position).setY(ROAD_Y);
       bar = this.bar(enemy, position, bar);
+      const { special, coreDamage } = this.content.enemies[enemy.type]!;
+      if (special && halo < MAX_HALOS) {
+        const size = coreDamage > 1 ? 1.5 : 1;
+        this.matrix.makeRotationY(this.time * 1.5 + enemy.id).scale(new Vector3(size, 1, size)).setPosition(position.x, ROAD_Y + 0.03, position.z);
+        this.halos.setMatrixAt(halo, this.matrix);
+        this.halos.setColorAt(halo++, TINT.set(HALO_COLORS[special]!));
+      }
     }
+    this.halos.count = halo;
+    this.halos.instanceMatrix.needsUpdate = true;
+    this.halos.instanceColor!.needsUpdate = true;
     this.bars.count = bar;
     this.bars.instanceMatrix.needsUpdate = true;
     this.bars.instanceColor!.needsUpdate = true;
@@ -654,44 +671,46 @@ export class View {
     const turn = Math.atan2(Math.sin(heading - actor.group.rotation.y), Math.cos(heading - actor.group.rotation.y));
     actor.group.rotation.y += actor.level ? turn * Math.min(1, dt * 10) : turn;
     actor.level = 1;
-    if (enemy.type === "machoire") {
+    // Une variante de vague spéciale bouge comme son modèle.
+    const kind = this.content.enemies[enemy.type]!.id;
+    if (kind === "machoire") {
       const open = moving ? 0.5 + Math.sin(this.time * 4) * 0.5 : 0.5;
       const gape = Math.max(open * 0.16, Math.sin(actor.action * Math.PI) * 0.75);
       actor.parts[1]!.position.y = 0.72 + gape * 0.55;
       actor.parts[1]!.rotation.x = -gape * 0.5;
-    } else if (enemy.type === "oeil") {
+    } else if (kind === "oeil") {
       // Paupière ouverte : repliée derrière l'œil. Fermée : elle couvre tout l'avant.
       const goal = enemy.shieldTicks > 0 ? 0 : -2 - Math.sin(this.time * 2) * 0.05;
       actor.parts[1]!.rotation.x += (goal - actor.parts[1]!.rotation.x) * Math.min(1, dt * 14);
       actor.group.rotation.z = Math.sin(dist * 5) * 0.07;
-    } else if (enemy.type === "main") {
+    } else if (kind === "main") {
       // Elle se dandine, puis s'abat à plat en frappant.
       actor.group.position.y += Math.abs(Math.sin(dist * 7)) * 0.1 + Math.sin(actor.action * Math.PI) * 0.4;
       actor.group.rotation.z = Math.sin(dist * 7) * 0.07;
       actor.group.rotation.x = Math.sin(actor.action * Math.PI) * 0.9;
-    } else if (enemy.type === "langue") {
+    } else if (kind === "langue") {
       // Elle s'étire et se tasse en avançant, puis se jette en avant pour lécher.
       const lick = Math.sin(actor.action * Math.PI);
       const wave = Math.sin(dist * 6) * 0.07;
       actor.group.scale.set(1 - wave, 1 + wave, 1 + lick * 0.35);
       actor.group.rotation.x = lick * 0.7;
-    } else if (enemy.type === "capitaine") {
+    } else if (kind === "capitaine") {
       // Pas lourds, puis l'ancre qui s'abat.
       actor.group.position.y += Math.abs(Math.sin(dist * 5)) * 0.08;
       actor.group.rotation.z = Math.sin(dist * 5) * 0.08;
       actor.group.rotation.x = Math.sin(actor.action * Math.PI) * 0.6;
-    } else if (enemy.type === "nez") {
+    } else if (kind === "nez") {
       // Il inspire en gonflant, puis éternue.
       const swell = enemy.stunIn < 30 ? (30 - Math.max(0, enemy.stunIn)) / 30 : 0;
       actor.group.scale.setScalar(1 + swell * 0.16);
       actor.group.rotation.x = -swell * 0.35 + Math.sin(actor.action * Math.PI) * 0.8;
       actor.group.rotation.z = Math.sin(dist * 6) * 0.06;
-    } else if (enemy.type === "cocotte" || enemy.type === "autocuiseur") {
+    } else if (kind === "cocotte" || kind === "autocuiseur") {
       // Sous pression, elle tremble.
       const angry = enemy.hp <= enemy.maxHp / 2;
       actor.group.rotation.z = angry && moving ? Math.sin(this.time * 45 + enemy.id) * 0.09 : Math.sin(dist * 9 + enemy.id) * 0.09;
       if (angry && moving && Math.random() < dt * 9) this.effects.burst(actor.group.position.x, 0.75, actor.group.position.z, ["#ffffff", "#dfe5ec"], 2, 0.9, 0.09);
-    } else if (enemy.type === "chaussette" || enemy.type === "botte") {
+    } else if (kind === "chaussette" || kind === "botte") {
       actor.group.position.y += Math.abs(Math.sin(dist * 5 + enemy.id)) * 0.2;
       actor.group.rotation.x = Math.sin(dist * 10 + enemy.id * 2) * 0.12;
     } else actor.group.rotation.z = Math.sin(dist * 9 + enemy.id) * 0.11;
