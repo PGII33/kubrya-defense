@@ -1,5 +1,6 @@
 import "@fontsource/lilita-one/latin-400.css";
 import "./ui/style.css";
+import { refreshIfOutdated, startApp } from "./app";
 import { CATALOG, contentOf } from "./content";
 import { chooseTheme, createEndless, ENDLESS } from "./core/endless";
 import { isUnlocked, settle, settleEndless, teamOf, type Profile, type Reward } from "./core/profile";
@@ -101,6 +102,7 @@ function start(game: Pick<Match, "id" | "content" | "state">, themes: string[], 
 
 function openMenu(tab?: "histoire" | "tours" | "invocation") {
   match = null;
+  refreshIfOutdated();
   closeSheet();
   app.hidden = true;
   floats.replaceChildren();
@@ -285,6 +287,7 @@ function frame(now: number) {
   if (!paused && view.adapt(real)) reframe();
 }
 openMenu("histoire");
+startApp(() => { if (!match) menu.refresh(); }, () => !match && document.querySelector<HTMLElement>("#screen")!.hidden && !document.querySelector(".ceremony"));
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV) {

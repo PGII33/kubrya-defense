@@ -7,6 +7,17 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
+## 0.4.0 (28 décembre 2026)
+- Bouton « Auto » : la vague suivante part seule dès que la précédente est vaincue.
+- Quatrième thème, les Cuisines du volcan : 4 niveaux, le Grille-pain furieux, la Cocotte-minute et un nouveau boss, la Langue.
+- Cinquième thème, la Foire gelée : 4 niveaux, l'Ourson recousu, la Boule à neige et un nouveau boss, le Nez.
+- Six personnages de plus, dont la Petite Langue (Taillé) et le Petit Nez (Poli).
+- Mode infini : toutes les 5 vagues, un boss, puis une zone au choix parmi trois thèmes agrandit la carte.
+- Tutoriel guidé dans le premier thème et dans les menus. On peut le passer et le revoir.
+- Animations d'invocation (x1 et x10) et d'évolution. Un appui les passe.
+- Bonus entre tours visibles : flèches au-dessus des tours aidées, source et valeurs réelles dans le panneau.
+- Jeu installable, jouable hors ligne, mis à jour tout seul.
+
 ## 0.3.0 (27 décembre 2026)
 - Correction : « Revendre » est en haut du panneau, loin d'« Améliorer », et demande une confirmation. Le choix de branche ignore les appuis trop rapides.
 - Vitesse x1, x2, x3 et x4.

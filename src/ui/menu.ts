@@ -1,6 +1,7 @@
 import {
   canEvolve, COPIES_TO_EVOLVE, ENDLESS_PAY, evolve, EVOLVE_COLLE, gachaPool, gachaRates, isUnlocked, PITY, pull, PULL_COST, TEAM_SIZE, toggleTeam, type Gain, type Profile,
 } from "../core/profile";
+import { install, installMode } from "../app";
 import { BLOCK, ENDLESS, ENDLESS_AFTER } from "../core/endless";
 import { factionsOf, FACTION_STEPS } from "../core/factions";
 import { baseId, findLevel, HARD, isHard } from "../core/levels";
@@ -35,6 +36,7 @@ export class Menu {
       const { go, arg } = node.dataset;
       if (go === "tab") this.open(arg as Tab);
       else if (go === "level") this.levelSheet(this.catalog.levels.find((l) => l.id === arg)!);
+      else if (go === "install") void install().then(() => this.refresh());
       else if (go === "tutorial") this.actions.tutorial();
       else if (go === "endless") this.endlessSheet();
       else if (go === "unit") this.unitSheet(this.catalog.towers[arg!]!);
@@ -50,6 +52,10 @@ export class Menu {
   /** La progression a changé ailleurs, sans rien à redessiner. */
   sync(profile: Profile) {
     this.profile = profile;
+  }
+  /** Redessine l'onglet, si les menus sont affichés. */
+  refresh() {
+    if (!this.root.hidden) this.open(this.tab);
   }
   get current(): string {
     return this.tab;
@@ -82,7 +88,12 @@ export class Menu {
       return `<section class="theme" style="--sky:linear-gradient(${theme.sky.join(",")});--ground:${theme.card ?? theme.ground[0]};--soil:${theme.soil[0]}">
         <div class="band"><h2>${theme.name}</h2><p>${open ? theme.story : "Bats le boss précédent pour y monter."}</p></div>
         <ol>${levels.map((level) => this.levelRow(level)).join("")}</ol></section>`;
-    }).join("")}</div><p class="version"><button class="btn flat" data-go="tutorial">Revoir le tutoriel</button><br />Version ${__VERSION__}. Ta progression est gardée dans ce navigateur.</p>`;
+    }).join("")}</div>${this.installHtml()}<p class="version"><button class="btn flat" data-go="tutorial">Revoir le tutoriel</button><br />Version ${__VERSION__}. Ta progression est gardée dans ce navigateur.</p>`;
+  }
+  private installHtml(): string {
+    const mode = installMode();
+    if (mode === "bouton") return `<p class="version"><button class="btn go" data-go="install">Installer le jeu<small>Il se met à jour tout seul</small></button></p>`;
+    return mode === "apple" ? `<p class="version">Pour installer le jeu : ouvre-le dans Safari, touche Partager, puis « Sur l'écran d'accueil ».</p>` : "";
   }
   private endlessCard(): string {
     const open = ENDLESS_AFTER in this.profile.cleared;

@@ -18,6 +18,27 @@
 - **Indigeste** : version difficile d'un niveau déjà gagné. Ennemis plus solides, élites en renfort, 60 % de Gravats de départ en plus,
   80 % de Prismes en plus et deux fois plus de chances d'avoir de la Colle. Pensée pour des personnages évolués (`src/core/levels.ts`).
 
+## Vagues
+- La première attend le joueur. Ensuite, la suivante part 12 s après la fin de la précédente, ou plus tôt contre des Gravats.
+- **Auto** : la suivante part 1 s après la victoire, bonus de Gravats compris. Le choix est gardé d'une partie à l'autre.
+
+## Mode infini
+S'ouvre après le niveau 1-4 (`src/core/endless.ts`). La carte et les vagues se déduisent de la graine et des thèmes choisis.
+- Toutes les 5 vagues, un boss, puis un choix parmi trois thèmes. Le temps s'arrête pendant le choix.
+- La zone choisie s'ajoute **devant l'entrée du chemin** : le Noyau et les tours posées ne bougent pas. Aucun autre bonus.
+- Le thème choisi fournit les 5 vagues suivantes : ses deux monstres, ses élites et son boss.
+- 6 zones au plus, pour rester lisible sur un téléphone. Ensuite, on choisit seulement qui attaque.
+- Les ennemis sont 22 % plus solides à chaque vague : la partie finit toujours.
+- Gains, gardés même en cas de défaite ou d'arrêt : 8 Prismes par vague tenue, 25 Prismes et 1 Colle par boss, un monstre capturé toutes les 10 vagues.
+- Paliers aux vagues 10, 20, 30… : le boss vient avec ses élites. Le premier passage donne 150 Prismes et 2 Colle de plus.
+
+## Bonus entre tours
+Loupiote et Maestro aident les tours dans leur cercle, jamais une autre tour de soutien.
+- **Même genre : pas de cumul**, le meilleur compte. Si A et C augmentent les dégâts de B, B ne reçoit que le plus fort.
+- **Genres différents : cumul.** Dégâts, vitesse et portée peuvent venir de trois tours.
+- La vitesse n'accélère pas la production de Gravats. Elle accélère les coups, donc aussi les vols de la Petite Main.
+- Une tour de soutien assommée n'aide plus personne.
+
 ## Bonus de faction
 Calculés sur l'équipe avant la partie (`src/core/factions.ts`). Pip compte dans toute faction déjà présente.
 
@@ -59,6 +80,7 @@ Calculés sur l'équipe avant la partie (`src/core/factions.ts`). Pip compte dan
 - Un personnage manquant apparaît en ombre, avec un indice : Histoire, Gacha ou les deux.
 - Pip, Mousso et Boulon sont donnés au départ.
 - Après un gel ou un recul, un ennemi y résiste 2,5 s. Un coup sur un Bocal est amorti, pas les brûlures.
-- Deux auras du même genre ou deux soigneurs ne se cumulent pas.
+- Deux soigneurs ennemis ne se cumulent pas.
+- Grille-pain : insensible aux brûlures. Cocotte-minute : accélère sous la moitié de sa vie. Ourson : se relève une fois. Boule à neige : ni ralentie, ni figée, ni repoussée.
 
 Les nombres sont des points de départ, à régler en jouant. `tests/balance.test.ts` vérifie que chaque niveau reste gagnable avec l'équipe de départ, et en Indigeste avec une équipe évoluée.

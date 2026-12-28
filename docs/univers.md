@@ -36,6 +36,12 @@ L'évolution débloque la seconde branche d'améliorations (voir `regles.md`). L
 | Chandelle | Bibelots | Brut | Veilleuse : brûle longtemps | Grand chandelier : 5 flammes |
 | Bocal | Bibelots | Brut | Jet d'eau : ralentit | Aquarium : vague glacée de zone |
 | Botte trouée | Bibelots | Brut | Semelle de plomb : gros coup | Cuissarde : piétine tout autour |
+| Grille-pain furieux | Bibelots | Brut | Bien doré : deux grosses tartines | Carbonisateur : tartines explosives |
+| Cocotte-minute | Bibelots | Brut | Sous pression : vapeur tout autour | Autocuiseur : vapeur qui brûle |
+| Ourson recousu | Bibelots | Brut | Câlin serré : fige un ennemi | Ours de foire : fige la zone |
+| Boule à neige | Bibelots | Brut | Flocons : ralentit loin | Grande tempête : ralentit et blesse |
+| Petite Langue | Morceaux | Taillé | Fine bouche : englue et fragilise | Grande lampée : toute la zone |
+| Petit Nez | Morceaux | Poli | Atchoum : repousse | Grand rhume : repousse et fragilise |
 | Petite Mâchoire | Morceaux | Taillé | Croqueuse : morsure énorme | Gueule béante : avale et fige |
 | Loupiote | Abyssaires | Taillé | Falot : portée des voisines | Grande baudroie : portée et dégâts |
 | Dame Ronce | Sylvemousse | Poli | Églantier : poison à rebonds | Reine des ronces : trois épines |
@@ -58,5 +64,7 @@ Les rangs affichés sur les planches de `references/` datent d'avant cette éche
 | 1. L'Île mal mâchée (tuto) | Théières, chaussettes, Ébouillanteuse | La Mâchoire : mord les tours, recrache des chaussettes |
 | 2. Le Grenier des orages | Parapluies volants, chandelles qui soignent, Ouragan | L'Œil : hypnotise la meilleure tour, ferme la paupière |
 | 3. La Mer sans fond | Bocaux blindés, bottes pleines de chaussettes, Aquarium, Cuissarde | La Main : assomme les tours, vole des Gravats, sème des bottes |
+| 4. Les Cuisines du volcan | Grille-pain ignifugés, cocottes sous pression, Carbonisateur, Autocuiseur | La Langue : lèche deux tours et se soigne |
+| 5. La Foire gelée | Oursons qui se relèvent, boules à neige, Ours de foire, Grande tempête | Le Nez : son éternuement assomme quatre tours |
 
 Chaque boss est un morceau de Gloutombre. Le boss final du jeu sera Gloutombre lui-même, une fois ses morceaux vaincus.
