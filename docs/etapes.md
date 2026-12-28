@@ -13,9 +13,10 @@
    Complétée en 0.10.0 : trois personnages au gacha, bonus de faction à 4 pour tous, épreuve de Mémé Armoire.
    Complétée en 0.11.0 : sixième thème et chemins changeants.
    Complétée en 0.12.0 : septième thème, double entrée, épreuve du Chef de gare.
+   Complétée en 0.13.0 : huitième thème, Gloutombre, fin de l'Histoire, épreuve de Petit Gloutombre.
 3. **Coop** de 2 à 4 joueurs : serveur Node.js, reconnexion. Colyseus ou simple envoi des commandes : à décider avant de commencer.
 4. **Comptes** : PostgreSQL, progression et tirages vérifiés par le serveur, reprise de la sauvegarde locale.
-5. **Contenu** : trois thèmes jusqu'à la fin de l'Histoire, autres personnages et gardiens, équilibrage.
+5. **Contenu** : l'Histoire est complète depuis la 0.13.0. Reste : autres personnages et gardiens, équilibrage.
 
 L'ordre réel, version par version, est dans le planning plus bas : une partie du contenu passe avant la coop.
 
@@ -53,27 +54,27 @@ Ordre décidé par Micky le 28 décembre 2026 : on finit l'Histoire, puis tout l
 | 0.10.0 | Fait. **Factions complètes** : 3 personnages au gacha, épreuve de Mémé Armoire |
 | 0.11.0 | Fait. **Thème 6**, 2 personnages au gacha |
 | 0.12.0 | Fait. **Thème 7**, 2 personnages au gacha, épreuve du Chef de gare |
-| 0.13.0 | **Thème 8 et fin de l'Histoire**, 2 personnages au gacha, épreuve de Petit Gloutombre |
-| — | Essai avec 3 ou 4 amis, puis corrections |
+| 0.13.0 | Fait. **Thème 8 et fin de l'Histoire**, 2 personnages au gacha, épreuve de Petit Gloutombre |
+| — | **Prochaine étape** : essai avec 3 ou 4 amis, puis corrections |
 | 0.14.0 | **Classement** du défi du jour entre amis, puis **duel** |
 | 0.15.0 | **Coop** de 2 à 4 joueurs |
 | 1.0.0 | **Comptes** : progression et tirages vérifiés par le serveur, équilibrage final |
 
 ### Thèmes de l'Histoire
 Quatre niveaux chacun, plus leur version Indigeste. Chaque thème apporte aussi 2 monstres capturables, leurs 2 élites, sa musique et sa place dans le mode infini et le défi du jour.
-L'Histoire passe de 20 à 32 niveaux.
+L'Histoire est passée de 20 à 32 niveaux.
 
 | Thème | Monstres | Mécanisme de carte | Boss |
 |---|---|---|---|
 | 6. La Bibliothèque qui chuchote (fait) | Encyclopédie (blindée, perd deux marque-pages), Marque-page (vole très vite) | Les rayonnages coulissent : le chemin alterne entre deux tracés, annoncés une vague avant | L'Oreille : assomme la tour qui attaque le plus |
 | 7. La Gare des heures perdues (fait) | Valise (libère un Réveil), Réveil (accélère ses voisins) | Deux entrées. Le tableau des départs annonce laquelle sert | Le Pied : saute un morceau du chemin et écrase les tours proches |
-| 8. Le Ventre de Gloutombre | Fourchette tordue (assomme une tour), Couvercle (protège ceux qui le suivent) | Le suc monte : certaines dalles sont noyées pendant une vague, annoncées à l'avance | **Gloutombre**, en trois phases qui reprennent les attaques de ses morceaux |
+| 8. Le Ventre de Gloutombre (fait) | Fourchette tordue (assomme une tour), Couvercle (protège ceux qui le suivent) | Le suc monte : certaines dalles sont noyées pendant une vague, annoncées à l'avance | **Gloutombre**, en trois phases qui reprennent les attaques de ses morceaux |
 
 L'Oreille et le Pied deviennent jouables, comme les autres boss. Le 8-4 se termine par une vraie fin : le monde est recollé.
 
 ### Personnages du gacha
 Avant la 0.10.0, le bonus de faction à 4 était **impossible** pour Sylvemousse, Abyssaires et Orphéons : 2 membres chacune, 3 avec Pip.
-Il est maintenant possible avec Pip, et le sera sans lui avec les versions suivantes. Neuf personnages en tout, chacun avec un effet qui n'existe pas encore et une seconde branche.
+Depuis la 0.13.0, il est possible dans chaque faction, même sans Sans-Monde. Neuf personnages en tout, chacun avec un effet inédit et une seconde branche.
 
 | Version | Personnage | Faction | Rang | Effet |
 |---|---|---|---|---|
@@ -87,8 +88,8 @@ Il est maintenant possible avec Pip, et le sera sans lui avec les versions suiva
 | 0.13.0 | Le Chœur des moucherons | Orphéons | Gravé | Essaim qui passe d'un ennemi vaincu au suivant |
 | 0.13.0 | La Recolleuse | Sans-Monde | Runique | Copie l'attaque de la tour voisine la plus forte |
 
-- Depuis la 0.12.0, chaque bannière a une place Runique hors gardien. Avec La Recolleuse, elle alternera entre deux personnages.
-- La Recolleuse serait le deuxième Sans-Monde : vérifier les bonus de faction avec elle et Pip ensemble.
+- Depuis la 0.12.0, chaque bannière a une place Runique hors gardien. Depuis la 0.13.0, elle alterne entre L'Aiguilleur et La Recolleuse.
+- La Recolleuse est le deuxième Sans-Monde : avec Pip, deux membres d'une faction suffisent pour le grand bonus. Vérifié et gardé tel quel.
 
 ### Épreuves de gardiens
 Même principe que celle du Capitaine : carte à part, gardien en boss, première victoire qui le fait rejoindre l'équipe.
@@ -100,7 +101,7 @@ Elles donnent un gardien aux trois factions qui n'en ont pas. Chaque épreuve fa
 | 0.12.0 | Le Chef de gare | Rouagiers | Runique | 7-4 | Des trains passent à heure fixe et assomment les tours près des rails | Train de marchandises : gros dégâts sur tout le chemin, Gravats par ennemi touché |
 | 0.13.0 | Petit Gloutombre | Morceaux | Primordial | 8-4 | Il avale ses propres monstres pour se soigner | Grand goûter : avale les ennemis ordinaires affaiblis, croque les boss |
 
-Petit Gloutombre serait le premier Primordial, gagné en jouant. Le gacha reste sans Primordial.
+Petit Gloutombre est le premier Primordial, gagné en jouant. Le gacha reste sans Primordial.
 
 ### Pour chaque version de contenu
 - Les robots gagnent chaque niveau et chaque épreuve sans gardien, avec au moins deux équipes différentes, dont une sans Boulon et une sans gacha. À partir du thème 6, l'équipe de départ n'a plus à suffire.

@@ -154,4 +154,14 @@ function station(x: number, z: number, roll: number, back: boolean): VoxelBox[] 
   if (roll < 0.36) return [[x - 1, x + 2, 0, 0, z, z, "#efbf46"]];
   return [];
 }
-const DECOR = { gare: station, rayons: shelves, grenier: clutter, recif: reef, cuisine: kitchen, foire: fair };
+/** Estomac : côtes au fond, restes de repas, bulles et vieux os. */
+function belly(x: number, z: number, roll: number, back: boolean): VoxelBox[] {
+  if (back && roll < 0.34) return [[x, x, 0, 6, z, z, "#f7eed8"], [x, x, 7, 9, z + 1, z + 1, "#f7eed8"], [x, x, 10, 10, z + 2, z + 3, "#e6d8b8"], [x - 1, x + 1, 0, 0, z - 1, z + 1, "#7d3552"]];
+  if (back && roll < 0.5) return [[x - 1, x + 2, 0, 3, z - 1, z + 1, "#c9a86a"], [x - 1, x + 2, 4, 4, z - 1, z + 1, "#a8483f"], [x, x + 1, 5, 5, z - 1, z + 1, "#a8483f"], [x, x, 1, 2, z + 2, z + 2, "#5d3b2c"], [x + 2, x + 2, 2, 2, z + 2, z + 2, "#ffe58a"]];
+  if (roll < 0.1) return [[x - 1, x + 2, 0, 0, z, z, "#f7eed8"], [x - 1, x - 1, 0, 0, z + 1, z + 1, "#f7eed8"], [x + 2, x + 2, 0, 0, z - 1, z - 1, "#f7eed8"]];
+  if (roll < 0.2) return [[x, x + 1, 0, 0, z, z + 1, "#b4d63e"], [x, x, 1, 1, z, z, "#e4f58a"]];
+  if (roll < 0.28) return [[x, x, 0, 0, z - 1, z + 1, "#a9b4c2"], [x - 1, x + 1, 0, 0, z + 2, z + 2, "#c9d2dc"]];
+  if (roll < 0.4) return [[x + 1, x + 1, 0, 0, z, z, "#c97088"], [x - 1, x - 1, 0, 0, z + 1, z + 1, "#8a3f5c"]];
+  return [];
+}
+const DECOR = { ventre: belly, gare: station, rayons: shelves, grenier: clutter, recif: reef, cuisine: kitchen, foire: fair };

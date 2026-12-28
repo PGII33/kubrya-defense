@@ -12,7 +12,7 @@
   La première victoire ajoute 100 Prismes et 1 Colle.
 - **Défaite** : jusqu'à 60 % des Prismes, selon les vagues repoussées. Pas de butin.
 - **Abandon** : rien.
-- Les ennemis génériques sont capturables et tous Bruts. Les boss sont Taillés ou Polis.
+- Les ennemis génériques sont capturables et tous Bruts. Les boss sont Taillés ou Polis. Gloutombre, le boss final, ne se capture pas : son dernier morceau se gagne dans l'épreuve qui suit.
 
 - **Boss** : le premier exemplaire est assuré à la prochaine victoire contre lui, puis il rejoint la table de butin.
 - **Indigeste** : version difficile d'un niveau déjà gagné. Ennemis plus solides, élites en renfort, 60 % de Gravats de départ en plus,
@@ -39,6 +39,15 @@ Dans la Bibliothèque, une carte a deux tracés (`detour` dans `data/levels.json
 - Le chemin change toutes les 2 ou 3 vagues. Dès qu'une vague est finie, les rayonnages montrent celui de la suivante.
 - Un ennemi garde jusqu'au bout le chemin de sa vague. Alliés et pouvoirs partent sur celui de la vague en cours.
 - Dans la Gare, les deux tracés ont chacun leur entrée. Un tableau (`plan`) donne la voie de chaque vague ; parfois les deux servent, et un ennemi sur deux prend l'autre.
+- Le mode infini n'en a pas. Le défi du jour, si, quand il tombe sur une de ces cartes.
+
+### Le suc
+Dans le Ventre de Gloutombre, chaque carte a des bassins de dalles (`flood` dans `data/levels.json`, `floodOf` dans `src/core/route.ts`). Un tableau (`plan`) donne ceux qui se remplissent à chaque vague.
+- Il monte quand la vague part et redescend quand elle est finie. Entre deux vagues, il affleure là où il va monter, et le panneau dit combien de dalles. La première vague est toujours au sec.
+- **Une tour noyée s'arrête, et n'est jamais détruite** : ni attaque, ni bonus aux voisines, ni production. Son niveau et son réglage ne changent pas, on peut encore l'améliorer ou la revendre.
+- On ne peut rien poser sur une dalle noyée. Les boss et les Fourchettes ignorent une tour noyée. Monsieur Rouille ne la réveille pas.
+- Le socle du gardien ne se noie jamais, et au plus la moitié des dalles d'une carte.
+- Lancer la vague suivante en avance fait tout de suite passer à ses bassins.
 - Le mode infini n'en a pas. Le défi du jour, si, quand il tombe sur une de ces cartes.
 
 ### À prévoir
@@ -73,8 +82,8 @@ Le tirage vient de la graine. Une relique déjà prise, ou sans effet possible s
 
 ## Défi du jour
 S'ouvre après le niveau 1-4 (`src/core/daily.ts`, règles dans `data/regles-defi.json`). Tout se déduit du jour : même défi et même hasard pour tous, sans serveur.
-- La carte d'un des 28 niveaux, 10 vagues de deux thèmes avec leurs boss, et une règle. Deux jours de suite n'ont jamais la même.
-- Ennemis 1,5 fois plus solides qu'au début du mode infini. Un robot gagne environ un jour sur trois avec l'équipe de départ, sept sur dix avec une équipe complète.
+- La carte d'un des 32 niveaux, 10 vagues de deux thèmes avec leurs boss, et une règle. Deux jours de suite n'ont jamais la même.
+- Ennemis 1,5 fois plus solides qu'au début du mode infini. Un robot gagne environ un jour sur quatre avec l'équipe de départ, deux sur trois avec une équipe complète.
 - Première victoire du jour : 290 Prismes et 2 Colle. Ensuite : 40 Prismes. Une défaite rapporte jusqu'à 60 % de ces 40 Prismes et n'empêche pas de réessayer.
 - Le jour change à minuit UTC, soit 1 h du matin en France l'hiver et 2 h l'été.
 - Le meilleur Noyau du jour est enregistré, en vue du classement.
@@ -99,9 +108,17 @@ Loupiote et Maestro aident les tours dans leur cercle, jamais une autre tour de 
 - **Ronger** (Monsieur Rouille) : retire une part de la cuirasse. Une tour assommée à sa portée se réveille aussi au moins deux fois plus vite.
 - **Renvoyer** (L'Aiguilleur) : un ennemi ordinaire repart de l'entrée, une seule fois. Élites, boss et boules à neige prennent seulement les dégâts.
 - **Meneur** (Réveil ennemi) : ses voisins vont 35 % plus vite, 60 % pour un Carillon. Deux meneurs ne se cumulent pas, et un boss n'en profite pas.
+- **Fourchette** : elle assomme 2 s la tour éveillée la plus proche, une seule fois. Un Grand trident recommence toutes les 4 s.
+- **Couvercle** : amortit de 40 % les coups reçus par ceux qui le suivent à moins de 1,8 case, 60 % pour une Cloche d'argent. Brûlures, nuages et essaims passent. Deux Couvercles ne se cumulent pas, ne protègent pas un boss, et rien s'ils sont figés.
+- **Essaim** (Moucherons) : il vole vers sa proie et la mord en continu, à travers les cuirasses. Si elle tombe, il passe à la plus proche (3 cases au plus), son temps repart et ses dégâts augmentent. Si elle tient jusqu'au bout, il se disperse.
+- **Copie** (La Recolleuse) : attaque comme la tour la plus chère de son cercle, avec sa portée, sa cadence et ses effets, à une part de ses dégâts. Le modèle peut être assommé ou noyé.
+  Elle ne copie ni un soutien, ni un gardien, ni une autre Recolleuse, ni les Gravats volés ou produits. Sans modèle, elle jette de la Colle.
+- **Phases** (Gloutombre) : trois, d'un tiers de sa vie chacune. Un coup trop fort s'arrête à la phase suivante. Il se protège 1,5 s en changeant, et ne se soigne jamais au-delà du morceau perdu.
+- **Avaler** : un ennemi avalé ne se relève pas et ne libère personne. Il rapporte ses Gravats.
 
 ## Bonus de faction
-Calculés sur l'équipe avant la partie (`src/core/factions.ts`). Pip compte dans toute faction déjà présente.
+Calculés sur l'équipe avant la partie (`src/core/factions.ts`). Un Sans-Monde compte dans toute faction déjà présente.
+Pip et La Recolleuse comptent tous les deux : à eux deux, ils font d'une paire un grand bonus. Seuls, ils n'en donnent aucun.
 
 | Faction | 2 membres | 4 membres |
 |---|---|---|
@@ -133,10 +150,12 @@ Une vague de l'Histoire rapporte 70 points au plus : à partir de Poli, il en fa
 | Capitaine Scaphandre (Gravé) | Épreuve, ouverte après le 3-4 | Vague depuis le Noyau : 2 fois ses dégâts, recul de 3 cases, 1 pour un boss |
 | Mémé Armoire (Gravé) | Épreuve, ouverte après le 5-4 | Dix Bibelots partent du Noyau. Chacun frappe 6 ennemis au sol, avec 1,5 fois ses dégâts. Volants épargnés |
 | Le Chef de gare (Runique) | Épreuve, ouverte après le 7-4 | Un train part du Noyau : 3,6 fois ses dégâts à tous, 9 Gravats par ennemi touché. Il ne repousse pas |
+| Petit Gloutombre (Primordial) | Épreuve, ouverte après le 8-4 | Croque tous les ennemis : 3,4 fois ses dégâts. Un ennemi ordinaire à 40 % de vie ou moins est avalé |
 | Maître Bourdon (Runique) | Bannières | Tours deux fois plus rapides pendant 9 s, sans effet sur la production |
 
 - Une **épreuve** (`data/trials.json`) est un niveau à part, sans Indigeste, où le gardien est le boss. Celle du Capitaine lance des marées depuis l'entrée :
   elles assomment les tours au bord du chemin, pas celles en retrait. Celle de Mémé Armoire ouvre des portes au tiers et aux trois cinquièmes du chemin : garder des tours près du Noyau. Celle du Chef de gare fait passer des trains.
+  Dans celle de Petit Gloutombre, il avale toutes les 6 s jusqu'à deux monstres ordinaires proches et reprend 3 % de sa vie pour chacun : vaincre d'abord ceux qui l'entourent. Le suc y monte aussi.
 - Les boules à neige ne sont ni figées ni repoussées par un pouvoir.
 
 ## Évolution (permanente)
@@ -156,12 +175,12 @@ Une vague de l'Histoire rapporte 70 points au plus : à partir de Poli, il en fa
 | Poli | Bleu | 28 % | 28,1 % |
 | Gravé | Violet | 10 % | 10 % |
 | Runique | Or | 1,8 % | 1,8 % |
-| Primordial | Rouge | 0,2 % | Aucun personnage |
+| Primordial | Rouge | 0,2 % | Absent : Petit Gloutombre se gagne dans son épreuve |
 
 - Une rareté sans personnage est retirée et les taux sont ramenés à 100 %. Le jeu affiche les taux réels.
 - 100 Prismes par tirage. Gravé garanti en 40 tirages au plus, Runique en 120 ; au moins un Poli par tirage de 10.
 - **Bannière** (`src/core/banner.ts`) : 1 gardien, 1 Runique, 1 Gravé, 2 Polis et 2 Taillés, seuls à pouvoir sortir. Elle change à chaque heure pleine et se déduit
-  de l'heure : tout le monde a la même, sans serveur. Le Gravé change toujours, et chaque personnage revient en 9 heures au plus.
+  de l'heure : tout le monde a la même, sans serveur. Le Gravé change toujours, et chaque personnage revient en 9 heures au plus. La place Runique alterne entre L'Aiguilleur et La Recolleuse, une heure sur deux.
 - Les garanties se gardent d'une bannière à l'autre : on peut attendre celui que l'on veut.
 - Aucun achat en argent réel.
 

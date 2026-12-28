@@ -3,6 +3,7 @@ import units from "../data/units.json";
 import towers from "../data/towers.json";
 import { CATALOG, contentOf } from "../src/content";
 import { pathLength, pointAt } from "../src/core/path";
+import { floodOf } from "../src/core/route";
 import { MODELS } from "../src/render/models";
 
 describe("données", () => {
@@ -11,8 +12,8 @@ describe("données", () => {
     for (const tower of Object.values(CATALOG.towers)) {
       expect(tower.base).toHaveLength(2);
       expect(tower.paths).toHaveLength(tower.power ? 1 : 2);
-      // Aujourd'hui, aucun personnage ne dépasse le Runique.
-      expect(tower.rarity).not.toBe("primordial");
+      // Un Primordial est un gardien, et ne se gagne que dans son épreuve.
+      if (tower.rarity === "primordial") expect([tower.sources, !!tower.power]).toEqual([["epreuve"], true]);
       if (tower.power) expect(tower.max).toBe(1);
       for (const path of tower.paths) expect(path.levels).toHaveLength(3);
       expect(tower.sources.length).toBeGreaterThan(0);
@@ -51,6 +52,19 @@ describe("données", () => {
       expect(seen.size).toBe(pathLength(other) + 1);
       for (const slot of slots) expect(seen.has(String(slot)), `dalle ${slot}`).toBe(false);
     }
+    if (level.map.flood) {
+      const { pools, plan } = level.map.flood;
+      expect(plan).toHaveLength(level.waves.length);
+      // Le socle ne se noie jamais, un bassin n'en recoupe pas un autre, et au moins la moitié des dalles reste au sec.
+      const wet = pools.flat();
+      expect(new Set(wet).size).toBe(wet.length);
+      for (const slot of wet) expect(slots[slot] && slot !== level.map.pedestal).toBeTruthy();
+      expect(plan[0]).toBe(0);
+      plan.forEach((mask, i) => {
+        expect(mask).toBeLessThan(2 ** pools.length);
+        expect(floodOf(level.map, i + 1).length).toBeLessThanOrEqual((slots.length - 1) / 2);
+      });
+    }
     for (const wave of level.waves) for (const group of wave.groups) expect(CATALOG.enemies[group.enemy]).toBeDefined();
     for (const drop of level.drops) expect(drop.id === "colle" || CATALOG.towers[drop.id]?.sources.includes(level.after ? "epreuve" : "histoire"), drop.id).toBe(true);
     expect(CATALOG.themes.some((t) => t.id === level.theme)).toBe(true);
@@ -68,6 +82,12 @@ describe("données", () => {
   it("chaque boss se gagne dans son niveau, un ou deux rangs au-dessus du plus bas", () => {
     for (const level of CATALOG.levels) {
       const boss = level.waves.some((w) => w.groups.some((g) => CATALOG.enemies[g.enemy]!.boss));
+      // Le boss final ne se capture pas : son dernier morceau se gagne dans l'épreuve qui suit.
+      if (level === CATALOG.levels.at(-1)) {
+        expect([boss, level.trophy]).toEqual([true, undefined]);
+        expect(CATALOG.trials.find((t) => t.after === level.id)!.trophy).toBe("mini-gloutombre");
+        continue;
+      }
       expect(!!level.trophy).toBe(boss);
       if (!level.trophy) continue;
       expect(["taille", "poli"]).toContain(CATALOG.towers[level.trophy]!.rarity);

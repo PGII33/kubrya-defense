@@ -24,8 +24,8 @@ it.each(LEVELS)("niveau %s : gagnable sans Boulon, avec des monstres capturés o
 }, 60_000);
 it("Boulon aide encore l'équipe de départ, mais un ou deux personnages ne suffisent pas à tout gagner", () => {
   const won = (plan: Parameters<typeof play>[1]) => LEVELS.filter((id) => play(id, plan).phase === "victoire").length;
-  expect(won(PLANS.quePip)).toBeLessThanOrEqual(15);
-  expect(won(PLANS.sansBoulon)).toBeLessThanOrEqual(15);
+  expect(won(PLANS.quePip)).toBeLessThanOrEqual(LEVELS.length / 2);
+  expect(won(PLANS.sansBoulon)).toBeLessThanOrEqual(LEVELS.length / 2);
   for (const id of ["1-1", "1-2", "1-3", "1-4"]) expect(play(id, PLANS.sansBoulon).phase).toBe("victoire");
 }, 120_000);
 it("en Indigeste, une équipe évoluée sans Boulon gagne plus d'un niveau sur deux", () => {
@@ -39,14 +39,14 @@ it("l'épreuve se gagne avec une équipe complète, évoluée ou non, mais pas a
   }
 }, 60_000);
 it("chaque gardien aide, sans rendre l'Indigeste facile à lui seul", () => {
-  for (const guardian of ["souche", "scaphandre", "bourdon", "armoire", "chef"]) {
+  for (const guardian of ["souche", "scaphandre", "bourdon", "armoire", "chef", "mini-gloutombre"]) {
     const won = LEVELS.filter((id) => play(`${id}+`, { ...PLANS.complete, guardian }).phase === "victoire").length;
     const without = LEVELS.filter((id) => play(`${id}+`, PLANS.complete).phase === "victoire").length;
     expect(won, guardian).toBeGreaterThanOrEqual(without);
     expect(won, guardian).toBeLessThan(LEVELS.length);
   }
 }, 300_000);
-it("les thèmes 6 et 7 demandent une équipe plus riche que celle du départ", () => {
+it("les thèmes 6 à 8 demandent une équipe plus riche que celle du départ", () => {
   const late = LEVELS.filter((id) => !EARLY.includes(id));
   expect(late.filter((id) => play(id, PLANS.depart).phase === "defaite").length).toBeGreaterThan(late.length / 2);
 }, 60_000);

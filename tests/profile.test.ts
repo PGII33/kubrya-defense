@@ -52,7 +52,7 @@ describe("fin de niveau", () => {
     const { profile, reward } = win(normal, "1-1+");
     expect(reward).toMatchObject({ firstClear: true, prismes: 208 });
     expect(parseProfile(CATALOG, JSON.stringify(profile))!.cleared).toEqual({ "1-1": 17, "1-1+": 17 });
-    expect([nextLevelId(CATALOG, "1-4+"), nextLevelId(CATALOG, "3-4"), nextLevelId(CATALOG, "7-4")]).toEqual(["2-1+", "4-1", null]);
+    expect([nextLevelId(CATALOG, "1-4+"), nextLevelId(CATALOG, "3-4"), nextLevelId(CATALOG, "7-4"), nextLevelId(CATALOG, "8-4"), nextLevelId(CATALOG, "8-4+")]).toEqual(["2-1+", "4-1", "8-1", null, null]);
   });
   it("les butins suivent la table du niveau", () => {
     const seen = new Set<string>();
@@ -117,6 +117,10 @@ describe("bannières", () => {
       for (let i = 1; i < seen.length; i++) expect(seen[i]! - seen[i - 1]!).toBeLessThanOrEqual(9);
     }
   });
+  it("la place Runique alterne entre L'Aiguilleur et La Recolleuse, une heure sur deux", () => {
+    const runique = (hour: number) => bannerAt(CATALOG, hour).find((t) => t.rarity === "runique" && !t.power)!.id;
+    for (const hour of hours) expect([runique(hour), runique(hour + 1)].sort()).toEqual(["aiguilleur", "recolleuse"]);
+  });
   it("ne donne que ses propres personnages, même à la garantie", () => {
     for (let hour = 499_000; hour < 499_040; hour++)
       for (const pity of [0, PITY - 1])
@@ -153,11 +157,18 @@ describe("gardiens", () => {
     expect(parseProfile(CATALOG, JSON.stringify(profile))!.cleared[id]).toBe(17);
     expect(nextLevelId(CATALOG, id)).toBeNull();
   });
+  it("l'épreuve du 8-4 donne Petit Gloutombre, Primordial, que le gacha n'a jamais", () => {
+    const { profile, reward } = win({ ...fresh(), cleared: { "8-4": 9 } }, "epreuve-gloutombre");
+    expect(reward.drop).toMatchObject({ id: "mini-gloutombre", isNew: true });
+    expect(profile.guardian).toBe("mini-gloutombre");
+    expect(parseProfile(CATALOG, JSON.stringify(profile))).toEqual(profile);
+    expect(gachaPool(CATALOG).some((t) => t.rarity === "primordial")).toBe(false);
+  });
   it("est garanti en 120 tirages, et un doublon rend 150 Prismes sans évolution", () => {
     const ready = { ...fresh(), prismes: 100, runiquePity: RUNIQUE_PITY - 1 };
     // Une bannière a aussi un Runique ordinaire : la garantie donne l'un ou l'autre.
-    expect(["bourdon", "aiguilleur"]).toContain(pull(CATALOG, ready, 1, BANNER)!.gains[0]!.id);
-    const only = BANNER.filter((t) => t.id !== "aiguilleur");
+    expect(["bourdon", "aiguilleur", "recolleuse"]).toContain(pull(CATALOG, ready, 1, BANNER)!.gains[0]!.id);
+    const only = BANNER.filter((t) => t.power || t.rarity !== "runique");
     const first = pull(CATALOG, ready, 1, only)!;
     expect(first.gains[0]).toMatchObject({ id: "bourdon", isNew: true });
     expect(first.profile).toMatchObject({ runiquePity: 0, pity: 0, guardian: "bourdon" });
@@ -184,6 +195,14 @@ describe("factions", () => {
       { faction: "sylvemousse", count: 2, step: 1 }, { faction: "rouagiers", count: 2, step: 1 },
     ]);
     expect(factionsOf(CATALOG.towers, ["pip", "theiere", "bocal", "botte"])).toEqual([{ faction: "bibelots", count: 4, step: 2 }]);
+  });
+  it("Pip et La Recolleuse comptent tous les deux, sans créer de faction à eux seuls", () => {
+    expect(factionsOf(CATALOG.towers, ["pip", "recolleuse"])).toEqual([]);
+    expect(factionsOf(CATALOG.towers, ["pip", "recolleuse", "mousso", "ronce", "boulon"])).toEqual([
+      { faction: "sylvemousse", count: 4, step: 2 }, { faction: "rouagiers", count: 3, step: 1 },
+    ]);
+    // Trois factions différentes : trois petits bonus, jamais un grand.
+    expect(factionsOf(CATALOG.towers, ["pip", "recolleuse", "mousso", "boulon", "nilo"]).map((f) => f.step)).toEqual([1, 1, 1]);
   });
   it("le bonus à 4 est possible avec Pip dans chaque faction", () => {
     for (const faction of Object.keys(FACTION_BONUS)) {

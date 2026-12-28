@@ -2,6 +2,7 @@ import { CATALOG, contentOf } from "../src/content";
 import { chooseRelic, chooseTheme, createEndless, offerOf, relicOffer } from "../src/core/endless";
 import { dailyContent, dailyOf } from "../src/core/daily";
 import { pathLength, pointAt } from "../src/core/path";
+import { floodOf } from "../src/core/route";
 import { BRANCH_LEVEL, canPlace, canUsePower, createGame, isOver, step, upgradeCost } from "../src/core/sim";
 import type { Command, Content, GameState, PathIndex } from "../src/core/types";
 
@@ -16,16 +17,16 @@ export interface Plan {
   guardian?: string;
 }
 
-/** Emplacements triés du plus utile au moins utile : longueur de chemin à portée. */
-function rankSlots({ map }: Content): number[] {
-  const cover = map.slots.map(([x, y]) => {
+/** Emplacements triés du plus utile au moins utile : longueur de chemin à portée, moins le temps passé sous le suc. */
+function rankSlots({ map, waves }: Content): number[] {
+  const cover = map.slots.map(([x, y], slot) => {
     let n = 0;
     for (const path of [map.path, ...(map.detour ? [map.detour.path] : [])])
       for (let d = 0; d < pathLength(path); d += 0.25) {
         const p = pointAt(path, d);
         if ((p.x - x) ** 2 + (p.y - y) ** 2 <= 2.3 ** 2) n++;
       }
-    return n;
+    return map.flood ? n * (1 - waves.filter((_, i) => floodOf(map, i + 1).includes(slot)).length / waves.length) : n;
   });
   return map.slots.map((_, i) => i).filter((i) => i !== map.pedestal).sort((a, b) => cover[b]! - cover[a]! || a - b);
 }

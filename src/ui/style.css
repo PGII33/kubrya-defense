@@ -81,6 +81,8 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .chip img { width: 22px; height: 22px; }
 .chip.boost { --a: #ff9a8a; } .chip.haste { --a: var(--gold); } .chip.reach { --a: #6ff0e4; }
 .chip.off { padding-left: 6px; color: var(--soft); font-weight: 500; }
+.chip.juice { padding-left: 8px; background: #b4d63e; color: #2b3508; }
+#panel .warn.juice { color: #d3ea66; font-weight: 700; }
 .actions.choose { grid-template-columns: 1fr 1fr; }
 .choose .btn { min-height: 0; padding: 7px 8px; font-size: 16px; }
 .choose .btn small { font-size: 12px; line-height: 1.2; }
@@ -252,6 +254,7 @@ tbody tr { border-top: 1px solid #ffffff1c; }
 .endless { display: flex; align-items: center; gap: 4px; min-height: 84px; padding: 10px 14px 14px; border-radius: 8px; text-align: left; text-shadow: 0 1px 3px #0009; background: linear-gradient(100deg, #2b2850, #8c2f2a 45%, #1f7286); box-shadow: inset 0 -5px 0 #0004; }
 .endless.daily { background: linear-gradient(100deg, #7a4a12, #d98a24 55%, #ffd24d); }
 .endless.daily.won { background: linear-gradient(100deg, #1f5c54, #3f8a5a 60%, #7ed957); }
+.endless.ending { width: 100%; margin-top: 14px; background: linear-gradient(100deg, #7a2c4a, #d06bb0 45%, #6ff0e4); }
 .endless:hover { filter: brightness(1.1); }
 .endless .what strong { font-size: 24px; }
 .endless img { width: 58px; height: 58px; }

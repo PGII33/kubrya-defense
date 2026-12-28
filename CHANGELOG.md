@@ -7,6 +7,18 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
+## 0.13.0 (28 décembre 2026)
+- Huitième et dernier thème, le Ventre de Gloutombre : 4 niveaux, leur version Indigeste, sa musique, et sa place dans le mode infini et le défi du jour.
+- Le suc monte : à certaines vagues, il noie des dalles jusqu'à la fin de la vague. Une tour noyée s'arrête, sans jamais être perdue. C'est annoncé une vague avant.
+- Monstres capturables : la Fourchette tordue, qui assomme une tour en passant, et le Couvercle, qui protège ceux qui le suivent.
+- Boss final au 8-4 : Gloutombre, en trois phases qui reprennent les attaques de ses morceaux. Il ne se capture pas.
+- Fin de l'Histoire : une scène où le monde est recollé, puis un épilogue. Elle se revoit depuis le menu Histoire.
+- Deux personnages dans les bannières :
+  - Le Chœur des moucherons (Orphéons, Gravé) : un essaim qui passe d'un ennemi vaincu au suivant.
+  - La Recolleuse (Sans-Monde, Runique) copie l'attaque de sa voisine la plus chère. Elle alterne avec L'Aiguilleur, une heure sur deux.
+- Épreuve après le 8-4 : Petit Gloutombre avale ses monstres pour se soigner. Le battre donne le premier gardien Primordial. Le gacha n'en a toujours pas.
+- Le tirage des défis du jour change, puisqu'il y a plus de niveaux. Ils sont un tout petit peu plus durs.
+
 ## 0.12.0 (28 décembre 2026)
 - Septième thème, la Gare des heures perdues : 4 niveaux, leur version Indigeste, sa musique, et sa place dans le mode infini et le défi du jour.
 - Deux entrées par carte : le tableau des départs annonce la voie 1, la voie 2, ou les deux à la fois.

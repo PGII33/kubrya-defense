@@ -17,5 +17,11 @@ export const routeOf = (map: MapDef, wave: number, index = 0): Route => {
   const way = wayOf(map, wave);
   return way === 2 ? ((index % 2) as Route) : way;
 };
+/** Dalles noyées par le suc pendant une vague, comptée depuis 1. */
+export function floodOf({ flood }: MapDef, wave: number): number[] {
+  if (!flood || wave < 1) return [];
+  const mask = flood.plan[(wave - 1) % flood.plan.length]!;
+  return flood.pools.flatMap((pool, i) => (mask & (1 << i) ? pool : []));
+}
 /** Vrai si cette vague n'arrive pas comme la précédente. */
 export const turnsAt = (map: MapDef, wave: number): boolean => wave > 1 && wayOf(map, wave) !== wayOf(map, wave - 1);

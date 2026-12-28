@@ -760,6 +760,86 @@
     ]
   },
   {
+    "id": "fourchette", "attack": "tir", "max": null, "groundOnly": false,
+    "tag": "Pique et cloue", "summary": "Un coup sec. L'ennemi piqué reste planté un instant.",
+    "base": [
+      { "cost": 60, "range": 2.2, "cooldown": 1.3, "damage": 18, "freeze": 0.25 },
+      { "cost": 55, "range": 2.3, "cooldown": 1.3, "damage": 32, "freeze": 0.25 }
+    ],
+    "paths": [
+      { "name": "Pointe redressée", "attack": "tir", "summary": "Presque droite, et bien plus pointue.", "levels": [
+        { "cost": 90, "range": 2.45, "cooldown": 1.2, "damage": 54, "freeze": 0.35 },
+        { "cost": 155, "range": 2.6, "cooldown": 1.15, "damage": 90, "freeze": 0.4 },
+        { "cost": 240, "range": 2.8, "cooldown": 1.1, "damage": 138, "freeze": 0.5 }
+      ] },
+      { "name": "Grand trident", "attack": "tir", "summary": "Trois dents, trois cibles.", "levels": [
+        { "cost": 230, "range": 2.5, "cooldown": 1.2, "damage": 66, "targets": 3, "freeze": 0.4 },
+        { "cost": 385, "range": 2.65, "cooldown": 1.15, "damage": 113, "targets": 3, "freeze": 0.5 },
+        { "cost": 595, "range": 2.9, "cooldown": 1.1, "damage": 182, "targets": 3, "freeze": 0.6 }
+      ] }
+    ]
+  },
+  {
+    "id": "couvercle", "attack": "tir", "max": null, "groundOnly": false,
+    "tag": "Rebondit fort", "summary": "Lancé comme un disque : il cogne, repousse, et repart vers le voisin.",
+    "base": [
+      { "cost": 65, "range": 2, "cooldown": 1.6, "damage": 18, "bounces": 1, "push": 0.15 },
+      { "cost": 60, "range": 2.1, "cooldown": 1.6, "damage": 33, "bounces": 1, "push": 0.15 }
+    ],
+    "paths": [
+      { "name": "Couvercle volant", "attack": "tir", "summary": "Il revient toujours. En général sur quelqu'un.", "levels": [
+        { "cost": 95, "range": 2.25, "cooldown": 1.5, "damage": 55, "bounces": 1, "push": 0.2 },
+        { "cost": 160, "range": 2.4, "cooldown": 1.45, "damage": 91, "bounces": 1, "push": 0.25 },
+        { "cost": 245, "range": 2.6, "cooldown": 1.4, "damage": 130, "bounces": 2, "push": 0.3 }
+      ] },
+      { "name": "Cloche d'argent", "attack": "tir", "summary": "Elle tombe sur tout un groupe, et le garde dessous.", "levels": [
+        { "cost": 235, "range": 2.35, "cooldown": 1.9, "damage": 98, "splash": 0.95, "freeze": 0.6 },
+        { "cost": 395, "range": 2.5, "cooldown": 1.85, "damage": 167, "splash": 1.05, "freeze": 0.7 },
+        { "cost": 610, "range": 2.75, "cooldown": 1.8, "damage": 270, "splash": 1.2, "freeze": 0.9 }
+      ] }
+    ]
+  },
+  {
+    "id": "moucherons", "attack": "essaim", "max": null, "groundOnly": false,
+    "tag": "Essaim", "summary": "Un essaim mord sans s'arrêter, à travers les cuirasses. Sa proie vaincue, il passe à la suivante.",
+    "base": [
+      { "cost": 110, "range": 2.4, "cooldown": 3, "damage": 22, "swarm": 1, "swarmTime": 3, "swarmHops": 2, "swarmGrow": 0.1 },
+      { "cost": 95, "range": 2.5, "cooldown": 3, "damage": 40, "swarm": 1, "swarmTime": 3, "swarmHops": 2, "swarmGrow": 0.1 }
+    ],
+    "paths": [
+      { "name": "Chorale affamée", "attack": "essaim", "summary": "À chaque ennemi vaincu, ils chantent plus fort.", "levels": [
+        { "cost": 150, "range": 2.65, "cooldown": 2.9, "damage": 69, "swarm": 1, "swarmTime": 3.2, "swarmHops": 3, "swarmGrow": 0.15 },
+        { "cost": 240, "range": 2.8, "cooldown": 2.8, "damage": 113, "swarm": 1, "swarmTime": 3.4, "swarmHops": 3, "swarmGrow": 0.15 },
+        { "cost": 370, "range": 3, "cooldown": 2.7, "damage": 173, "swarm": 1, "swarmTime": 3.6, "swarmHops": 4, "swarmGrow": 0.2 }
+      ] },
+      { "name": "Grand orchestre des airs", "attack": "essaim", "summary": "Deux essaims, puis trois. Plus personne ne s'entend.", "levels": [
+        { "cost": 375, "range": 2.75, "cooldown": 2.8, "damage": 78, "swarm": 2, "swarmTime": 3.4, "swarmHops": 4, "swarmGrow": 0.2 },
+        { "cost": 600, "range": 2.9, "cooldown": 2.7, "damage": 135, "swarm": 2, "swarmTime": 3.6, "swarmHops": 5, "swarmGrow": 0.2 },
+        { "cost": 930, "range": 3.15, "cooldown": 2.6, "damage": 158, "swarm": 3, "swarmTime": 3.8, "swarmHops": 6, "swarmGrow": 0.25 }
+      ] }
+    ]
+  },
+  {
+    "id": "recolleuse", "attack": "copie", "max": 2, "groundOnly": false,
+    "tag": "Copie une voisine", "summary": "Elle copie l'attaque de la tour voisine la plus chère, avec sa portée et ses effets. Seule, elle jette des pots de Colle.",
+    "base": [
+      { "cost": 120, "range": 2, "cooldown": 1.4, "damage": 28, "copy": 0.75 },
+      { "cost": 105, "range": 2.1, "cooldown": 1.4, "damage": 48, "copy": 0.85 }
+    ],
+    "paths": [
+      { "name": "Double parfait", "attack": "copie", "summary": "La copie finit par valoir l'original.", "levels": [
+        { "cost": 180, "range": 2.25, "cooldown": 1.3, "damage": 80, "copy": 1.05 },
+        { "cost": 290, "range": 2.4, "cooldown": 1.25, "damage": 130, "copy": 1.25 },
+        { "cost": 450, "range": 2.6, "cooldown": 1.2, "damage": 200, "copy": 1.5 }
+      ] },
+      { "name": "Grand recollage", "attack": "copie", "summary": "Elle copie ses deux meilleures voisines, tour à tour, et frappe plus fort qu'elles.", "levels": [
+        { "cost": 455, "range": 2.4, "cooldown": 1.3, "damage": 125, "copy": 1.4, "copies": 2, "splash": 0.9 },
+        { "cost": 735, "range": 2.6, "cooldown": 1.25, "damage": 215, "copy": 1.75, "copies": 2, "splash": 1 },
+        { "cost": 1130, "range": 2.8, "cooldown": 1.2, "damage": 345, "copy": 2.2, "copies": 2, "splash": 1.1 }
+      ] }
+    ]
+  },
+  {
     "id": "souche", "attack": "onde", "max": 1, "groundOnly": true,
     "tag": "Fige la carte", "summary": "Ses racines frappent et ralentissent tout ce qui marche autour de lui.",
     "power": { "kind": "fige", "name": "Grand ronflement", "time": 4, "mark": 0.25 },
@@ -836,6 +916,22 @@
         { "cost": 235, "range": 3.3, "cooldown": 1.8, "damage": 196 },
         { "cost": 360, "range": 3.5, "cooldown": 1.7, "damage": 310 },
         { "cost": 540, "range": 3.8, "cooldown": 1.6, "damage": 478 }
+      ] }
+    ]
+  },
+  {
+    "id": "mini-gloutombre", "attack": "onde", "max": 1, "groundOnly": false,
+    "tag": "Avale", "summary": "Il goûte à tout ce qui passe. Il recrache presque tout.",
+    "power": { "kind": "gouter", "name": "Grand goûter", "damage": 1.7, "swallow": 0.2 },
+    "base": [
+      { "cost": 185, "range": 2.4, "cooldown": 2, "damage": 56 },
+      { "cost": 155, "range": 2.5, "cooldown": 2, "damage": 98 }
+    ],
+    "paths": [
+      { "name": "Deuxième service", "attack": "onde", "summary": "Des bouchées de plus en plus grosses.", "levels": [
+        { "cost": 255, "range": 2.7, "cooldown": 1.9, "damage": 172 },
+        { "cost": 390, "range": 2.9, "cooldown": 1.8, "damage": 272 },
+        { "cost": 580, "range": 3.1, "cooldown": 1.7, "damage": 415 }
       ] }
     ]
   }

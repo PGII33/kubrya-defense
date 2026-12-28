@@ -46,6 +46,20 @@ function playUntil(done: (state: GameState) => boolean, from?: { content: Conten
 }
 
 describe("reprise d'une partie infinie", () => {
+  it("une partie gardée avant la 0.13.0 se reprend, avec des valeurs neutres pour ce qui n'existait pas", () => {
+    const { state } = playUntil((s) => s.wave === 7 && s.enemies.length > 3);
+    const old = JSON.parse(serializeRun(state)!) as { state: Record<string, unknown> & { towers: Record<string, unknown>[]; enemies: Record<string, unknown>[] } };
+    delete old.state.swarms;
+    for (const t of old.state.towers) delete t.guise;
+    for (const e of old.state.enemies) for (const key of ["phase", "gulpIn", "eaten"]) delete e[key];
+    const again = parseRun(CATALOG, JSON.stringify(old))!;
+    expect(again.state.swarms).toEqual([]);
+    expect(again.state.towers.every((t) => t.guise === "")).toBe(true);
+    expect(again.state.enemies.every((e) => e.phase === 0 && !e.eaten)).toBe(true);
+    let next = again.state;
+    for (let i = 0; i < 300; i++) next = step(again.content, next);
+    expect(next.tick).toBeGreaterThan(again.state.tick);
+  });
   it("rien à garder avant la première vague, ni après la défaite", () => {
     const { state } = createEndless(CATALOG, [{ id: "pip", evolved: false }], 1);
     expect(serializeRun(state)).toBeNull();
