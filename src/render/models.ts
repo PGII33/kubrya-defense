@@ -587,6 +587,79 @@ const HORLOGE: VoxelBox[] = [
   [0, 0, 1, 1, -5, 0, "#4a2f66"], [0, 4, 1, 1, 0, 0, "#c8402f"],
 ];
 
+/** Une fourchette debout, une dent de travers. */
+const FOURCHETTE: VoxelBox[] = [
+  [-3, -2, 0, 0, -1, 2, "#5f6b7c"], [2, 3, 0, 0, -1, 2, "#5f6b7c"], [-2, -2, 1, 2, 0, 0, "#8f9bab"], [2, 2, 1, 2, 0, 0, "#8f9bab"],
+  [-2, 2, 3, 4, -1, 1, "#b4bfcc"], [-1, 1, 5, 8, -1, 1, "#c9d2dc"], [-3, 3, 9, 9, -1, 1, "#b4bfcc"], [-5, 5, 10, 15, -1, 1, "#c9d2dc"], [-4, 4, 11, 14, 2, 2, "#dfe5ec"],
+  [-3, -2, 12, 13, 3, 3, "#ffeb8c"], [2, 3, 12, 13, 3, 3, "#ffeb8c"], [-2, -2, 12, 12, 4, 4, "#29213c"], [2, 2, 12, 12, 4, 4, "#29213c"], [-4, -2, 14, 14, 3, 3, "#29213c"], [2, 4, 14, 14, 3, 3, "#29213c"], [-1, 2, 10, 10, 2, 2, "#a63d5e"],
+  [-5, -4, 16, 22, 0, 1, "#dfe5ec"], [-2, -1, 16, 23, 0, 1, "#dfe5ec"], [1, 2, 16, 22, 0, 1, "#dfe5ec"],
+  // La dent tordue, et un petit pois oublié au bout.
+  [4, 5, 16, 18, 0, 1, "#dfe5ec"], [5, 7, 19, 20, 0, 1, "#dfe5ec"], [7, 8, 20, 21, 0, 1, "#b4bfcc"], ...ball(-1.5, 24.5, 0.5, 1.6, 1.6, 1.6, "#7fbf4d"),
+  [-7, -6, 11, 12, 0, 1, "#8f9bab"], [6, 7, 11, 12, 0, 1, "#8f9bab"],
+];
+/** Un couvercle qui marche, quelqu'un de timide dessous. */
+const COUVERCLE: VoxelBox[] = [
+  [-3, -2, 0, 1, 0, 2, "#3a2c36"], [2, 3, 0, 1, 0, 2, "#3a2c36"], ...ball(0, 4, 0, 5.4, 3, 5.4, "#4a3a52"),
+  [-3, -2, 4, 5, 6, 6, "#ffeb8c"], [2, 3, 4, 5, 6, 6, "#ffeb8c"], [-2, -2, 4, 4, 7, 7, "#29213c"], [2, 2, 4, 4, 7, 7, "#29213c"],
+  ...ball(0, 7, 0, 9.2, 0.6, 9.2, "#8f9bab"), ...ball(0, 7, 0, 8.4, 6, 8.4, "#d06a3a").filter(([, , y]) => y >= 8), ...ball(0, 8, 0, 8.8, 0.6, 8.8, "#efbf46"),
+  [-4, -2, 11, 11, 5, 6, "#f0a878"], [-5, -5, 10, 10, 5, 5, "#f0a878"],
+  [0, 0, 13, 14, 0, 0, "#3a2c36"], ...ball(0, 16, 0, 2.6, 1.8, 2.6, "#3a2c36"), [-1, -1, 17, 17, 1, 1, "#8f9bab"],
+];
+const gnat = (x: number, y: number, z: number, body: string, eye: string): VoxelBox[] => [
+  [x - 1, x + 1, y, y + 1, z - 1, z + 1, body], [x - 1, x - 1, y + 1, y + 1, z + 2, z + 2, eye], [x + 1, x + 1, y + 1, y + 1, z + 2, z + 2, eye],
+  [x - 3, x - 2, y + 2, y + 2, z - 1, z, "#d8f3ee"], [x + 2, x + 3, y + 2, y + 2, z - 1, z, "#d8f3ee"], [x, x, y, y, z + 2, z + 2, "#e24d6b"],
+];
+/** Un pupitre, une partition, et tout un nuage de choristes. */
+const MOUCHERONS: VoxelBox[] = [
+  [-3, 3, 0, 0, -2, 2, "#5a3b2a"], [0, 0, 1, 6, 0, 0, "#6b4a32"], [-5, 5, 7, 7, 0, 2, "#8a5a38"], [-5, 5, 8, 11, 0, 0, "#8a5a38"], [-4, 4, 8, 11, 1, 1, "#fff6df"], [-3, -3, 9, 10, 2, 2, "#29213c"], [0, 0, 8, 9, 2, 2, "#29213c"], [3, 3, 9, 10, 2, 2, "#29213c"],
+  // Le chef de chœur et sa baguette.
+  ...gnat(0, 14, 1, "#33283a", "#ffeb8c"), [0, 0, 17, 18, 1, 1, "#c43c5e"], [4, 4, 15, 19, 3, 3, "#fff3d2"],
+  ...[[-7, 12, 0], [7, 11, -1], [-5, 18, -2], [6, 18, -2], [0, 21, -1], [-8, 5, 2], [8, 4, 1]].flatMap(([x, y, z], i) => gnat(x!, y!, z!, i % 2 ? "#4a5a3a" : "#5a4a6a", i % 3 ? "#ffd24d" : "#7ffbe6")),
+];
+/** La Recolleuse : robe en morceaux de tous les mondes, pot de Colle et grand pinceau. */
+const RECOLLEUSE: VoxelBox[] = [
+  [-3, -1, 0, 1, -1, 2, "#5a3b2a"], [1, 3, 0, 1, -1, 2, "#5a3b2a"], [-5, 5, 2, 4, -4, 4, "#6b5a8a"], [-4, 4, 5, 7, -3, 3, "#6b5a8a"], [-3, 3, 8, 10, -2, 2, "#8a6fb0"],
+  // Une pièce par monde.
+  ...([[-5, 2, "#74b45c"], [-3, 3, "#a8485a"], [-1, 2, "#5b8f9c"], [1, 3, "#e8783a"], [3, 2, "#d3e1ec"], [5, 3, "#3f7a68"]] as const).map(([x, y, color]): VoxelBox => [Math.max(-5, x - 1), Math.min(5, x), y, y + 1, 5, 5, color]),
+  [-3, -1, 5, 6, 4, 4, "#ffd24d"], [1, 3, 6, 7, 4, 4, "#ff9db0"], [-3, 3, 8, 8, -3, 3, "#ffb3d1"],
+  [-6, -5, 6, 10, -1, 1, "#8a6fb0"], [-6, -5, 6, 7, 2, 4, "#f0c49a"], [5, 6, 8, 10, -1, 3, "#8a6fb0"], [5, 6, 9, 10, 4, 5, "#f0c49a"],
+  ...ball(-5.5, 5, 6.5, 2.6, 2.4, 2.6, "#fff6df"), ...ball(-5.5, 7.4, 6.5, 2.2, 0.7, 2.2, "#ffb3d1"), [-4, -4, 4, 6, 9, 9, "#ffb3d1"],
+  [-4, 4, 11, 16, -3, 3, "#f0c49a"], [-4, 4, 15, 18, -4, 2, "#e8ecf5"], [-5, -5, 12, 16, -3, 2, "#e8ecf5"], [5, 5, 12, 16, -3, 2, "#e8ecf5"], ...ball(0, 20, -2, 3, 2.6, 3, "#e8ecf5"), [-2, 2, 18, 18, -4, 1, "#ffb3d1"],
+  // De grosses lunettes, dont un verre recollé.
+  [-4, -1, 12, 15, 4, 4, "#d9a441"], [1, 4, 12, 15, 4, 4, "#d9a441"], [-3, -2, 13, 14, 5, 5, "#29213c"], [2, 3, 13, 14, 5, 5, "#29213c"], [1, 1, 15, 15, 5, 5, "#ffb3d1"], [-1, 1, 11, 11, 4, 4, "#b34b5c"],
+  [6, 6, 2, 17, 6, 6, "#8a5a38"], [5, 7, 18, 19, 5, 7, "#c9d2dc"], [4, 8, 20, 22, 5, 7, "#fff3d2"], [5, 7, 23, 24, 5, 7, "#ffb3d1"],
+];
+/** Petit Gloutombre : une bouche, un œil, une serviette. */
+const PETIT_GLOUTOMBRE: VoxelBox[] = [
+  [-5, -2, 0, 1, -1, 4, "#3f2854"], [2, 5, 0, 1, -1, 4, "#3f2854"], ...ball(0, 9, 0, 8, 7.4, 7, "#563873"), ...ball(0, 7, 2, 6.4, 5, 5.6, "#6f4a91"),
+  ...ball(0, 12.5, 5, 3.6, 3.4, 3, "#f4ece0"), ...ball(0, 12.5, 7, 2, 2.2, 1.6, "#ff9b3d"), [0, 0, 12, 13, 9, 9, "#1f1430"], [-1, -1, 14, 14, 9, 9, "#ffffff"],
+  [-5, 5, 6, 8, 6, 7, "#2a1430"], [-3, 3, 5, 5, 6, 7, "#2a1430"], [-2, 1, 6, 6, 8, 8, "#e0708a"], ...[-5, -3, 3, 5].map((x): VoxelBox => [x, x, 8, 8, 8, 8, "#fff3d2"]), [-2, -2, 5, 5, 8, 8, "#fff3d2"], [2, 2, 5, 5, 8, 8, "#fff3d2"],
+  // La serviette autour du cou.
+  [-4, 4, 1, 4, 6, 7, "#fff6ef"], [-4, 4, 2, 2, 7, 8, "#e24d6b"], [-3, 3, 4, 4, 7, 8, "#e24d6b"], [-6, -5, 4, 5, 4, 5, "#fff6ef"], [5, 6, 4, 5, 4, 5, "#fff6ef"],
+  [-7, -6, 15, 18, 0, 1, "#8b62ad"], [-8, -8, 18, 20, 0, 1, "#fff3d2"], [6, 7, 15, 18, 0, 1, "#8b62ad"], [8, 8, 18, 20, 0, 1, "#fff3d2"],
+  [-10, -8, 7, 9, 1, 4, "#6f4a91"], [8, 10, 7, 9, 1, 4, "#6f4a91"], [10, 10, 9, 15, 4, 4, "#c9d2dc"], [9, 11, 16, 19, 4, 4, "#dfe5ec"], [10, 10, 17, 18, 5, 5, "#8f9bab"],
+];
+/** Gloutombre, en morceaux : le corps, puis ce qu'il perd à chaque phase, puis sa paupière. */
+const GLOUTOMBRE_CORPS: VoxelBox[] = [
+  [-9, -3, 0, 2, -3, 8, "#33204a"], [3, 9, 0, 2, -3, 8, "#33204a"], ...[-8, -6, -4, 4, 6, 8].map((x): VoxelBox => [x, x, 0, 1, 9, 9, "#fff3d2"]),
+  ...ball(0, 14, 0, 14, 13, 12, "#4a2f63"), ...ball(0, 11, 3, 11.5, 9, 10.4, "#563873"),
+  ...ball(0, 20, 7.5, 6, 5.6, 5, "#f4ece0"), ...ball(0, 20, 11, 3.4, 3.6, 2.4, "#ff6a55"), [0, 0, 18, 22, 13, 13, "#1f1430"], [-2, -1, 22, 23, 13, 13, "#ffffff"],
+  // La bouche, assez grande pour un monde.
+  ...ball(0, 9, 9, 9.4, 4.4, 5, "#1f1022"), ...[-8, -5, -2, 1, 4, 7].map((x): VoxelBox => [x, x + 1, 11, 13, 13, 14, "#fff3d2"]), ...[-6, -3, 0, 3, 6].map((x): VoxelBox => [x, x, 5, 7, 13, 14, "#fff3d2"]),
+  // Deux oreilles, trois cornes, et un arbre pris dans le dos.
+  ...ball(-14, 19, 0, 3, 4.4, 2, "#6f4a91"), ...ball(-14, 19, 1.4, 1.6, 2.8, 1.4, "#a63d5e"), ...ball(14, 19, 0, 3, 4.4, 2, "#6f4a91"), ...ball(14, 19, 1.4, 1.6, 2.8, 1.4, "#a63d5e"),
+  [-8, -6, 25, 28, -1, 1, "#8b62ad"], [-9, -8, 29, 32, 0, 0, "#fff3d2"], [6, 8, 25, 28, -1, 1, "#8b62ad"], [8, 9, 29, 32, 0, 0, "#fff3d2"], [-1, 1, 27, 30, -2, 0, "#8b62ad"], [0, 0, 31, 34, -1, -1, "#fff3d2"],
+  [4, 5, 25, 29, -6, -5, "#6b4a32"], ...ball(4.5, 31, -5.5, 3, 2.6, 3, "#58a34d"),
+];
+const GLOUTOMBRE_MAINS: VoxelBox[] = [
+  ...[-1, 1].flatMap((s): VoxelBox[] => [...ball(17 * s, 9, 6, 3.6, 3.6, 3.6, "#6f4a91"), ...[4, 7, 10].map((z): VoxelBox => [Math.min(17 * s, 19 * s), Math.max(17 * s, 19 * s), 11, 14, z, z, "#8b62ad"]), [Math.min(13 * s, 15 * s), Math.max(13 * s, 15 * s), 9, 12, 2, 5, "#4a2f63"]]),
+  [-3, 3, 1, 8, 14, 15, "#e0708a"], [-2, 2, 0, 0, 15, 18, "#e0708a"], [0, 0, 2, 8, 16, 16, "#a63d5e"], [20, 21, 12, 12, 4, 10, "#ffd24d"],
+];
+const GLOUTOMBRE_NEZ: VoxelBox[] = [...ball(0, 14.5, 14, 3.4, 2.8, 3, "#8b62ad"), [-2, -1, 13, 13, 16, 17, "#291a3a"], [1, 2, 13, 13, 16, 17, "#291a3a"], [1, 2, 9, 12, 16, 16, "#9be38a"]];
+const GLOUTOMBRE_PAUPIERE: VoxelBox[] = [...ball(0, 20, 7.6, 6.8, 6.4, 6.6, "#6f4a91").filter(([, , , , z]) => z >= 6), ...[-4, 0, 4].map((x): VoxelBox => [x, x, 17, 17, 14, 15, "#291a3a"])];
+/** Le suc : une case pleine, avec ses bulles. */
+const SUC: VoxelBox[] = [[-4, 3, 0, 4, -4, 3, "#b4d63e"], [-3, -2, 4, 4, -3, -2, "#e4f58a"], [1, 1, 4, 4, 0, 0, "#e4f58a"], [-2, -2, 4, 4, 2, 2, "#d3ea66"], [2, 2, 4, 4, -3, -3, "#d3ea66"]];
+
 /** Reliques du mode infini : seulement des portraits. */
 const RELIQUES: Record<string, VoxelBox[]> = {
   allumettes: [[-6, 6, 0, 3, -4, 4, "#c8402f"], [-6, 6, 1, 2, 5, 5, "#33283a"], [-5, 5, 4, 4, -3, 3, "#f4e4c1"], ...[-4, 0, 4].flatMap((x): VoxelBox[] => [[x, x, 5, 9, 0, 0, "#e0bd86"], [x - 1, x + 1, 10, 11, 0, 0, x ? "#c8402f" : "#ff9b3d"]]), [0, 0, 12, 14, 0, 0, "#ffd24d"]],
@@ -630,6 +703,20 @@ const PIED: VoxelBox[] = [
   // Un pansement, une verrue et une chaîne cassée.
   [-8, -4, 7, 9, 8, 11, "#f7ddb8"], ...ball(7, 11, 4, 2, 2, 2, "#8b62ad"), [-9, 9, 21, 22, -14, 3, "#8f9bab"], [9, 11, 17, 20, -4, -2, "#8f9bab"], [10, 12, 13, 16, -4, -2, "#5f6b7c"],
 ];
+const FOURCHETTE_2 = evolved(FOURCHETTE.filter(([a, , y]) => y < 16 || a < 4), { "#c9d2dc": "#efbf46", "#dfe5ec": "#ffe58a", "#b4bfcc": "#d9a441", "#8f9bab": "#c98f24", "#7fbf4d": "#e24d4b" }, [
+  // Trois dents droites, une cape et une couronne de nappe.
+  [4, 5, 16, 22, 0, 1, "#ffe58a"], [-7, 7, 4, 13, -3, -2, "#a3304f"], [-6, 6, 9, 9, -2, 2, "#fff6df"], [-5, 5, 16, 16, -1, 2, "#fff6df"],
+]);
+const COUVERCLE_2 = evolved(COUVERCLE, { "#d06a3a": "#c9d2dc", "#8f9bab": "#7f8b9b", "#efbf46": "#ffd24d", "#f0a878": "#ffffff", "#3a2c36": "#5f6b7c" }, [
+  ...ball(0, 9, 0, 7, 8, 7, "#c9d2dc").filter(([, , y]) => y >= 13 && y < 17), ...ball(0, 19, 0, 2.6, 2, 2.6, "#ffd24d"), [-3, 3, 9, 9, 8, 8, "#ffd24d"], [-5, -4, 11, 13, 5, 5, "#ffffff"],
+]);
+const MOUCHERONS_2 = evolved(MOUCHERONS, { "#4a5a3a": "#c43c5e", "#5a4a6a": "#2b3a78", "#8a5a38": "#efbf46", "#6b4a32": "#c98f24", "#5a3b2a": "#8a5f2c", "#33283a": "#1d1426" }, [
+  ...gnat(-10, 15, -2, "#d9a441", "#ffffff"), ...gnat(10, 14, -2, "#d9a441", "#ffffff"), ...gnat(-4, 25, -2, "#2f8f86", "#ffffff"), ...gnat(5, 24, -2, "#2f8f86", "#ffffff"), [-1, 1, 19, 20, 0, 2, "#ffd24d"],
+]);
+const RECOLLEUSE_2 = evolved(RECOLLEUSE, { "#6b5a8a": "#1f5c6a", "#8a6fb0": "#2f8f9c", "#e8ecf5": "#ffb3d1", "#ffb3d1": "#ffd24d", "#8a5a38": "#efbf46" }, [
+  // Un halo d'éclats qui attendent leur tour.
+  ...([[-10, 14, "#74b45c"], [-8, 22, "#a8485a"], [0, 27, "#6ff0e4"], [10, 26, "#e8783a"], [12, 14, "#8fb6da"], [-11, 6, "#a98a7a"]] as const).map(([x, y, color]): VoxelBox => [x - 1, x + 1, y, y + 2, -3, -1, color]),
+]);
 const ENCYCLOPEDIE_2 = evolved(ENCYCLOPEDIE, { "#8a3b34": "#233a5c", "#a8483f": "#2f4d78", "#702c28": "#1a2b45", "#e6bf52": "#d5d9e2" }, [
   // Un monocle, une toque, et des onglets de couleur.
   [1, 1, 8, 12, 5, 5, "#ffd24d"], [4, 4, 8, 12, 5, 5, "#ffd24d"], [1, 4, 8, 8, 5, 5, "#ffd24d"], [1, 4, 12, 12, 5, 5, "#ffd24d"], [-7, 7, 17, 17, -5, 5, "#29213c"], [-4, 4, 18, 19, -3, 3, "#29213c"], [6, 6, 13, 16, 5, 5, "#ffd24d"],
@@ -671,6 +758,7 @@ const SIZES: [string, VoxelBox[], VoxelBox[], number][] = [
   ["sporette", SPORETTE, SPORETTE_2, 0.05], ["bernique", BERNIQUE, BERNIQUE_2, 0.054], ["tam", TAM, TAM_2, 0.05],
   ["encyclopedie", ENCYCLOPEDIE, ENCYCLOPEDIE_2, 0.05], ["marquepage", MARQUEPAGE, MARQUEPAGE_2, 0.048], ["mini-oreille", PETITE_OREILLE, PETITE_OREILLE_2, 0.054],
   ["valise", VALISE, VALISE_2, 0.05], ["reveil", REVEIL, REVEIL_2, 0.05], ["mini-pied", PETIT_PIED, PETIT_PIED_2, 0.054],
+  ["fourchette", FOURCHETTE, FOURCHETTE_2, 0.048], ["couvercle", COUVERCLE, COUVERCLE_2, 0.05], ["moucherons", MOUCHERONS, MOUCHERONS_2, 0.05], ["recolleuse", RECOLLEUSE, RECOLLEUSE_2, 0.05],
   ["rouille", ROUILLE, ROUILLE_2, 0.05], ["aiguilleur", AIGUILLEUR, AIGUILLEUR_2, 0.05],
   ["lierre", LIERRE, LIERRE_2, 0.05], ["voilette", VOILETTE, VOILETTE_2, 0.05],
   ["grillepain", GRILLEPAIN, GRILLEPAIN_2, 0.052], ["cocotte", COCOTTE, COCOTTE_2, 0.05], ["ourson", OURSON, OURSON_2, 0.05], ["boule", BOULE, BOULE_2, 0.052],
@@ -693,6 +781,13 @@ export const MODELS: Record<string, VoxelModel> = {
   bourdon: bakeModel(BOURDON, 0.05),
   capitaine: bakeModel(SCAPHANDRE, 0.078),
   pied: bakeModel(PIED, 0.056),
+  "gloutombre-corps": bakeModel(GLOUTOMBRE_CORPS, 0.064),
+  "gloutombre-mains": bakeModel(GLOUTOMBRE_MAINS, 0.064),
+  "gloutombre-nez": bakeModel(GLOUTOMBRE_NEZ, 0.064),
+  "gloutombre-paupiere": bakeModel(GLOUTOMBRE_PAUPIERE, 0.064),
+  "mini-gloutombre": bakeModel(PETIT_GLOUTOMBRE, 0.05),
+  "grand-gloutombre": bakeModel(PETIT_GLOUTOMBRE, 0.078),
+  suc: bakeModel(SUC, 0.125),
   chef: bakeModel(CHEF, 0.048),
   "grand-chef": bakeModel(CHEF, 0.074),
   loco: bakeModel(LOCO, 0.056),
@@ -712,4 +807,4 @@ export const MODELS: Record<string, VoxelModel> = {
   noyau: bakeModel(NOYAU, 0.07),
 };
 /** Modèles faits de plusieurs morceaux animés. */
-export const PARTS: Record<string, string[]> = { machoire: ["machoire-bas", "machoire-haut"], oeil: ["oeil-globe", "oeil-paupiere"] };
+export const PARTS: Record<string, string[]> = { machoire: ["machoire-bas", "machoire-haut"], oeil: ["oeil-globe", "oeil-paupiere"], gloutombre: ["gloutombre-corps", "gloutombre-mains", "gloutombre-nez", "gloutombre-paupiere"] };

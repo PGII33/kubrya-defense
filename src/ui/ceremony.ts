@@ -1,5 +1,6 @@
 import { sfx } from "../audio";
 import type { Rarity } from "../core/rules";
+import type { ThemeDef } from "../core/types";
 import { motion } from "../settings";
 
 /** Animations plein écran de l'invocation et de l'évolution, dessinées en 2D : elles ne décident de rien, tout est déjà enregistré. */
@@ -301,6 +302,94 @@ export function playEvolution(before: string, after: string, name: string, copie
     portrait(stage, images[1]!, cx, cy, unit * 0.66 * pop(span(since, 0, 0.5)));
     label(stage, `${name} !`, cy + unit * 0.47, unit * 0.09, "#fff6df", span(since, 0.4, 0.7));
     flash(stage, 1 - span(since, 0, 0.5));
+  });
+}
+/** Un petit morceau de monde : neuf cubes de sol sur leur terre, traversés par un chemin. Une fois recollés, tous les chemins se suivent. */
+function islet(stage: Stage, x: number, y: number, size: number, ground: string[], road: string[], soil: string) {
+  for (let i = 0; i < 9; i++) {
+    const [a, b] = [i % 3, Math.floor(i / 3)];
+    const [px, py] = [x + (a - b) * size * 0.87, y + (a + b - 2) * size * 0.5];
+    if (a === 2 || b === 2) cube(stage, px, py + size, size, soil);
+    cube(stage, px, py, size, (a === 1 ? road : ground)[(a + b) & 1]!);
+  }
+}
+const [HICCUP, SPREAD, GLUED] = [2.8, 6.4, 9.6];
+
+/** La fin de l'Histoire : Gloutombre a le hoquet, rend les morceaux du monde, et on recolle tout autour du Noyau. */
+export function playEnding(faces: Record<string, string>, members: string[], themes: ThemeDef[]): Promise<void> {
+  // Petit Gloutombre ferme déjà la marche.
+  const team = members.filter((id) => id !== "mini-gloutombre");
+  // Huit mondes autour d'une case centrale, du fond vers l'avant.
+  const places = Array.from({ length: 9 }, (_, i) => [(i % 3) - 1, Math.floor(i / 3) - 1] as const).sort((a, b) => a[0] + a[1] - b[0] - b[1]);
+  const around = places.filter(([a, b]) => a || b);
+  const cues: Cue[] = [
+    [0.7, "hoquet"], [1.4, "hoquet"], [2, "hoquet"], [HICCUP - 0.3, "hoquet"], [HICCUP, "eclat"], [SPREAD, "charge"],
+    ...themes.map((_, i): Cue => [SPREAD + 0.9 + i * 0.26, "fragment"]), [GLUED, "fin"], ...team.map((_, i): Cue => [GLUED + 1.2 + i * 0.16, "battement"]),
+  ];
+  return run(GLUED + 7, [faces.gloutombre!, faces["mini-gloutombre"]!, faces.noyau!, ...team.map((id) => faces[id]!)], cues, (stage, t, [big, small, core, ...heroes]) => {
+    const { cx, cy, unit, w, h } = stage;
+    const say = (text: string, from: number, to: number) => label(stage, text, h * 0.86, Math.min(30, unit * 0.075), "#fff6df", Math.min(span(t, from, from + 0.4), 1 - span(t, to - 0.3, to)));
+    if (t < HICCUP) {
+      say("Gloutombre a le hoquet.", 0.3, HICCUP);
+      glow(stage, cx, cy, unit * 0.8, "#a63d5e", 0.35);
+      const since = [0.7, 1.4, 2, HICCUP - 0.3].map((at) => t - at).filter((s) => s >= 0).at(-1) ?? 9;
+      const jump = calm() ? 0 : Math.max(0, 1 - since / 0.3);
+      portrait(stage, big!, cx, cy - jump * unit * 0.06, unit * (0.72 + jump * 0.08));
+      if (since < 0.5) shards(stage, cx, cy + unit * 0.05, since + 0.01, ["#74b45c", "#d9c08a", CORE], 9, 0.55);
+      return;
+    }
+    const world = unit * 0.056;
+    const out = 1 - (1 - span(t, HICCUP, HICCUP + 1.6)) ** 3;
+    if (t > GLUED) {
+      rays(stage, cx, cy, GOLD, t * 0.2, 0.16 * span(t, GLUED, GLUED + 0.6));
+      glow(stage, cx, cy, unit * 0.8, CORE, 0.4);
+    } else glow(stage, cx, cy, unit * 0.6, CORE, 0.15 + 0.2 * span(t, SPREAD, GLUED));
+    const float = t > GLUED ? Math.sin((t - GLUED) * 1.6) * unit * 0.012 : 0;
+    const draw = (index: number) => {
+      const theme = themes[index % themes.length]!;
+      const [a, b] = around[index]!;
+      const angle = (index / around.length) * Math.PI * 2 + (calm() ? 0 : t * 0.25);
+      const [rx, ry] = [cx + Math.cos(angle) * Math.min(w * 0.36, unit * 0.62) * out, cy + Math.sin(angle) * unit * 0.33 * out];
+      const near = smooth(span(t, SPREAD + index * 0.26, SPREAD + 0.9 + index * 0.26));
+      // Rien n'est tout à fait à niveau.
+      const tilt = ((index * 5) % 7 - 3) * unit * 0.004;
+      const [hx, hy] = [cx + (a - b) * world * 3 * 0.87, cy + (a + b) * world * 1.5 + tilt];
+      islet(stage, rx + (hx - rx) * near, ry + (hy - ry) * near + float, world * (0.35 + out * 0.65), theme.ground, theme.road, theme.soil[0]!);
+      const since = t - (SPREAD + 0.9 + index * 0.26);
+      if (since > 0 && since < 0.6) shards(stage, hx, hy, since * 2, [GLUE, "#ffffff"], 7, 0.16);
+    };
+    // Le fond d'abord : le Noyau cache ce qui est derrière lui.
+    const middle = around.findIndex(([a, b]) => a + b > 0);
+    for (let i = 0; i < middle; i++) draw(i);
+    if (t > SPREAD) {
+      islet(stage, cx, cy + float, world * pop(span(t, SPREAD, SPREAD + 0.5)), ["#ffe9b0", "#f7dca0"], ["#ffb3d1", "#f7a3c4"], "#a98a7a");
+      portrait(stage, core!, cx, cy - unit * 0.1 + float * 2, unit * 0.26 * pop(span(t, SPREAD, SPREAD + 0.6)));
+    }
+    for (let i = middle; i < around.length; i++) draw(i);
+    if (t < SPREAD) {
+      // Plus il rend, plus il rapetisse.
+      const shrink = smooth(span(t, HICCUP, SPREAD - 0.8));
+      const swap = span(t, SPREAD - 1.1, SPREAD - 0.7);
+      portrait(stage, big!, cx, cy, unit * (0.72 - shrink * 0.46), 1 - swap);
+      portrait(stage, small!, cx, cy, unit * 0.24, swap);
+    } else portrait(stage, small!, cx, cy, unit * 0.24, 1 - span(t, SPREAD, SPREAD + 0.3));
+    shards(stage, cx, cy, t - HICCUP, ["#74b45c", "#a8485a", "#5b8f9c", "#e8783a", "#d3e1ec"], 60, 1.1);
+    flash(stage, 1 - span(t, HICCUP, HICCUP + 0.4));
+    if (t > GLUED) {
+      flash(stage, 0.9 - span(t, GLUED, GLUED + 0.6));
+      shards(stage, cx, cy, t - GLUED, [GOLD, GLUE, CORE, "#ffffff"], 80, 1.3);
+      label(stage, "Le monde est recollé", h * 0.13, Math.min(54, unit * 0.13), GOLD, span(t, GLUED + 0.3, GLUED + 0.8));
+      const all = [...heroes, small!];
+      const gap = Math.min(unit * 0.19, (w - 24) / all.length);
+      all.forEach((hero, i) => {
+        const n = span(t, GLUED + 1.2 + i * 0.16, GLUED + 1.7 + i * 0.16);
+        const hop = calm() ? 0 : Math.abs(Math.sin((t - GLUED) * 4 + i * 0.9)) * unit * 0.02;
+        portrait(stage, hero, cx + (i - (all.length - 1) / 2) * gap, h * 0.74 - hop, gap * 1.25 * pop(n));
+      });
+    }
+    say("Il rend tout. Même ce qu'il avait oublié.", HICCUP + 0.3, SPREAD);
+    say("Morceau par morceau…", SPREAD + 0.2, GLUED);
+    say("Un peu de travers. Mais entier.", GLUED + 3.4, GLUED + 7.4);
   });
 }
 function silhouette(image: HTMLImageElement): HTMLCanvasElement {

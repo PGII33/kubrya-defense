@@ -44,6 +44,8 @@ export interface MenuActions {
   cash(): void;
   /** Remplace toute la progression. */
   replace(profile: Profile): void;
+  /** Rejoue la scène de fin. */
+  ending(): void;
   /** Faux si le navigateur refuse d'enregistrer. */
   saving(): boolean;
 }
@@ -82,6 +84,7 @@ export class Menu {
       else if (go === "install") void install().then(() => this.refresh());
       else if (go === "tutorial") this.actions.tutorial();
       else if (go === "endless") this.endlessSheet();
+      else if (go === "ending") this.actions.ending();
       else if (go === "daily") this.dailySheet();
       else if (go === "unit") this.unitSheet(this.catalog.towers[arg!]!);
       else if (go === "pull") this.pull(Number(arg) as 1 | 10);
@@ -150,7 +153,12 @@ export class Menu {
       return `<section class="theme" style="--sky:linear-gradient(${theme.sky.join(",")});--ground:${theme.card ?? theme.ground[0]};--soil:${theme.soil[0]}">
         <div class="band"><h2>${theme.name}</h2><p>${open ? theme.story : "Bats le boss précédent pour y monter."}</p></div>
         <ol>${[...levels, ...this.catalog.trials.filter((l) => l.theme === theme.id)].map((level) => this.levelRow(level)).join("")}</ol></section>`;
-    }).join("")}</div>${this.installHtml()}<p class="version"><button class="btn flat" data-go="tutorial">Revoir le tutoriel</button><br />Version ${__VERSION__}. Ta progression est gardée dans ce navigateur.</p>`;
+    }).join("")}</div>${this.endingCard()}${this.installHtml()}<p class="version"><button class="btn flat" data-go="tutorial">Revoir le tutoriel</button><br />Version ${__VERSION__}. Ta progression est gardée dans ce navigateur.</p>`;
+  }
+  /** Une fois l'Histoire finie, sa fin se revoit quand on veut. */
+  private endingCard(): string {
+    if (!(this.catalog.levels.at(-1)!.id in this.profile.cleared)) return "";
+    return `<button class="endless ending" data-go="ending"><span class="what"><strong>Le monde est recollé</strong><small>Revoir la fin de l'Histoire</small></span><img src="${this.faces.noyau}" alt="" /></button>`;
   }
   private installHtml(): string {
     const mode = installMode();
@@ -274,6 +282,7 @@ export class Menu {
       ${isTrial(level) ? `<p class="note">Une épreuve : bats le gardien, et il te rejoint.</p>` : `<div class="segment" role="group" aria-label="Difficulté"><button data-id="normal" aria-pressed="${!hard}">Normal</button><button data-id="hard" aria-pressed="${hard}" aria-disabled="${!hardOpen}">Indigeste</button></div>
       <p class="note">${hard ? "Ennemis plus solides et élites en renfort. Plus de Gravats au départ, bien plus de Prismes et de Colle. Viens avec des personnages évolués." : hardOpen ? "Indigeste est débloqué : plus dur, mieux payé." : "Gagne ce niveau pour débloquer Indigeste."}</p>`}
       ${level.map.detour ? `<div class="power">${level.map.detour.look === "gare" ? "<h2>Tableau des départs</h2><p>Deux entrées. Avant chaque vague, le tableau annonce la voie 1, la voie 2, ou les deux à la fois. Les barrières ferment celle qui ne sert pas.</p>" : `<h2>Rayonnages coulissants</h2><p>Deux chemins. Ils changent toutes les ${level.map.detour.every} vagues, et tu le vois venir. Pose tes tours là où elles couvrent les deux.</p>`}</div>` : ""}
+      ${level.map.flood ? `<div class="power"><h2>Le suc monte</h2><p>À certaines vagues, il noie des dalles jusqu'à la fin de la vague. Il affleure avant de monter, et le panneau l'annonce. Une tour noyée s'arrête, mais n'est jamais perdue.</p></div>` : ""}
       ${this.threats(level)}<h2>Ennemis</h2><ul class="foe-list">${foes}</ul>
       <h2>Butin d'une victoire</h2><p class="note">${level.prismes} Prismes et un de ces butins.${level.id in this.profile.cleared ? "" : " Première victoire : 100 Prismes et 1 Colle de plus."}</p><ul class="drops">${drops}</ul>${gift}
       <h2>Ton équipe</h2><div class="team-line">${membersOf(this.profile).map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>

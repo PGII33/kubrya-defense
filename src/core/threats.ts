@@ -1,7 +1,7 @@
 import { levelsOf } from "./sim";
 import type { Catalog, SpecialId, TeamMember, TowerDef, TowerLevel, WaveDef } from "./types";
 
-export type ThreatId = SpecialId | "volants" | "blindes" | "ignifuges" | "froids" | "soigneurs" | "meneurs" | "foule";
+export type ThreatId = SpecialId | "volants" | "blindes" | "ignifuges" | "froids" | "soigneurs" | "meneurs" | "piquants" | "couvercles" | "foule";
 /** Un danger du niveau : les vagues où il vient, et les membres de l'équipe qui savent y répondre. */
 export interface Threat { id: ThreatId; waves: number[]; answers: string[] }
 
@@ -12,15 +12,19 @@ const HEAVY = 60;
 
 type Test = (tower: TowerDef, level: TowerLevel, attack: TowerDef["attack"]) => unknown;
 const hits: Test = (_, level) => level.damage;
-const area: Test = (_, level, attack) => level.damage && (attack === "onde" || attack === "nuage" || attack === "lien" || level.splash || (level.targets ?? 1) > 1 || level.bounces || level.hits);
-const heavy: Test = (_, level, attack) => level.burn || level.rust || attack === "nuage" || (level.damage ?? 0) * (level.beatPower ?? 1) * (1 + (level.grip ?? 0) * (level.gripMax ?? 0)) >= HEAVY;
+const area: Test = (_, level, attack) => level.damage && (attack === "onde" || attack === "nuage" || attack === "lien" || attack === "essaim" || level.splash || (level.targets ?? 1) > 1 || level.bounces || level.hits);
+const heavy: Test = (_, level, attack) => level.burn || level.rust || attack === "nuage" || attack === "essaim" || (level.damage ?? 0) * (level.beatPower ?? 1) * (1 + (level.grip ?? 0) * (level.gripMax ?? 0)) >= HEAVY;
 const cold: Test = (tower, level) => hits(tower, level, tower.attack) && !level.burn;
 const hold: Test = (_, level) => level.slow || level.freeze || level.push || level.reroute;
+/** Au niveau 3, cette portée frappe une Fourchette avant qu'elle ne pique. */
+const FAR = 2.4;
 const steady: Test = (tower, level) => tower.role === "degats" && level.damage;
 const ANSWERS: Record<ThreatId, Test> = {
   volants: (tower, level, attack) => level.damage && !tower.groundOnly && attack !== "invocation",
   blindes: heavy, cuirasse: heavy, ignifuges: cold, trempee: cold, froids: steady, savon: steady, soigneurs: area, foule: area,
   ruee: hold, meneurs: hold,
+  piquants: (_, level) => (level.damage && level.range >= FAR) || level.wake,
+  couvercles: (tower, level, attack) => heavy(tower, level, attack) || area(tower, level, attack),
 };
 
 /** Vrai si une branche accessible du personnage répond à ce danger. On le juge au niveau 3, quand la branche est choisie. */
@@ -42,6 +46,8 @@ export function threatsOf(catalog: Catalog, waves: WaveDef[], team: TeamMember[]
     see("froids", some((d) => d.slowResist >= 1));
     see("soigneurs", some((d) => d.heal));
     see("meneurs", some((d) => d.hasten));
+    see("piquants", some((d) => d.jab));
+    see("couvercles", some((d) => d.guard));
     see("foule", foes.reduce((sum, { def, count }) => sum + (def.coreDamage > 1 ? 0 : count), 0) >= CROWD);
   });
   return [...found].map(([id, at]) => ({

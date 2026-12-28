@@ -108,7 +108,7 @@ const duration = (state: GameState) => {
 };
 
 export function showEnd(catalog: Catalog, level: LevelDef, state: GameState, reward: Reward, copies: number, faces: Faces,
-  actions: { restart: () => void; menu: () => void; next: (() => void) | null }, max?: number) {
+  actions: { restart: () => void; menu: () => void; next: (() => void) | null; ending?: () => void }, max?: number) {
   const { won, drop } = reward;
   // Une règle de défi peut changer le Noyau.
   const core = Math.max(state.coreHp, max ?? level.map.coreHp);
@@ -127,6 +127,17 @@ export function showEnd(catalog: Catalog, level: LevelDef, state: GameState, rew
     <dl><dt>Vagues</dt><dd>${state.wave} / ${level.waves.length}</dd><dt>Ennemis vaincus</dt><dd>${state.kills}</dd>
       <dt>Noyau</dt><dd>${state.coreHp} / ${core}</dd><dt>Durée</dt><dd>${duration(state)}</dd></dl>
     ${actions.next ? `<button class="btn go" data-id="next">Niveau suivant</button>` : ""}
+    ${actions.ending ? `<button class="btn" data-id="ending">Revoir la fin</button>` : ""}
     <button class="btn${actions.next ? "" : " go"}" data-id="restart">${won ? "Rejouer" : "Recommencer"}</button>
-    <button class="btn" data-id="menu">Retour au menu</button>`, { restart: actions.restart, menu: actions.menu, next: actions.next ?? (() => {}) });
+    <button class="btn" data-id="menu">Retour au menu</button>`, { restart: actions.restart, menu: actions.menu, next: actions.next ?? (() => {}), ending: actions.ending ?? (() => {}) });
+}
+
+/** Le mot de la fin, après la scène. */
+export function showEpilogue(faces: Faces, team: string[], done: () => void) {
+  openSheet(`<h1 id="screen-title">Le monde est recollé</h1>
+    <p>Une forêt touche un volcan. La mer passe sous le grenier. Le train de 8 h 12 s'arrête enfin quelque part. Personne ne sait plus où est le nord, et personne ne s'en plaint.</p>
+    <div class="team-line">${team.map((id) => `<img src="${faces[id]}" alt="" />`).join("")}</div>
+    <p>Gloutombre a tout rendu, avec des excuses mal articulées. Il ne reste de lui qu'un tout petit morceau, assis au milieu de la table. Il a déjà mis sa serviette.</p>
+    <p class="note">Tu as fini l'Histoire. L'épreuve « Un petit creux » vient de s'ouvrir, et il reste l'Indigeste, le défi du jour et le mode infini. Merci d'avoir joué !</p>
+    <button class="btn go" data-id="close">Continuer</button>`, { close: done });
 }

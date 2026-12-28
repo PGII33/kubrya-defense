@@ -5,8 +5,8 @@ import { playEvents, sfx, startAudio } from "./audio";
 import { CATALOG, contentOf } from "./content";
 import { DAILY, dailyContent, dailyOf, DAY, type Daily } from "./core/daily";
 import { chooseRelic, chooseTheme, createEndless, ENDLESS, relicOffer } from "./core/endless";
-import { isUnlocked, LESSONS, settle, settleDaily, settleEndless, teamOf, type Profile, type Reward } from "./core/profile";
-import { turnsAt } from "./core/route";
+import { isUnlocked, LESSONS, membersOf, settle, settleDaily, settleEndless, teamOf, type Profile, type Reward } from "./core/profile";
+import { floodOf, turnsAt } from "./core/route";
 import { baseId, findLevel, isHard, isTrial, nextLevelId } from "./core/levels";
 import { applyCommands, createGame, isOver, linkedTo, nextIsFree, rangeOf, step, TICKS_PER_SECOND } from "./core/sim";
 import type { Command, Content, GameEvent, GameState } from "./core/types";
@@ -14,11 +14,12 @@ import { View } from "./render/view";
 import { clearRun, isSaving, loadProfile, loadRun, newSeed, saveProfile, saveRun } from "./save";
 import { setMusic } from "./music";
 import { motion } from "./settings";
+import { playEnding } from "./ui/ceremony";
 import { clearCinema, showBoss, showPower } from "./ui/cinema";
 import { Coach } from "./ui/coach";
 import { Hud } from "./ui/hud";
 import { Menu } from "./ui/menu";
-import { relicList, showChoice, showEnd, showEndlessEnd, showPause, showRelics, showSettings } from "./ui/screens";
+import { relicList, showChoice, showEnd, showEndlessEnd, showEpilogue, showPause, showRelics, showSettings } from "./ui/screens";
 import { closeSheet, escapeSheet } from "./ui/sheet";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
@@ -72,6 +73,7 @@ const hud = new Hud(faces, {
 });
 const menu = new Menu(CATALOG, faces, {
   play, change: remember, tutorial: () => { remember({ ...profile, tutorial: [] }); openMenu("histoire"); },
+  ending: () => void ending(() => openMenu("histoire")),
   saved: () => loadRun()?.state ?? null, resume, cash, saving: isSaving,
   replace: (next) => { remember(next); openMenu("histoire"); },
 });
@@ -129,6 +131,20 @@ function cash() {
 /** Garde la partie infinie en cours, pour la reprendre même si l'onglet se ferme. */
 function keep() {
   if (match?.id === ENDLESS && !match.showResult) saveRun(match.state);
+}
+
+/** La scène de fin est à l'écran : elle a sa propre musique. */
+let closing = false;
+/** Joue la fin de l'Histoire, puis la suite. */
+async function ending(after: () => void) {
+  if (closing) return;
+  closing = true;
+  await playEnding(faces, membersOf(profile).map((id) => (profile.units[id]!.evolved ? `${id}-2` : id)), CATALOG.themes);
+  showEpilogue(faces, Object.keys(profile.units), () => {
+    closing = false;
+    closeSheet();
+    after();
+  });
 }
 
 /** Affiche la carte. Le dernier thème donne le ciel et la lumière. */
@@ -207,9 +223,15 @@ function react({ state, content }: Match, events: GameEvent[]) {
       else showBoss(boss.name, boss.note, 2.6);
       shoot({ x: event.x, y: event.y, zoom: 1, rate: 0, left: 2.6, effects: 1 });
     }
+    else if (event.type === "phase") {
+      const { name, text } = content.enemies[event.boss]!.boss!.phases![event.phase]!;
+      if (motion() === "aucune") hud.toast(`${name} : ${text}`, 3500);
+      else showBoss(name, text, 2);
+      shoot({ x: event.x, y: event.y, zoom: 0.6, rate: 0.12, left: 2, effects: 0.5 });
+    } else if (event.type === "avale" && event.by === "boss") hud.toast("Il avale un monstre et se soigne !", 1800);
     else if (event.type === "vol") {
       float(event.x, event.y, `-${event.gain}`, "lost");
-      hud.toast("La Main te fait les poches !");
+      hud.toast("On te fait les poches !");
     } else if (event.type === "recolte") {
       const tower = state.towers.find((t) => t.id === event.tower);
       if (tower) float(...content.map.slots[tower.slot]!, `+${event.gain}`);
@@ -226,6 +248,7 @@ function react({ state, content }: Match, events: GameEvent[]) {
     else if (event.type === "fuite") hud.hurt();
     else if (event.type === "vague") {
       if (turnsAt(content.map, event.wave)) sfx("rayons");
+      if (floodOf(content.map, event.wave).length) sfx("suc");
       const gain = event.bonus + event.income;
       const special = CATALOG.specials.find((s) => s.id === content.waves[event.wave - 1]!.special);
       hud.toast(`${special ? `${special.name} !` : `Vague ${event.wave}`}${gain ? ` (+${gain} Gravats)` : ""}`, special ? 2400 : 1600);
@@ -330,9 +353,13 @@ function finish(game: Match) {
   const { profile: after, reward }: { profile: Profile; reward: Reward } = settle(CATALOG, profile, id, state);
   remember(after);
   const next = nextLevelId(CATALOG, id);
-  game.showResult = () => showEnd(CATALOG, findLevel(CATALOG, id)!, state, reward, reward.drop ? after.units[reward.drop.id]!.copies : 0, faces, {
-    restart, menu, next: reward.won && next && isUnlocked(CATALOG, after, next) ? () => play(next) : null,
+  const level = findLevel(CATALOG, id)!;
+  // Après le dernier niveau, il n'y a plus de suite : c'est la fin.
+  const last = reward.won && !next && !isTrial(level);
+  const result = () => showEnd(CATALOG, level, state, reward, reward.drop ? after.units[reward.drop.id]!.copies : 0, faces, {
+    restart, menu, next: reward.won && next && isUnlocked(CATALOG, after, next) ? () => play(next) : null, ...(last && { ending: () => void ending(result) }),
   });
+  game.showResult = last && reward.firstClear && !isHard(id) ? () => void ending(result) : result;
 }
 
 // Toucher : même geste à la souris et au doigt. Un glissement n'est pas un appui.
@@ -383,6 +410,7 @@ addEventListener("resize", reframe);
 
 /** La musique suit la partie : calme, vague, boss. En pause, elle baisse. */
 function listen() {
+  if (closing) return setMusic("fin", 1);
   if (!match) return setMusic("menu", 0);
   const { state, content } = match;
   setMusic(match.theme, isOver(state) || state.phase !== "vague" ? 0 : state.enemies.some((e) => content.enemies[e.type]!.boss) ? 2 : 1, paused);

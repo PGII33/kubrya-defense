@@ -106,7 +106,7 @@ describe("reliques", () => {
     const content = endlessContent(CATALOG, members, { ...start.run!, relics });
     const state: GameState = { ...start, run: { ...start.run!, relics }, phase: "vague", wave: 1, gravats: 1e5, nextId: 100, enemies: enemies.map((e, i) => ({
       id: i + 1, type: "theiere", dist: 3, hp: 1000, maxHp: 1000, lane: 0, slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0,
-      stunIn: 9999, spitIn: 9999, shieldIn: 9999, shieldTicks: 0, tideIn: 9999, revived: false, route: 0, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0, rust: 0, rustTicks: 0, rerouted: false, leapIn: 9999, leap: 0, ...e,
+      stunIn: 9999, spitIn: 9999, shieldIn: 9999, shieldTicks: 0, tideIn: 9999, revived: false, route: 0, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0, rust: 0, rustTicks: 0, rerouted: false, leapIn: 9999, leap: 0, phase: 0, gulpIn: 9999, eaten: false, ...e,
     })) };
     return { content, state };
   };

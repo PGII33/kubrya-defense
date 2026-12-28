@@ -10,6 +10,9 @@ des milliers de fragments cubiques flottent encore autour du dernier Noyau intac
 Les joueurs sont les **Rebâtisseurs**. Ils capturent les noyaux des créatures vaincues, les reconstruisent
 en alliés et recollent le monde. Gloutombre veut finir son repas : chaque boss est un morceau de son corps.
 
+**La fin** (après le 8-4) : une fois ses morceaux vaincus et lui avec, Gloutombre a le hoquet et rend tout. Les Rebâtisseurs recollent les huit mondes
+autour du Noyau, un peu de travers mais entiers. Il ne reste de lui qu'un tout petit morceau, la serviette déjà nouée : c'est l'épreuve de Petit Gloutombre.
+
 ## Factions
 
 | Faction | Identité | Bonus d'équipe (2 puis 4 membres) |
@@ -21,7 +24,7 @@ en alliés et recollent le monde. Gloutombre veut finir son repas : chaque boss 
 | Bibelots | Objets abandonnés, très rancuniers | Dégâts |
 | Morceaux | Bouts de Gloutombre reconstruits en petit, presque repentis | Tours moins chères |
 
-Un **Sans-Monde** (Pip) compte comme membre de n'importe quelle faction.
+Un **Sans-Monde** (Pip, La Recolleuse) compte comme membre de n'importe quelle faction.
 
 ## Personnages et évolutions
 
@@ -47,6 +50,10 @@ L'évolution débloque la seconde branche d'améliorations (voir `regles.md`). L
 | Voilette | Abyssaires | Poli | Robe d'orage : cloue les volants au sol | Grand voile : trois éclairs |
 | Valise | Bibelots | Brut | Bagage cabine : envoie des alliés | Malle-cabine : bien plus d'alliés |
 | Réveil | Bibelots | Brut | Double cloche : ralentit, fige une fois sur trois | Carillon : plus fort et plus loin |
+| Fourchette tordue | Bibelots | Brut | Pointe redressée : pique et fige un instant | Grand trident : trois cibles |
+| Couvercle | Bibelots | Brut | Couvercle volant : cogne, repousse, rebondit | Cloche d'argent : tombe sur la zone et la fige |
+| Le Chœur des moucherons | Orphéons | Gravé | Chorale affamée : un essaim, plus fort à chaque proie | Grand orchestre des airs : deux puis trois essaims |
+| La Recolleuse | Sans-Monde | Runique | Double parfait : copie sa voisine la plus chère | Grand recollage : en copie deux, tour à tour |
 | Petit Pied | Morceaux | Taillé | Talon : écrase le sol | Grand saut : repousse et fragilise |
 | Monsieur Rouille | Rouagiers | Poli | Pluie acide : ronge les cuirasses, réveille les tours | Grand décapeur : fragilise bien plus |
 | L'Aiguilleur | Rouagiers | Runique | Chef d'aiguillage : renvoie à l'entrée | Grand triage : en renvoie jusqu'à cinq |
@@ -77,6 +84,7 @@ Les **gardiens** ont une rareté comme les autres, mais pas d'évolution :
 | Mémé Armoire | Bibelots | Gravé | Grand déballage : dix Bibelots remontent le chemin |
 | Le Chef de gare | Rouagiers | Runique | Train de marchandises : traverse tout, rapporte des Gravats |
 | Maître Bourdon | Orphéons | Runique | Crescendo : accélère toutes les tours |
+| Petit Gloutombre | Morceaux | Primordial | Grand goûter : avale les affaiblis, croque les autres |
 
 Les rangs affichés sur les planches de `references/` datent d'avant cette échelle : ce tableau fait foi.
 
@@ -91,5 +99,6 @@ Les rangs affichés sur les planches de `references/` datent d'avant cette éche
 | 5. La Foire gelée | Oursons qui se relèvent, boules à neige, Ours de foire, Grande tempête | Le Nez : son éternuement assomme quatre tours |
 | 6. La Bibliothèque qui chuchote | Encyclopédies blindées, marque-pages volants, Grand dictionnaire, Signet royal | L'Oreille : fait taire les deux tours les plus actives |
 | 7. La Gare des heures perdues | Valises, Réveils qui accélèrent les autres, Malle-cabine, Carillon | Le Pied : saute trois cases et assomme les tours où il retombe |
+| 8. Le Ventre de Gloutombre | Fourchettes qui assomment, Couvercles qui protègent, Grand trident, Cloche d'argent | Gloutombre, en trois phases : la faim (mord, lèche, vole), le rhume (paupière, éternuement), la colère (silence, saut) |
 
-Chaque boss est un morceau de Gloutombre. Le boss final du jeu sera Gloutombre lui-même, une fois ses morceaux vaincus.
+Chaque boss est un morceau de Gloutombre. Le boss final est Gloutombre lui-même : il perd ses mains, puis son nez.

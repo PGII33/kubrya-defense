@@ -1,6 +1,6 @@
-import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, earlyBonus, guardianOf, isGuardian, isOver, levelOf, levelsOf, linkedTo, nextIsFree, powerCost, priceOf, sellValue, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
+import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, earlyBonus, guardianOf, isDrowned, isGuardian, isOver, levelOf, levelsOf, linkedTo, modelsOf, nextIsFree, powerCost, priceOf, sellValue, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
 import { CATALOG } from "../content";
-import { turnsAt, wayOf } from "../core/route";
+import { floodOf, turnsAt, wayOf } from "../core/route";
 import { waveIncome } from "../core/rules";
 import { AURA, powerText, statsOf } from "./labels";
 import type { Command, Content, GameState, PathIndex, TargetMode, Tower, TowerLevel } from "../core/types";
@@ -129,7 +129,7 @@ export class Hud {
     const relics = state.run?.relics ?? [];
     if (this.relics.childElementCount !== relics.length) this.relics.innerHTML = relics.map((id) => `<img src="${this.faces[`relique-${id}`]}" alt="" />`).join("");
     const tower = slot === null ? undefined : state.towers.find((t) => t.slot === slot);
-    const key = slot === null ? `vague ${state.wave} ${state.phase === "choix"}` : tower ? `tour ${tower.id} ${tower.level} ${tower.target} ${this.auraKey(tower)}` : `slot ${slot}`;
+    const key = slot === null ? `vague ${state.wave} ${state.phase === "choix"}` : tower ? `tour ${tower.id} ${tower.level} ${tower.target} ${this.auraKey(tower)} ${this.juice(slot!)}` : `slot ${slot} ${this.juice(slot)}`;
     if (key !== this.key || nextIsFree(state) !== this.free) {
       this.free = nextIsFree(state);
       // Seulement si l'on vient d'améliorer cette tour, pas si on l'ouvre.
@@ -190,7 +190,7 @@ export class Hud {
       const def = content.towers[card.dataset.tower!]!;
       this.disable(card, !canPlace(content, state, slot!, def.id));
       const poor = state.gravats < priceOf(state, def.base[0]!.cost);
-      card.dataset.why = poor ? "Pas assez de Gravats" : `${def.max} ${def.name} au maximum`;
+      card.dataset.why = isDrowned(content, state, slot!) ? "Dalle noyée : attends la fin de la vague" : poor ? "Pas assez de Gravats" : `${def.max} ${def.name} au maximum`;
     }
     if (tower) {
       const sell = this.panel.querySelector<HTMLElement>('[data-do="sell"]');
@@ -220,7 +220,7 @@ export class Hud {
     }).join("");
     const income = waveIncome(this.state.wave + 1);
     const special = CATALOG.specials.find((s) => s.id === next.special);
-    return `<div><h2>Vague ${this.state.wave + 1}${special ? ` <b class="special" style="--c:${special.color}">${special.name}</b>` : ""}${income ? ` <small>+${income} Gravats</small>` : ""}</h2>${this.wayHtml()}${special ? `<p class="warn">${special.text}</p>` : ""}<div class="foes${special || this.content.map.detour ? " tight" : ""}">${foes}</div></div>
+    return `<div><h2>Vague ${this.state.wave + 1}${special ? ` <b class="special" style="--c:${special.color}">${special.name}</b>` : ""}${income ? ` <small>+${income} Gravats</small>` : ""}</h2>${this.wayHtml()}${special ? `<p class="warn">${special.text}</p>` : ""}<div class="foes${special || this.content.map.detour || this.content.map.flood ? " tight" : ""}">${foes}</div></div>
       <div class="launch"><button class="btn go" data-do="launch">Lancer la vague<small></small></button>
       <button class="btn auto" data-do="auto" aria-pressed="false" aria-label="Vagues automatiques">Auto<i></i></button></div>`;
   }
@@ -230,7 +230,15 @@ export class Hud {
     const { map } = this.content;
     const wave = this.state.wave + 1;
     if (map.detour?.look === "gare") return `<p class="warn turn">Départ annoncé : ${["voie 1", "voie 2", "les deux voies à la fois !"][wayOf(map, wave)]}</p>`;
+    const wet = floodOf(map, wave).length;
+    if (map.flood) return `<p class="warn turn">${wet ? `Le suc monte : ${wet} dalles noyées !` : "Le suc reste en bas."}</p>`;
     return turnsAt(map, wave) ? '<p class="warn turn">Les rayonnages bougent : autre chemin !</p>' : "";
+  }
+  /** Ce que le suc réserve à une dalle, ou rien. */
+  private juice(slot: number): string {
+    const { content, state } = this;
+    if (isDrowned(content, state, slot)) return "Sous le suc jusqu'à la fin de la vague";
+    return state.wave < content.waves.length && floodOf(content.map, state.wave + 1).includes(slot) ? `Noyée pendant la vague ${state.wave + 1}` : "";
   }
   private price(cost: number): string {
     return nextIsFree(this.state) ? "Gratuit" : String(cost);
@@ -244,7 +252,8 @@ export class Hud {
       if (!def) return `<h2>Le socle du gardien</h2><p>Il attend un gardien : une tour unique, avec un pouvoir qui touche toute la carte. Le premier rejoint ton équipe quand tu gagnes le niveau 2-4.</p>`;
       return `<button class="card guardian r-${def.rarity}" data-do="place" data-slot="${slot}" data-tower="${def.id}"><img src="${this.faces[def.id]}" alt="" /><b>${def.name}</b><span>${def.power!.name} : ${powerText(def)}</span><em class="price">${this.price(def.base[0]!.cost)}</em></button>`;
     }
-    return `<div class="cards" style="--n:${team.length}">${team.map(({ id, evolved }) => {
+    const juice = this.juice(slot);
+    return `${juice ? `<p class="warn juice">${juice}</p>` : ""}<div class="cards" style="--n:${team.length}">${team.map(({ id, evolved }) => {
       const def = this.content.towers[id]!;
       return `<button class="card" data-do="place" data-slot="${slot}" data-tower="${id}" title="${def.summary}">
         <img src="${this.faces[evolved ? `${id}-2` : id]}" alt="" /><b>${def.short}</b><span>${def.tag}</span><em class="price">${this.price(def.base[0]!.cost)}</em>
@@ -265,9 +274,11 @@ export class Hud {
   private auraHtml(tower: Tower): string {
     const { content, state } = this;
     const attack = attackOf(content, tower);
+    const juice = this.juice(tower.slot);
+    const wet = juice ? `<span class="chip juice">${juice}</span>` : "";
     if (attack === "aura") {
       const helped = linkedTo(content, state, tower);
-      return `<p class="auras">${helped.length ? `<span class="chip">Aide ${helped.map((t) => this.faceOf(t.id)).join("")}</span>` : `<span class="chip off">N'aide personne : pose une tour dans son cercle</span>`}</p>`;
+      return `<p class="auras">${wet}${helped.length ? `<span class="chip">Aide ${helped.map((t) => this.faceOf(t.id)).join("")}</span>` : `<span class="chip off">N'aide personne : pose une tour dans son cercle</span>`}</p>`;
     }
     const aura = auraOn(content, state, tower);
     const chips = AURAS.filter((kind) => aura[kind]).map((kind) => {
@@ -275,6 +286,11 @@ export class Hud {
       const useless = attack === "aucune";
       return `<span class="chip ${useless ? "off" : kind}">${this.faceOf(aura.from[kind]!)}${AURA[kind]} ${useless ? "sans effet sur les Gravats" : `+${Math.round(aura[kind] * 100)} %`}</span>`;
     });
+    if (attack === "copie") {
+      const models = modelsOf(content, state, tower);
+      chips.unshift(models.length ? `<span class="chip">Copie ${models.map((t) => this.faceOf(t.id)).join("")}</span>` : '<span class="chip off">Personne à copier : pose une tour qui attaque dans son cercle</span>');
+    }
+    if (wet) chips.unshift(wet);
     if (attack !== "aucune") for (const { kind, tower: id } of aura.ignored) chips.push(`<span class="chip off">${this.faceOf(id)}${AURA[kind]} : déjà mieux</span>`);
     return chips.length ? `<p class="auras">${chips.join("")}</p>` : "";
   }
@@ -296,7 +312,7 @@ export class Hud {
     const next = new Map(nextLevel ? statsOf(helped(nextLevel), attack) : []);
     const stats = now.slice(0, 5).map(([label, value]) => `<span>${label} <b${better.has(label) ? ' class="better"' : ""}>${value}${next.has(label) && next.get(label) !== value ? ` → ${next.get(label)}` : ""}</b></span>`).join("");
     const pips = Array.from({ length: 5 }, (_, i) => `<i class="${i <= tower.level ? "on" : ""}"></i>`).join("");
-    const targets = attack !== "tir" ? "" : `<div class="segment" role="group" aria-label="Cible">${TARGETS.map(([mode, label]) =>
+    const targets = !["tir", "copie", "essaim"].includes(attack) ? "" : `<div class="segment" role="group" aria-label="Cible">${TARGETS.map(([mode, label]) =>
       `<button data-do="target" data-id="${tower.id}" data-target="${mode}" aria-pressed="${tower.target === mode}">${label}</button>`).join("")}</div>`;
     const upgrade = (path: PathIndex, label: string, detail: string) =>
       `<button class="btn up" data-do="upgrade" data-id="${tower.id}" data-path="${path}">${label}${detail ? `<small>${detail}</small>` : ""}</button>`;

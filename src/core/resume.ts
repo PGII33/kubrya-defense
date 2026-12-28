@@ -1,6 +1,6 @@
 import { endlessContent } from "./endless";
 import { createGame, isOver } from "./sim";
-import type { Ally, Catalog, Cloud, Content, Enemy, GameState, RelicId, TeamMember, Tide, Tower } from "./types";
+import type { Ally, Catalog, Cloud, Content, Enemy, GameState, RelicId, Swarm, TeamMember, Tide, Tower } from "./types";
 
 const VERSION = 1;
 
@@ -21,14 +21,15 @@ function fill<T extends object>(model: T, raw: Record<string, unknown>): T {
   })) as T;
 }
 
-const TOWER: Tower = { id: 0, type: "", slot: -1, level: 0, path: 0, cooldown: 0, harvest: 0, stun: 0, target: "premier", invested: 0, strikes: 0, prey: 0, grip: 0, noise: 0 };
+const TOWER: Tower = { id: 0, type: "", slot: -1, level: 0, path: 0, cooldown: 0, harvest: 0, stun: 0, target: "premier", invested: 0, strikes: 0, prey: 0, grip: 0, noise: 0, guise: "" };
 const ENEMY: Enemy = {
   id: 0, type: "", hp: 0, maxHp: 0, dist: 0, lane: 0, slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0,
-  stunIn: 0, spitIn: 0, shieldIn: 0, shieldTicks: 0, tideIn: 0, revived: false, route: 0, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0, rust: 0, rustTicks: 0, rerouted: false, leapIn: 0, leap: 0,
+  stunIn: 0, spitIn: 0, shieldIn: 0, shieldTicks: 0, tideIn: 0, revived: false, route: 0, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0, rust: 0, rustTicks: 0, rerouted: false, leapIn: 0, leap: 0, phase: 0, gulpIn: 0, eaten: false,
 };
 const ALLY: Ally = { id: 0, look: "orpheline", route: 0, dist: 0, hits: 0, damage: 0, nature: "vif", hit: [] };
 const TIDE: Tide = { id: 0, route: 0, look: "vague", loot: 0, dist: 0, foe: false, hit: [], damage: 0, nature: "vif", push: 0, stunTime: 0, reach: 0 };
 const CLOUD: Cloud = { id: 0, x: 0, y: 0, radius: 0, ticks: 0, damage: 0, nature: "vif", slow: 0 };
+const SWARM: Swarm = { id: 0, from: "", x: 0, y: 0, prey: 0, damage: 0, nature: "vif", ticks: 0, time: 0, hops: 0, grow: 0 };
 const SPAWN = { at: 0, enemy: "", hp: 1 };
 
 /** Relit une partie infinie sans faire confiance à son contenu. Renvoie null si elle ne peut pas reprendre. */
@@ -55,6 +56,7 @@ export function parseRun(catalog: Catalog, text: string | null): { content: Cont
       allies: list(raw.allies).map((a) => fill(ALLY, a)),
       tides: list(raw.tides).map((t) => fill(TIDE, t)),
       clouds: list(raw.clouds).map((c) => fill(CLOUD, c)),
+      swarms: list(raw.swarms).map((s) => fill(SWARM, s)),
       spawnQueue: list(raw.spawnQueue).map((s) => fill(SPAWN, s)),
     };
     const slots = new Set(state.towers.map((t) => t.slot));

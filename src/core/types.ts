@@ -2,8 +2,8 @@ import type { Route, Way } from "./route";
 import type { Faction, Nature, Rarity, Role } from "./rules";
 
 export type TargetMode = "premier" | "solide" | "proche";
-/** aura : aide les tours voisines. invocation : envoie des alliés sur le chemin. aucune : ne fait que récolter. nuage : blesse ce qui le traverse. lien : attache des ennemis entre eux. renvoi : fait repartir un ennemi du début. */
-export type AttackKind = "renvoi" | "lien" | "tir" | "onde" | "nuage" | "aura" | "invocation" | "aucune";
+/** aura : aide les tours voisines. invocation : envoie des alliés sur le chemin. aucune : ne fait que récolter. nuage : blesse ce qui le traverse. lien : attache des ennemis entre eux. renvoi : fait repartir un ennemi du début. essaim : passe d'un ennemi vaincu au suivant. copie : attaque comme la plus forte tour voisine. */
+export type AttackKind = "essaim" | "copie" | "renvoi" | "lien" | "tir" | "onde" | "nuage" | "aura" | "invocation" | "aucune";
 /** depart : possédé d'office. histoire : butin des niveaux. gacha : Invocation. epreuve : combat contre un gardien. */
 export type Source = "depart" | "histoire" | "gacha" | "epreuve";
 /** Branche d'amélioration choisie au niveau 3 : 0 = d'origine, 1 = débloquée par l'évolution. */
@@ -56,15 +56,20 @@ export interface TowerLevel {
   wake?: number;
   /** Ennemis ordinaires renvoyés à l'entrée à chaque coup. Un même ennemi ne l'est qu'une fois. */
   reroute?: number;
+  /** Essaims envoyés à chaque attaque, durée sur une cible, passages au suivant, et dégâts gagnés à chacun. damage compte alors par seconde. */
+  swarm?: number; swarmTime?: number; swarmHops?: number; swarmGrow?: number;
+  /** Part des dégâts de la tour copiée, et nombre de voisines copiées tour à tour. */
+  copy?: number; copies?: number;
 }
 /**
  * Effet actif d'un gardien, sur toute la carte.
  * Valeurs pour la force 1 : powerOf (sim.ts) les ajuste à la rareté.
  * fige : cloue les ennemis au sol. maree : une vague remonte le chemin. crescendo : toutes les tours accélèrent.
  * troupe : des alliés sortent du Noyau et remontent le chemin. train : il traverse la carte et rapporte des Gravats.
+ * gouter : croque tout le monde, et avale les ennemis ordinaires affaiblis.
  */
 export interface PowerDef {
-  kind: "fige" | "maree" | "crescendo" | "troupe" | "train"; name: string;
+  kind: "fige" | "maree" | "crescendo" | "troupe" | "train" | "gouter"; name: string;
   time?: number;
   mark?: number;
   /** Multiplie les dégâts actuels du gardien. */
@@ -76,6 +81,8 @@ export interface PowerDef {
   count?: number; hits?: number;
   /** Gravats par ennemi touché. */
   loot?: number;
+  /** Part de vie sous laquelle un ennemi ordinaire est avalé. */
+  swallow?: number;
   /** Part du coût retirée par une relique. */
   discount?: number;
 }
@@ -113,7 +120,12 @@ export interface BossDef {
   tide?: { every: number; stunTime: number; reach: number; look?: TideLook };
   /** Saut en avant, en cases : à l'atterrissage, il assomme les tours proches. */
   jump?: { every: number; cells: number; reach: number; stunTime: number };
+  /** Avale les ennemis ordinaires proches ; chacun lui rend cette part de ses points de vie. */
+  swallow?: { every: number; range: number; count: number; heal: number };
+  /** Elles se partagent ses points de vie à parts égales. Chacune remplace ce qu'elle précise. */
+  phases?: BossPhase[];
 }
+export interface BossPhase extends Partial<Omit<BossDef, "phases">> { name: string; text: string; spit?: EnemyDef["spit"] }
 export interface EnemyDef {
   id: string; name: string; model: string; nature: Nature; note: string;
   hp: number; speed: number; reward: number; coreDamage: number;
@@ -122,6 +134,10 @@ export interface EnemyDef {
   flying: boolean;
   /** Vitesse donnée à ses voisins. Deux meneurs ne se cumulent pas. */
   hasten?: number;
+  /** Part des coups amortie pour ceux qui le suivent de près. Brûlures et nuages passent. */
+  guard?: number;
+  /** Assomme en passant la tour la plus proche. once : une seule fois. */
+  jab?: { every: number; range: number; time: number; once?: boolean };
   /** Part des points de vie rendue aux voisins chaque seconde. */
   heal: number;
   /** Part des points de vie retirée à chaque coup reçu, brûlures exclues. */
@@ -163,6 +179,8 @@ export interface MapDef {
    */
   detour?: { path: [number, number][]; look: "rayons" | "gare"; every?: number; plan?: Way[] };
   slots: [number, number][];
+  /** Bassins de dalles que le suc peut noyer, et vague par vague ceux qui se remplissent : 1 le premier, 2 le deuxième, 4 le troisième, à additionner. */
+  flood?: { pools: number[][]; plan: number[] };
   /** Numéro de la dalle réservée au gardien. */
   pedestal: number;
   /** Mode infini : chaque zone garde l'aspect de son thème. */
@@ -188,7 +206,7 @@ export interface ThemeDef {
   sky: string[]; ground: string[]; road: string[]; soil: string[]; slot: string[];
   /** Couleur des lignes du menu, si le sol est trop clair pour du texte blanc. */
   card?: string;
-  decor: "foret" | "grenier" | "recif" | "cuisine" | "foire" | "rayons" | "gare"; sun: string; light: number;
+  decor: "foret" | "grenier" | "recif" | "cuisine" | "foire" | "rayons" | "gare" | "ventre"; sun: string; light: number;
   /** Ce que ce thème apporte au mode infini. */
   endless: { monsters: [string, string]; elites: [string, string]; boss: string };
 }
@@ -225,6 +243,8 @@ export interface Tower {
   prey: number; grip: number;
   /** Attaques depuis que l'Oreille l'a fait taire. */
   noise: number;
+  /** Modèle de la dernière tour copiée, vide sinon. */
+  guise: string;
 }
 export interface Enemy {
   id: number; type: string; hp: number; maxHp: number;
@@ -252,6 +272,12 @@ export interface Enemy {
   rerouted: boolean;
   /** Pas avant le prochain saut, puis pas restants en l'air. */
   leapIn: number; leap: number;
+  /** Phase en cours, comptée depuis 0. */
+  phase: number;
+  /** Pas avant qu'un boss n'avale ses voisins. */
+  gulpIn: number;
+  /** Avalé : il ne se relève pas et ne libère personne. */
+  eaten: boolean;
 }
 export interface Projectile {
   id: number; from: string; x: number; y: number; targetId: number;
@@ -267,15 +293,25 @@ export interface Tide {
 }
 /** Nuage posé sur le chemin : blesse chaque seconde les ennemis au sol qui le traversent. */
 export interface Cloud { id: number; x: number; y: number; radius: number; ticks: number; damage: number; nature: Nature; slow: number }
+/** Essaim : il vole vers sa proie, la mord en continu à travers les cuirasses, puis passe à la suivante si elle tombe. */
+export interface Swarm { id: number; from: string; x: number; y: number; prey: number; damage: number; nature: Nature; ticks: number; time: number; hops: number; grow: number }
 export type GameEvent =
   | { type: "touche" | "vaincu"; x: number; y: number; enemy: string; gain: number }
   | { type: "explosion"; x: number; y: number; radius: number; from: string }
   | { type: "fuite"; damage: number }
-  | { type: "tir" | "onde" | "pose" | "amelioration" | "morsure" | "invocation"; tower: number }
+  | { type: "tir" | "pose" | "amelioration" | "morsure" | "invocation"; tower: number }
+  /** radius : seulement pour une attaque copiée, qui n'a pas la portée de sa tour. */
+  | { type: "onde"; tower: number; radius?: number }
+  /** Une Fourchette assomme une tour. */
+  | { type: "pique"; tower: number }
+  /** Un boss change de phase. */
+  | { type: "phase"; boss: string; phase: number; x: number; y: number }
+  /** Un ennemi est avalé ; by : par une tour ou par un boss. */
+  | { type: "avale"; x: number; y: number; by: "tour" | "boss" }
   /** Une liane attache ces ennemis. */
   | { type: "lien"; tower: number; targets: number[] }
   /** Un grand coup, un sur quatre. */
-  | { type: "roulement"; tower: number }
+  | { type: "roulement"; tower: number; radius?: number }
   /** Des monstres sortent d'une porte, au milieu du chemin. */
   | { type: "porte"; x: number; y: number }
   | { type: "recolte"; tower: number; gain: number }
@@ -315,7 +351,7 @@ export interface GameState {
   gravats: number; coreHp: number; kills: number; nextId: number;
   /** Poses et améliorations, pour le Carnet de fidélité. */
   purchases: number;
-  towers: Tower[]; enemies: Enemy[]; projectiles: Projectile[]; allies: Ally[]; tides: Tide[]; clouds: Cloud[];
+  towers: Tower[]; enemies: Enemy[]; projectiles: Projectile[]; allies: Ally[]; tides: Tide[]; clouds: Cloud[]; swarms: Swarm[];
   /** Charge du pouvoir du gardien, de 0 au coût de son pouvoir. */
   gauge: number;
   /** Temps restant où toutes les tours attaquent plus vite, et de combien. */

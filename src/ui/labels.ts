@@ -22,6 +22,8 @@ export const THREAT: Record<Exclude<ThreatId, SpecialId>, [string, string]> = {
   froids: ["Insensibles au froid", "Ni ralentis, ni figés, ni repoussés."],
   soigneurs: ["Soigneurs", "Ils soignent leurs voisins. Frappe tout le groupe."],
   meneurs: ["Meneurs", "Ils accélèrent leurs voisins. Ralentis, fige ou repousse."],
+  piquants: ["Fourchettes", "Chacune assomme une tour en passant. Frappe-les de loin."],
+  couvercles: ["Couvercles", "Ils protègent des coups ceux qui les suivent. Vise large, frappe fort ou brûle."],
   foule: ["Foule", "Ils arrivent par dizaines. Vise en zone."],
 };
 
@@ -32,10 +34,11 @@ const pc = (n: number) => `${Math.round(n * 100)}\u00a0%`;
 
 /** Ce que fait le pouvoir d'un gardien, avec les valeurs de sa rareté. */
 export function powerText(def: TowerDef): string {
-  const { kind, time, mark, damage, push, count, hits, loot } = powerOf(def);
+  const { kind, time, mark, damage, push, count, hits, loot, swallow } = powerOf(def);
   if (kind === "fige") return `Fige ${nb(time!)} s tous les ennemis au sol, qui reçoivent ${pc(mark!)} de dégâts en plus. Un boss ralentit seulement ; les volants passent au-dessus.`;
   if (kind === "maree") return `Une vague part du Noyau et remonte le chemin : elle inflige ${nb(damage!)} fois ses dégâts à tout le monde et repousse de ${nb(push!)} cases, 1 pour un boss.`;
   if (kind === "train") return `Un train part du Noyau et traverse tout le chemin : ${nb(damage!)} fois ses dégâts à tout le monde, et ${loot} Gravats par ennemi touché.`;
+  if (kind === "gouter") return `Il croque tous les ennemis : ${nb(damage!)} fois ses dégâts. Un ennemi ordinaire à qui il reste ${pc(swallow!)} de sa vie ou moins est avalé tout rond.`;
   if (kind === "troupe") return `${count} Bibelots sortent du Noyau et remontent le chemin. Chacun frappe ${hits} ennemis au sol, avec ${nb(damage!)} fois ses dégâts. Les volants passent au-dessus.`;
   return `Toutes tes tours attaquent deux fois plus vite pendant ${nb(time!)} s. La production de Gravats ne change pas.`;
 }
@@ -54,7 +57,13 @@ export function bonusText(faction: BonusFaction, step: number): string {
 /** Caractéristiques d'un niveau, en paires libellé et valeur. */
 export function statsOf(level: TowerLevel, attack: AttackKind): [string, string][] {
   const rows: [string, string | false | undefined | 0][] = [
-    [level.cloud ? "Dégâts/s" : "Dégâts", level.damage && nb(level.damage)],
+    ["Copie", level.copy && pc(level.copy)],
+    ["Voisines copiées", level.copies && nb(level.copies)],
+    [level.cloud || level.swarm ? "Dégâts/s" : attack === "copie" ? "Dégâts seule" : "Dégâts", level.damage && nb(level.damage)],
+    ["Essaims", level.swarm && nb(level.swarm)],
+    ["Morsure", level.swarmTime && `${nb(level.swarmTime)} s`],
+    ["Proies de plus", level.swarmHops && nb(level.swarmHops)],
+    ["Par proie", level.swarmGrow && `+${pc(level.swarmGrow)}`],
     ["Nuage", level.cloud && nb(level.cloud)],
     ["Durée", level.cloudTime && `${nb(level.cloudTime)} s`],
     ["Élan", level.grip && `+${pc(level.grip)}`],
