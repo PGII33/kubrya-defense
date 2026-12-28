@@ -68,6 +68,13 @@ describe("données", () => {
       expect(contentOf(level.id).waves).toEqual(level.waves);
     }
   });
+  it("chaque thème a quatre niveaux, de mieux en mieux payés", () => {
+    for (const theme of CATALOG.themes) {
+      const pay = CATALOG.levels.filter((l) => l.theme === theme.id).map((l) => l.prismes);
+      expect(pay).toHaveLength(4);
+      expect(pay).toEqual([...pay].sort((a, b) => a - b));
+    }
+  });
   it("chaque thème finit par son propre boss, et tout butin d'histoire s'obtient quelque part", () => {
     const bosses = CATALOG.themes.map((theme) => {
       const levels = CATALOG.levels.filter((l) => l.theme === theme.id);

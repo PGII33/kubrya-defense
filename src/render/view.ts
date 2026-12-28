@@ -1,9 +1,9 @@
 import {
-  Box3, BoxGeometry, Color, DirectionalLight, DoubleSide, DynamicDrawUsage, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
+  Box3, BoxGeometry, Color, ConeGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
   MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, RingGeometry, Scene, Vector3, WebGLRenderer,
 } from "three";
 import { pathLength, pointAt } from "../core/path";
-import { BRANCH_LEVEL, enemyPosition, rangeOf } from "../core/sim";
+import { attackOf, AURAS, auraOn, BRANCH_LEVEL, enemyPosition, rangeOf, type AuraKind } from "../core/sim";
 import type { Content, Enemy, GameEvent, GameState, ThemeDef } from "../core/types";
 import { Effects } from "./effects";
 import { bakeIsland } from "./island";
@@ -13,7 +13,8 @@ import { meshOf } from "./voxel";
 const FLY_HEIGHT = 0.45;
 const ROAD_Y = -0.25;
 const PAD_Y = 0.25;
-const MAX_BARS = 160;
+const MAX_BARS = 320;
+const MAX_PIPS = 260;
 const MAX_SHOTS = 128;
 const COLORS: Record<string, string[]> = {
   "theiere-2": ["#8f3560", "#efbf46", "#fff3d2"],
@@ -28,6 +29,16 @@ const COLORS: Record<string, string[]> = {
   botte: ["#8a5a3c", "#a36d4a", "#f5f2ea"],
   "botte-2": ["#3d6b58", "#ffd24d", "#8a5a3c"],
   main: ["#563873", "#8b62ad", "#fff3d2", "#ffd24d"],
+  grillepain: ["#c9d2dc", "#e0a85a", "#ff7a3d"],
+  "grillepain-2": ["#4b3a44", "#ff7a3d", "#ffd24d"],
+  cocotte: ["#c8402f", "#dfe5ec", "#ffffff"],
+  "cocotte-2": ["#2f4858", "#ffd24d", "#ffffff"],
+  langue: ["#e0708a", "#f59bb0", "#563873", "#fff3d2"],
+  ourson: ["#b98052", "#f2d9b8", "#e24d6b"],
+  "ourson-2": ["#5b6fb5", "#ffd24d", "#f2d9b8"],
+  boule: ["#cfeefa", "#ffffff", "#b5473f"],
+  "boule-2": ["#7f9ee0", "#ffffff", "#c9b8ff"],
+  nez: ["#563873", "#8b62ad", "#9be38a"],
   theiere: ["#4c9a90", "#efbf46", "#3a7d75"],
   chaussette: ["#f5f2ea", "#ec5b4c"],
   machoire: ["#563873", "#fff3d2", "#a63d5e", "#ff9b3d"],
@@ -39,8 +50,14 @@ const SHOTS: Record<string, string[]> = {
   chandelle: ["#ff9b3d", "#ffe58a"], mousso: ["#b6e36c", "#7fbf4d", "#e9ffc0"], coucou: ["#ffd24d", "#fff3d2"], boulon: ["#5a3b2a", "#ffd24d"],
   maestro: ["#ffe58a", "#a9f0d0"], minuit: ["#c9b8ff", "#fff3d2"], nilo: ["#7ffbe6", "#ffffff"],
   bocal: ["#8fd8ea", "#c8f0fa", "#ffffff"], botte: ["#8a5a3c", "#f5f2ea"], loupiote: ["#ffe27a", "#7ffbe6"], ronce: ["#d9f0a8", "#e24d6b"], cigale: ["#ff9db0", "#ffd24d"],
+  grillepain: ["#e0a85a", "#ff7a3d", "#ffd24d"], cocotte: ["#ffffff", "#dfe5ec", "#ff9b3d"], ourson: ["#e24d6b", "#ffd9c9"], boule: ["#ffffff", "#bfe6f5"],
+  "mini-langue": ["#f59bb0", "#e0708a"], "mini-nez": ["#9be38a", "#d8f7cf"],
   "mini-machoire": ["#fff3d2", "#a63d5e"], "mini-oeil": ["#c98cff", "#ff6a55"], "mini-main": ["#ffd24d", "#8b62ad"],
 };
+
+/** Une couleur par genre de bonus, la même que dans le panneau (style.css). */
+const AURA_COLORS: Record<AuraKind, string> = { boost: "#ff7a66", haste: "#ffd24d", reach: "#6ff0e4" };
+const MAX_ARROWS = 150;
 
 interface Actor { group: Group; parts: Mesh<BoxGeometry, MeshLambertMaterial>[]; flash: number; action: number; level: number; type: string }
 export interface StageRect { left: number; top: number; width: number; height: number }
@@ -62,7 +79,10 @@ export class View {
   private sun = new DirectionalLight("#fff0d0", 2.6);
   private bars = new InstancedMesh(new BoxGeometry(1, 1, 0.01), new MeshBasicMaterial({ depthTest: false }), MAX_BARS);
   private shots = new InstancedMesh(new BoxGeometry(0.14, 0.14, 0.14), new MeshLambertMaterial({ emissive: "#333333" }), MAX_SHOTS);
-  private pips = new InstancedMesh(new BoxGeometry(0.12, 0.12, 0.12), new MeshLambertMaterial({ color: "#ffd24d", emissive: "#6b4a00" }), 80);
+  private pips = new InstancedMesh(new BoxGeometry(0.12, 0.12, 0.12), new MeshLambertMaterial({ color: "#ffd24d", emissive: "#6b4a00" }), MAX_PIPS);
+  /** Une flèche au-dessus d'une tour par bonus reçu. */
+  private arrows = new InstancedMesh(new ConeGeometry(0.13, 0.22, 4), new MeshBasicMaterial({ depthTest: false, transparent: true }), MAX_ARROWS);
+  private links = Array.from({ length: 12 }, () => new Mesh(new RingGeometry(0.56, 0.66, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: "#7ed957", side: DoubleSide, depthTest: false })));
   private range = new Mesh(new RingGeometry(0.965, 1, 72), new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.9, side: DoubleSide, depthTest: false }));
   private marker = new Mesh(new RingGeometry(0.62, 0.74, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: "#ffd24d", side: DoubleSide, depthTest: false }));
   private matrix = new Matrix4();
@@ -88,7 +108,7 @@ export class View {
 
     this.scene.add(this.core);
 
-    for (const mesh of [this.bars, this.shots, this.pips]) {
+    for (const mesh of [this.bars, this.shots, this.pips, this.arrows]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false;
       mesh.count = 0;
@@ -96,8 +116,9 @@ export class View {
     }
     for (let i = 0; i < MAX_SHOTS; i++) this.shots.setColorAt(i, new Color("#ffffff"));
     for (let i = 0; i < MAX_BARS; i++) this.bars.setColorAt(i, new Color("#ffffff"));
-    this.bars.renderOrder = 5;
-    for (const mesh of [this.range, this.marker]) {
+    for (let i = 0; i < MAX_ARROWS; i++) this.arrows.setColorAt(i, new Color("#ffffff"));
+    this.bars.renderOrder = this.arrows.renderOrder = 5;
+    for (const mesh of [this.range, this.marker, ...this.links]) {
       mesh.rotation.x = -Math.PI / 2;
       mesh.renderOrder = 4;
       mesh.visible = false;
@@ -107,7 +128,7 @@ export class View {
   }
 
   /** Change de niveau : nouvelle île, plus aucun personnage. */
-  load(content: Content, theme: ThemeDef) {
+  load(content: Content, theme: ThemeDef, themes: ThemeDef[] = [theme]) {
     this.content = content;
     if (this.island) {
       this.world3d.remove(this.island);
@@ -116,7 +137,7 @@ export class View {
       this.island.dispose();
     }
     this.follow({ towers: [], enemies: [], allies: [] });
-    this.island = meshOf(bakeIsland(content.map, theme));
+    this.island = meshOf(bakeIsland(content.map, theme, themes));
     const origin = this.world(0, 0);
     this.island.position.set(origin.x - 0.125, 0, origin.z - 0.125);
     this.world3d.add(this.island);
@@ -124,6 +145,11 @@ export class View {
     this.core.position.copy(this.world(end.x, end.y));
     this.hemisphere.intensity = theme.light;
     this.sun.color.set(theme.sun);
+    // L'ombre couvre toute l'île, même agrandie.
+    const reach = Math.max(1, content.map.width / 12, content.map.height / 8);
+    this.sun.position.set(-5, 11, 6).multiplyScalar(reach);
+    Object.assign(this.sun.shadow.camera, { left: -9 * reach, right: 9 * reach, top: 8 * reach, bottom: -8 * reach, far: 30 * reach });
+    this.sun.shadow.camera.updateProjectionMatrix();
     this.effects.clear();
     this.coreHit = this.shake = 0;
   }
@@ -222,7 +248,12 @@ export class View {
     return best;
   }
 
-  select(slot: number | null, range: number) {
+  /** linked : dalles des tours qui aident la tour choisie, ou qu'elle aide. */
+  select(slot: number | null, range: number, linked: number[] = []) {
+    this.links.forEach((mesh, i) => {
+      mesh.visible = slot !== null && i < linked.length;
+      if (mesh.visible) mesh.position.copy(this.world(...this.content.map.slots[linked[i]!]!, PAD_Y + 0.02));
+    });
     this.marker.visible = slot !== null;
     this.range.visible = slot !== null && range > 0;
     if (slot === null) return;
@@ -247,6 +278,9 @@ export class View {
       } else if (event.type === "explosion") {
         const p = this.world(event.x, event.y, 0.15);
         this.effects.ring(p.x, p.y, p.z, event.radius, SHOTS[event.from]!.slice(1), 0.28);
+      } else if (event.type === "releve") {
+        const p = this.world(event.x, event.y, 0.3);
+        this.effects.burst(p.x, p.y, p.z, ["#ffffff", "#ffd24d", "#e24d6b"], 16, 1.8);
       } else if (event.type === "fuite") {
         this.coreHit = 1;
         this.shake = 0.35;
@@ -338,6 +372,7 @@ export class View {
     this.bars.instanceColor!.needsUpdate = true;
 
     let pip = 0;
+    let arrow = 0;
     for (const tower of state.towers) {
       const actor = this.towers.get(tower.id)!;
       const [x, y] = this.content.map.slots[tower.slot]!;
@@ -364,7 +399,21 @@ export class View {
           position.x + Math.cos(angle) * offset + Math.sin(angle) * 0.52, PAD_Y - 0.08, position.z - Math.sin(angle) * offset + Math.cos(angle) * 0.52);
         this.pips.setMatrixAt(pip++, this.matrix);
       }
+      const aura = auraOn(this.content, state, tower);
+      const kinds = attackOf(this.content, tower) === "aucune" ? [] : AURAS.filter((kind) => aura[kind] > 0);
+      kinds.forEach((kind, i) => {
+        if (arrow >= MAX_ARROWS) return;
+        const angle = this.cameraAngle();
+        const offset = (i - (kinds.length - 1) / 2) * 0.27;
+        const rise = 1.28 * scale + ((this.time * 0.7 + i * 0.3 + tower.id * 0.17) % 1) * 0.14;
+        this.matrix.makeRotationY(angle).setPosition(position.x + Math.cos(angle) * offset, PAD_Y + rise, position.z - Math.sin(angle) * offset);
+        this.arrows.setMatrixAt(arrow, this.matrix);
+        this.arrows.setColorAt(arrow++, TINT.set(AURA_COLORS[kind]));
+      });
     }
+    this.arrows.count = arrow;
+    this.arrows.instanceMatrix.needsUpdate = true;
+    this.arrows.instanceColor!.needsUpdate = true;
     this.pips.count = pip;
     this.pips.instanceMatrix.needsUpdate = true;
 
@@ -429,6 +478,23 @@ export class View {
       actor.group.position.y += Math.abs(Math.sin(dist * 7)) * 0.1 + Math.sin(actor.action * Math.PI) * 0.4;
       actor.group.rotation.z = Math.sin(dist * 7) * 0.07;
       actor.group.rotation.x = Math.sin(actor.action * Math.PI) * 0.9;
+    } else if (enemy.type === "langue") {
+      // Elle s'étire et se tasse en avançant, puis se jette en avant pour lécher.
+      const lick = Math.sin(actor.action * Math.PI);
+      const wave = Math.sin(dist * 6) * 0.07;
+      actor.group.scale.set(1 - wave, 1 + wave, 1 + lick * 0.35);
+      actor.group.rotation.x = lick * 0.7;
+    } else if (enemy.type === "nez") {
+      // Il inspire en gonflant, puis éternue.
+      const swell = enemy.stunIn < 30 ? (30 - Math.max(0, enemy.stunIn)) / 30 : 0;
+      actor.group.scale.setScalar(1 + swell * 0.16);
+      actor.group.rotation.x = -swell * 0.35 + Math.sin(actor.action * Math.PI) * 0.8;
+      actor.group.rotation.z = Math.sin(dist * 6) * 0.06;
+    } else if (enemy.type === "cocotte" || enemy.type === "autocuiseur") {
+      // Sous pression, elle tremble.
+      const angry = enemy.hp <= enemy.maxHp / 2;
+      actor.group.rotation.z = angry && moving ? Math.sin(this.time * 45 + enemy.id) * 0.09 : Math.sin(dist * 9 + enemy.id) * 0.09;
+      if (angry && moving && Math.random() < dt * 9) this.effects.burst(actor.group.position.x, 0.75, actor.group.position.z, ["#ffffff", "#dfe5ec"], 2, 0.9, 0.09);
     } else if (enemy.type === "chaussette" || enemy.type === "botte") {
       actor.group.position.y += Math.abs(Math.sin(dist * 5 + enemy.id)) * 0.2;
       actor.group.rotation.x = Math.sin(dist * 10 + enemy.id * 2) * 0.12;

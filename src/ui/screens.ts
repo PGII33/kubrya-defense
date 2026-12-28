@@ -1,4 +1,5 @@
-import { COPIES_TO_EVOLVE, type Reward } from "../core/profile";
+import { BLOCK, grows, offerOf } from "../core/endless";
+import { COPIES_TO_EVOLVE, type EndlessReward, type Reward } from "../core/profile";
 import { isHard } from "../core/levels";
 import { TICKS_PER_SECOND } from "../core/sim";
 import type { Catalog, GameState, LevelDef } from "../core/types";
@@ -7,17 +8,52 @@ import { openSheet } from "./sheet";
 
 type Faces = Record<string, string>;
 
-export function showPause(resume: () => void, restart: () => void, quit: () => void) {
+/** restart vaut null en mode infini, où quitter fait garder ses gains. */
+export function showPause(resume: () => void, restart: (() => void) | null, quit: () => void) {
   openSheet(`<h1 id="screen-title">Pause</h1><p>Gloutombre en profite pour se curer les dents.</p>
     <button class="btn go" data-id="close">Reprendre</button>
-    <button class="btn" data-id="restart">Recommencer</button>
-    <button class="btn" data-id="quit">Abandonner<small>Sans récompense</small></button>`, { close: resume, restart, quit });
+    ${restart ? `<button class="btn" data-id="restart">Recommencer</button>` : ""}
+    <button class="btn" data-id="quit">${restart ? "Abandonner<small>Sans récompense</small>" : "Arrêter là<small>Tu gardes tes gains</small>"}</button>`, { close: resume, restart: restart ?? (() => {}), quit });
 }
+
+/** Mode infini : trois thèmes, avec leurs monstres et leur boss. */
+export function showChoice(catalog: Catalog, state: GameState, faces: Faces, actions: { choose: (theme: string) => void; look: () => void; stop: () => void }) {
+  const run = state.run!;
+  const themes = offerOf(catalog, run);
+  const cards = themes.map((theme) => {
+    const { monsters, boss } = theme.endless;
+    const img = (id: string) => `<img src="${faces[catalog.enemies[id]!.model]}" alt="${catalog.enemies[id]!.name}" />`;
+    return `<button class="path" data-id="${theme.id}" style="--sky:linear-gradient(${theme.sky.join(",")})"><b>${theme.name}</b>
+      <span class="who">${monsters.map(img).join("")}${img(boss)}</span></button>`;
+  }).join("");
+  openSheet(`<h1 id="screen-title">${state.wave} vagues tenues</h1>
+    <p>${grows(run) ? "Un nouveau morceau du monde se recolle devant l'entrée du chemin. Lequel ?" : "La carte est au complet. Qui attaque ensuite ?"}</p>
+    <div class="paths">${cards}</div><p class="note">Ses monstres et son boss forment les ${BLOCK} prochaines vagues.</p>
+    <div class="two"><button class="btn" data-id="close">Voir la carte</button><button class="btn" data-id="stop">Arrêter là<small>Tu gardes tes gains</small></button></div>`, {
+    ...Object.fromEntries(themes.map((t) => [t.id, () => actions.choose(t.id)])), close: actions.look, stop: actions.stop,
+  }, true);
+}
+
+export function showEndlessEnd(catalog: Catalog, state: GameState, reward: EndlessReward, best: number, faces: Faces, actions: { restart: () => void; menu: () => void }) {
+  const loot = reward.drops.map(({ id, isNew, refund }) => {
+    const unit = catalog.towers[id]!;
+    return `<div class="loot r-${unit.rarity}"><img src="${faces[id]}" alt="" /><div><b>${unit.name}</b><span>${isNew ? "Nouveau !" : refund ? `En double : +${refund} Prismes` : "+1 exemplaire"}</span></div></div>`;
+  }).join("");
+  openSheet(`<h1 id="screen-title">${reward.waves} vague${reward.waves > 1 ? "s" : ""} tenue${reward.waves > 1 ? "s" : ""}${reward.record ? '<small class="good">Nouveau record !</small>' : ""}</h1>
+    <p>${reward.record ? "Gloutombre a demandé ton nom. Mauvais signe, ou très bon signe." : `Ton record tient toujours : ${best} vagues.`}</p>
+    <div class="gains"><span class="gem">+${reward.prismes} Prismes</span>${reward.colle ? `<span class="glue">+${reward.colle} Colle</span>` : ""}</div>
+    ${reward.steps ? `<p class="note">${reward.steps > 1 ? `${reward.steps} paliers franchis` : "Un palier franchi"} pour la première fois, bonus compris.</p>` : ""}${loot}
+    <dl><dt>Ennemis vaincus</dt><dd>${state.kills}</dd><dt>Thèmes traversés</dt><dd>${state.run!.themes.length}</dd><dt>Durée</dt><dd>${duration(state)}</dd></dl>
+    <button class="btn go" data-id="restart">Repartir</button><button class="btn" data-id="menu">Retour au menu</button>`, { ...actions });
+}
+
+const duration = (state: GameState) => {
+  const total = Math.round(state.tick / TICKS_PER_SECOND);
+  return `${Math.floor(total / 60)} min ${String(total % 60).padStart(2, "0")} s`;
+};
 
 export function showEnd(catalog: Catalog, level: LevelDef, state: GameState, reward: Reward, copies: number, faces: Faces,
   actions: { restart: () => void; menu: () => void; next: (() => void) | null }) {
-  const total = Math.round(state.tick / TICKS_PER_SECOND);
-  const time = `${Math.floor(total / 60)} min ${String(total % 60).padStart(2, "0")} s`;
   const { won, drop } = reward;
   const text = won
     ? state.coreHp >= level.map.coreHp ? "Pas une miette perdue." : "Le Noyau tient bon. Un peu ébréché, mais bon."
@@ -30,7 +66,7 @@ export function showEnd(catalog: Catalog, level: LevelDef, state: GameState, rew
     <div class="gains"><span class="gem">+${reward.prismes} Prismes</span>${reward.colle ? `<span class="glue">+${reward.colle} Colle</span>` : ""}</div>
     ${reward.firstClear ? `<p class="note">Bonus de première victoire compris.</p>` : ""}${loot}
     <dl><dt>Vagues</dt><dd>${state.wave} / ${level.waves.length}</dd><dt>Ennemis vaincus</dt><dd>${state.kills}</dd>
-      <dt>Noyau</dt><dd>${state.coreHp} / ${level.map.coreHp}</dd><dt>Durée</dt><dd>${time}</dd></dl>
+      <dt>Noyau</dt><dd>${state.coreHp} / ${level.map.coreHp}</dd><dt>Durée</dt><dd>${duration(state)}</dd></dl>
     ${actions.next ? `<button class="btn go" data-id="next">Niveau suivant</button>` : ""}
     <button class="btn${actions.next ? "" : " go"}" data-id="restart">${won ? "Rejouer" : "Recommencer"}</button>
     <button class="btn" data-id="menu">Retour au menu</button>`, { restart: actions.restart, menu: actions.menu, next: actions.next ?? (() => {}) });

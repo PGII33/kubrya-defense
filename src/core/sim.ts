@@ -9,6 +9,10 @@ const PROJECTILE_SPEED = 9;
 const ALLY_SPEED = 1.7;
 const ALLY_REACH = 0.35;
 const HEAL_RANGE = 1.3;
+/** Temps qu'il faut à un ennemi pour se relever, en secondes. */
+const REVIVE_TIME = 0.8;
+/** Avec les vagues automatiques, temps de souffler entre deux vagues, en secondes. */
+const AUTO_PAUSE = 1;
 /** Durée pendant laquelle un ennemi résiste après un gel ou un recul. */
 const IMMUNITY = 2.5;
 /** Part des dégâts qui passe à travers la paupière d'un boss. */
@@ -21,8 +25,9 @@ const BOUNCE_RANGE = 1.8;
 const BOUNCE_DAMAGE = 0.7;
 const ticks = (seconds: number) => Math.round(seconds * TICKS_PER_SECOND);
 
-export function createGame(content: Content, team: TeamMember[], seed: number): GameState {
+export function createGame(content: Content, team: TeamMember[], seed: number, auto = false): GameState {
   return {
+    auto, run: null,
     tick: 0, rng: seed | 0, phase: "preparation", team, wave: 0, prepTicks: -1,
     gravats: content.map.startGravats, coreHp: content.map.coreHp, kills: 0, nextId: 1,
     towers: [], enemies: [], projectiles: [], allies: [], spawnQueue: [], events: [],
@@ -60,7 +65,7 @@ export const canLaunch = (content: Content, state: GameState): boolean =>
 /** Gravats gagnés en lançant la prochaine vague maintenant. */
 export function earlyBonus(content: Content, state: GameState): number {
   if (state.wave === 0) return 0;
-  const seconds = state.phase === "vague" ? content.map.prepTime : state.prepTicks * DT;
+  const seconds = state.phase === "vague" ? content.map.prepTime : Math.max(0, state.prepTicks) * DT;
   return Math.floor(seconds * content.map.earlyBonusPerSecond);
 }
 
@@ -74,11 +79,12 @@ export function applyCommands(content: Content, previous: GameState, commands: C
 /** Avance la partie d'un pas de 1/30 s, sans modifier l'état reçu. */
 export function step(content: Content, previous: GameState, commands: Command[] = []): GameState {
   const state = applyCommands(content, previous, commands);
-  if (isOver(state)) return state;
+  if (isOver(state) || state.phase === "choix") return state;
   state.tick++;
   if (state.phase === "preparation") {
     if (state.prepTicks > 0) state.prepTicks--;
-    if (state.prepTicks === 0) launch(content, state);
+    const rested = state.prepTicks > 0 && state.prepTicks <= ticks(content.map.prepTime - AUTO_PAUSE);
+    if (state.prepTicks === 0 || (state.auto && rested)) launch(content, state);
   }
   spawn(content, state);
   moveEnemies(content, state);
@@ -91,7 +97,7 @@ export function step(content: Content, previous: GameState, commands: Command[] 
   if (state.phase === "vague" && !state.enemies.length && !state.spawnQueue.length) {
     state.projectiles = [];
     state.allies = [];
-    state.phase = state.wave >= content.waves.length ? "victoire" : "preparation";
+    state.phase = state.wave < content.waves.length ? "preparation" : state.run ? "choix" : "victoire";
     state.prepTicks = ticks(content.map.prepTime);
   }
   return state;
@@ -119,6 +125,10 @@ function run(content: Content, state: GameState, command: Command) {
   if (isOver(state)) return;
   if (command.type === "lancerVague") {
     if (canLaunch(content, state)) launch(content, state);
+    return;
+  }
+  if (command.type === "auto") {
+    state.auto = command.on;
     return;
   }
   if (command.type === "poser") {
@@ -169,7 +179,7 @@ function addEnemy(content: Content, state: GameState, type: string, hpScale: num
   state.enemies.push({
     id: state.nextId++, type, hp, maxHp: hp, dist,
     lane: def.boss ? 0 : (random(state) - 0.5) * 0.44,
-    slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0, shieldTicks: 0,
+    slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0, shieldTicks: 0, revived: false,
     stunIn: def.boss ? ticks(def.boss.stunEvery) : 0,
     spitIn: def.spit ? ticks(def.spit.every) : 0,
     shieldIn: def.boss ? ticks(def.boss.shieldEvery) : 0,
@@ -200,7 +210,8 @@ function moveEnemies(content: Content, state: GameState) {
       enemy.freezeTicks--;
       continue;
     }
-    enemy.dist += def.speed * (1 - enemy.slow * (1 - def.slowResist)) * DT;
+    const rage = def.rage && enemy.hp <= enemy.maxHp / 2 ? def.rage : 1;
+    enemy.dist += def.speed * rage * (1 - enemy.slow * (1 - def.slowResist)) * DT;
     if (def.boss) runBoss(content, state, enemy);
     if (def.spit && --enemy.spitIn <= 0) {
       enemy.spitIn = ticks(def.spit.every);
@@ -241,12 +252,16 @@ function runBoss(content: Content, state: GameState, enemy: Enemy) {
     const near = state.towers
       .map((tower) => ({ tower, d: distance2(from, slotPoint(content, tower)) }))
       .filter(({ tower, d }) => tower.stun === 0 && d <= boss.stunRange ** 2)
-      .sort((a, b) => (boss.prey === "forte" ? b.tower.invested - a.tower.invested : 0) || a.d - b.d)[0];
+      .sort((a, b) => (boss.prey === "forte" ? b.tower.invested - a.tower.invested : 0) || a.d - b.d)
+      .slice(0, boss.targets ?? 1);
     // Sans proie à portée, le boss garde son attaque prête.
-    if (near) {
-      near.tower.stun = ticks(boss.stunTime);
+    if (near.length) {
+      for (const { tower } of near) {
+        tower.stun = ticks(boss.stunTime);
+        state.events.push({ type: "morsure", tower: tower.id });
+      }
       enemy.stunIn = ticks(boss.stunEvery);
-      state.events.push({ type: "morsure", tower: near.tower.id });
+      if (boss.drain && enemy.hp > 0) enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.maxHp * boss.drain);
       const gain = Math.min(state.gravats, boss.steal);
       state.gravats -= gain;
       if (gain) state.events.push({ type: "vol", x: from.x, y: from.y, gain });
@@ -281,11 +296,11 @@ function hurt(content: Content, state: GameState, enemy: Enemy, damage: number, 
 
 /** Effets durables d'un coup : ralentissement, brûlure, gel et recul. */
 function afflict(def: EnemyDef, enemy: Enemy, level: TowerLevel) {
-  if (level.slow && level.slow >= enemy.slow) {
+  if (level.slow && def.slowResist < 1 && level.slow >= enemy.slow) {
     enemy.slow = level.slow;
     enemy.slowTicks = ticks(level.slowTime!);
   }
-  if (level.burn && level.burn >= enemy.burn) {
+  if (level.burn && !def.fireproof && level.burn >= enemy.burn) {
     enemy.burn = level.burn;
     enemy.burnTicks = ticks(level.burnTime!);
   }
@@ -300,22 +315,45 @@ function afflict(def: EnemyDef, enemy: Enemy, level: TowerLevel) {
   enemy.immuneTicks = enemy.freezeTicks + ticks(IMMUNITY);
 }
 
-/** Meilleurs bonus reçus : deux auras du même genre ne se cumulent pas. */
-function auraOn(content: Content, state: GameState, tower: Tower): { haste: number; boost: number; reach: number } {
-  const aura = { haste: 0, boost: 0, reach: 0 };
+export const AURAS = ["boost", "haste", "reach"] as const;
+/** boost : dégâts. haste : vitesse d'attaque. reach : portée. */
+export type AuraKind = (typeof AURAS)[number];
+export interface Aura extends Record<AuraKind, number> {
+  /** Tour qui donne chaque bonus retenu. */
+  from: Partial<Record<AuraKind, number>>;
+  /** Bonus à portée mais moins forts que celui retenu, donc sans effet. */
+  ignored: { kind: AuraKind; tower: number }[];
+}
+/** Bonus reçus. Deux bonus du même genre ne se cumulent pas : le meilleur compte. Deux genres différents, oui. */
+export function auraOn(content: Content, state: GameState, tower: Tower): Aura {
+  const aura: Aura = { haste: 0, boost: 0, reach: 0, from: {}, ignored: [] };
+  // Une aura n'en aide pas une autre.
+  if (attackOf(content, tower) === "aura") return aura;
   for (const other of state.towers) {
     if (other === tower || other.stun > 0 || attackOf(content, other) !== "aura") continue;
     const level = levelOf(content, other);
     if (distance2(slotPoint(content, other), slotPoint(content, tower)) > level.range ** 2) continue;
-    aura.haste = Math.max(aura.haste, level.haste ?? 0);
-    aura.boost = Math.max(aura.boost, level.boost ?? 0);
-    aura.reach = Math.max(aura.reach, level.reach ?? 0);
+    for (const kind of AURAS) {
+      const value = level[kind] ?? 0;
+      if (!value) continue;
+      const loser = value > aura[kind] ? aura.from[kind] : other.id;
+      if (loser !== undefined) aura.ignored.push({ kind, tower: loser });
+      if (value > aura[kind]) {
+        aura[kind] = value;
+        aura.from[kind] = other.id;
+      }
+    }
   }
   return aura;
 }
-/** Portée réelle, aura comprise. Une aura n'allonge pas une autre aura. */
+/** Portée réelle, aura comprise. */
 export const rangeOf = (content: Content, state: GameState, tower: Tower): number =>
-  levelOf(content, tower).range * (attackOf(content, tower) === "aura" ? 1 : 1 + auraOn(content, state, tower).reach);
+  levelOf(content, tower).range * (1 + auraOn(content, state, tower).reach);
+/** Tours liées par un bonus : celles qu'une aura aide vraiment, ou celles qui aident la tour donnée. */
+export function linkedTo(content: Content, state: GameState, tower: Tower): Tower[] {
+  const givers = (t: Tower) => Object.values(auraOn(content, state, t).from);
+  return attackOf(content, tower) === "aura" ? state.towers.filter((t) => givers(t).includes(tower.id)) : state.towers.filter((t) => givers(tower).includes(t.id));
+}
 
 function runTowers(content: Content, state: GameState) {
   const positions = new Map(state.enemies.map((e) => [e.id, enemyPosition(content, e)]));
@@ -431,6 +469,13 @@ function moveAllies(content: Content, state: GameState) {
 }
 
 function collectDefeated(content: Content, state: GameState) {
+  for (const enemy of state.enemies) {
+    const { revive } = content.enemies[enemy.type]!;
+    if (enemy.hp > 0 || !revive || enemy.revived) continue;
+    Object.assign(enemy, { revived: true, hp: Math.round(enemy.maxHp * revive), burn: 0, burnTicks: 0, freezeTicks: ticks(REVIVE_TIME) });
+    const { x, y } = enemyPosition(content, enemy);
+    state.events.push({ type: "releve", x, y });
+  }
   const fallen = state.enemies.filter((enemy) => enemy.hp <= 0);
   state.enemies = state.enemies.filter((enemy) => {
     if (enemy.hp > 0) return true;

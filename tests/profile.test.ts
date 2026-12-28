@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG, contentOf } from "../src/content";
 import {
-  canEvolve, COPIES_TO_EVOLVE, defeatPrismes, evolve, gachaRates, isUnlocked, newProfile, parseProfile, PITY, pull, settle, teamOf, toggleTeam, type Profile,
+  canEvolve, COPIES_TO_EVOLVE, defeatPrismes, evolve, gachaRates, isUnlocked, LESSONS, newProfile, parseProfile, PITY, pull, settle, teamOf, toggleTeam, type Profile,
 } from "../src/core/profile";
 import { factionsOf } from "../src/core/factions";
 import { nextLevelId } from "../src/core/levels";
@@ -50,7 +50,7 @@ describe("fin de niveau", () => {
     const { profile, reward } = win(normal, "1-1+");
     expect(reward).toMatchObject({ firstClear: true, prismes: 208 });
     expect(parseProfile(CATALOG, JSON.stringify(profile))!.cleared).toEqual({ "1-1": 17, "1-1+": 17 });
-    expect([nextLevelId(CATALOG, "1-4+"), nextLevelId(CATALOG, "3-4")]).toEqual(["2-1+", null]);
+    expect([nextLevelId(CATALOG, "1-4+"), nextLevelId(CATALOG, "3-4"), nextLevelId(CATALOG, "5-4")]).toEqual(["2-1+", "4-1", null]);
   });
   it("les butins suivent la table du niveau", () => {
     const seen = new Set<string>();
@@ -131,6 +131,13 @@ describe("évolution, équipe et sauvegarde", () => {
     profile = { ...profile, units };
     for (const id of Object.keys(units)) if (!profile.team.includes(id)) profile = toggleTeam(profile, id);
     expect(profile.team).toHaveLength(5);
+  });
+  it("une ancienne sauvegarde garde ses progrès et ne revoit pas le tutoriel", () => {
+    const { auto: _, endless: __, tutorial: ___, ...old } = win(fresh()).profile;
+    expect(parseProfile(CATALOG, JSON.stringify(old))).toEqual({ ...old, auto: false, endless: 0, tutorial: [...LESSONS] });
+    const unplayed = { ...old, cleared: {} };
+    expect(parseProfile(CATALOG, JSON.stringify(unplayed))!.tutorial).toEqual([]);
+    expect(parseProfile(CATALOG, JSON.stringify({ ...old, tutorial: ["1-1", "inconnu", 3] }))!.tutorial).toEqual(["1-1"]);
   });
   it("relit sa sauvegarde et résiste à une sauvegarde abîmée", () => {
     const { profile } = win(fresh(3));

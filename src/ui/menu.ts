@@ -1,11 +1,14 @@
 import {
-  canEvolve, COPIES_TO_EVOLVE, evolve, EVOLVE_COLLE, gachaPool, gachaRates, isUnlocked, PITY, pull, PULL_COST, TEAM_SIZE, toggleTeam, type Gain, type Profile,
+  canEvolve, COPIES_TO_EVOLVE, ENDLESS_PAY, evolve, EVOLVE_COLLE, gachaPool, gachaRates, isUnlocked, PITY, pull, PULL_COST, TEAM_SIZE, toggleTeam, type Gain, type Profile,
 } from "../core/profile";
+import { install, installMode } from "../app";
+import { BLOCK, ENDLESS, ENDLESS_AFTER } from "../core/endless";
 import { factionsOf, FACTION_STEPS } from "../core/factions";
 import { baseId, findLevel, HARD, isHard } from "../core/levels";
 import { levelsOf } from "../core/sim";
 import type { Catalog, LevelDef, PathIndex, TowerDef } from "../core/types";
 import { bonusText, FACTION, hint, RARITY, ROLE, statsOf, strongAgainst } from "./labels";
+import { playEvolution, playSummon } from "./ceremony";
 import { closeSheet, openSheet } from "./sheet";
 
 type Tab = "histoire" | "tours" | "invocation";
@@ -14,6 +17,8 @@ const TABS: [Tab, string][] = [["histoire", "Histoire"], ["tours", "Tours"], ["i
 export interface MenuActions {
   play(levelId: string): void;
   change(profile: Profile): void;
+  /** Recommence le tutoriel. */
+  tutorial(): void;
 }
 
 /** Menus entre les parties. Toute la progression passe par les fonctions de core/profile. */
@@ -21,6 +26,8 @@ export class Menu {
   private root = document.querySelector<HTMLElement>("#menu")!;
   private tab: Tab = "histoire";
   private profile!: Profile;
+  /** Une animation est en cours. */
+  private busy = false;
 
   constructor(private catalog: Catalog, private faces: Record<string, string>, private actions: MenuActions) {
     this.root.addEventListener("click", (event) => {
@@ -29,6 +36,9 @@ export class Menu {
       const { go, arg } = node.dataset;
       if (go === "tab") this.open(arg as Tab);
       else if (go === "level") this.levelSheet(this.catalog.levels.find((l) => l.id === arg)!);
+      else if (go === "install") void install().then(() => this.refresh());
+      else if (go === "tutorial") this.actions.tutorial();
+      else if (go === "endless") this.endlessSheet();
       else if (go === "unit") this.unitSheet(this.catalog.towers[arg!]!);
       else if (go === "pull") this.pull(Number(arg) as 1 | 10);
     });
@@ -38,6 +48,17 @@ export class Menu {
     this.profile = profile;
     this.root.hidden = false;
     this.open(tab);
+  }
+  /** La progression a changé ailleurs, sans rien à redessiner. */
+  sync(profile: Profile) {
+    this.profile = profile;
+  }
+  /** Redessine l'onglet, si les menus sont affichés. */
+  refresh() {
+    if (!this.root.hidden) this.open(this.tab);
+  }
+  get current(): string {
+    return this.tab;
   }
   hide() {
     this.root.hidden = true;
@@ -61,13 +82,44 @@ export class Menu {
 
   // Histoire
   private story(): string {
-    return `<div class="themes">${this.catalog.themes.map((theme) => {
+    return `<div class="themes">${this.endlessCard()}${this.catalog.themes.map((theme) => {
       const levels = this.catalog.levels.filter((l) => l.theme === theme.id);
       const open = isUnlocked(this.catalog, this.profile, levels[0]!.id);
       return `<section class="theme" style="--sky:linear-gradient(${theme.sky.join(",")});--ground:${theme.card ?? theme.ground[0]};--soil:${theme.soil[0]}">
         <div class="band"><h2>${theme.name}</h2><p>${open ? theme.story : "Bats le boss précédent pour y monter."}</p></div>
         <ol>${levels.map((level) => this.levelRow(level)).join("")}</ol></section>`;
-    }).join("")}</div><p class="version">Version ${__VERSION__}. Ta progression est gardée dans ce navigateur.</p>`;
+    }).join("")}</div>${this.installHtml()}<p class="version"><button class="btn flat" data-go="tutorial">Revoir le tutoriel</button><br />Version ${__VERSION__}. Ta progression est gardée dans ce navigateur.</p>`;
+  }
+  private installHtml(): string {
+    const mode = installMode();
+    if (mode === "bouton") return `<p class="version"><button class="btn go" data-go="install">Installer le jeu<small>Il se met à jour tout seul</small></button></p>`;
+    return mode === "apple" ? `<p class="version">Pour installer le jeu : ouvre-le dans Safari, touche Partager, puis « Sur l'écran d'accueil ».</p>` : "";
+  }
+  private endlessCard(): string {
+    const open = ENDLESS_AFTER in this.profile.cleared;
+    const { endless } = this.profile;
+    return `<button class="endless" data-go="endless" aria-disabled="${!open}"><span class="what"><strong>Mode infini</strong>
+      <small>${open ? (endless ? `Record : ${endless} vagues` : "La carte grandit, les vagues aussi") : `Bats le boss du niveau ${ENDLESS_AFTER} pour l'ouvrir`}</small></span>
+      ${["machoire", "langue", "nez"].map((id) => `<img src="${this.faces[id]}" alt="" class="${open ? "" : "shadow"}" />`).join("")}</button>`;
+  }
+  private endlessSheet() {
+    const { endless } = this.profile;
+    openSheet(`<h1 id="screen-title">Mode infini</h1><p>Les morceaux du monde se recollent, Gloutombre aussi. Tiens le plus longtemps possible.</p>
+      <dl><dt>Ton record</dt><dd>${endless ? `${endless} vagues` : "Aucun"}</dd></dl>
+      <h2>Comment ça marche</h2><ul class="rules"><li>Toutes les ${BLOCK} vagues, un boss, puis tu choisis un thème parmi trois.</li>
+        <li>Sa zone s'ajoute <b>devant l'entrée du chemin</b> : ton Noyau et tes tours ne bougent pas. La carte s'agrandit cinq fois.</li>
+        <li>Chaque thème amène ses monstres et son boss.</li></ul>
+      <h2>Récompenses</h2><ul class="rules"><li>${ENDLESS_PAY.wave} Prismes par vague tenue, ${ENDLESS_PAY.boss} Prismes et 1 Colle par boss.</li>
+        <li>Un monstre capturé toutes les ${ENDLESS_PAY.step} vagues, parmi les thèmes traversés.</li>
+        <li><b>Paliers</b> aux vagues 10, 20, 30… : le boss vient avec ses élites. La première fois que tu en bats un : ${ENDLESS_PAY.stepPrismes} Prismes et ${ENDLESS_PAY.stepColle} Colle de plus.</li>
+        <li>Tu gardes tout, même si le Noyau tombe.</li></ul>
+      <h2>Ton équipe</h2><div class="team-line">${this.profile.team.map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
+      <div class="two stick"><button class="btn" data-id="team">Changer d'équipe</button><button class="btn go" data-id="play">Jouer</button></div>
+      <button class="btn flat" data-id="close">Fermer</button>`, {
+      play: () => { closeSheet(); this.actions.play(ENDLESS); },
+      team: () => { closeSheet(); this.open("tours"); },
+      close: closeSheet,
+    });
   }
   private foes(level: LevelDef): string[] {
     return [...new Set(level.waves.flatMap((w) => w.groups.map((g) => g.enemy)))];
@@ -169,15 +221,19 @@ export class Menu {
       <p class="lore">${unit.lore}</p><p>${unit.summary}${unit.max ? ` ${unit.max} au maximum par partie.` : ""}</p>
       <h2>À partir du niveau 3</h2>
       <div class="segment" role="group" aria-label="Branche">${unit.paths.map((p, i) => `<button data-id="path${i}" aria-pressed="${i === path}">${p.name}${i === 1 && !owned.evolved ? " (évolution)" : ""}</button>`).join("")}</div>
-      <p class="branch">${branch.summary}</p>${table}${evolution}
+      <p class="branch">${branch.summary}</p>${unit.attack === "aura" ? `<p class="note">Elle aide les tours dans son cercle, jamais une autre tour de soutien. Deux bonus du même genre ne se cumulent pas : le meilleur compte. Deux genres différents, oui. La vitesse n'accélère pas la production de Gravats.</p>` : ""}${table}${evolution}
       <div class="two"><button class="btn" data-id="close">Fermer</button>
       <button class="btn go" data-id="team" aria-disabled="${inTeam ? this.profile.team.length === 1 : full}">${inTeam ? "Retirer de l'équipe" : full ? "Équipe pleine" : "Mettre dans l'équipe"}</button></div>`, {
       close: closeSheet,
       path0: () => this.unitSheet(unit, 0),
       path1: () => this.unitSheet(unit, 1),
       team: () => { this.update(toggleTeam(this.profile, unit.id)); this.unitSheet(unit, path); },
-      evolve: () => {
+      evolve: async () => {
+        if (this.busy) return;
         this.update(evolve(this.catalog, this.profile, unit.id));
+        this.busy = true;
+        await playEvolution(this.faces[unit.id]!, this.faces[`${unit.id}-2`]!, unit.paths[1]!.name, COPIES_TO_EVOLVE);
+        this.busy = false;
         openSheet(`<div class="cast reveal r-${unit.rarity}"><img src="${this.faces[`${unit.id}-2`]}" alt="" /></div><h1 id="screen-title">${unit.name} a évolué !</h1>
           <p>Au niveau 3, tu pourras maintenant choisir « ${unit.paths[1]!.name} » : ${unit.paths[1]!.summary}</p><button class="btn go" data-id="close">Superbe</button>`, { close: () => this.unitSheet(unit, 1) });
       },
@@ -202,10 +258,14 @@ export class Menu {
       <h2>Taux</h2><table class="rates"><tbody>${rates}</tbody></table>
       <p class="note">Les Bruts ne s'invoquent pas : ils se gagnent dans l'Histoire. Un exemplaire en trop rend des Prismes. Aucun achat en argent réel.</p></section>`;
   }
-  private pull(count: 1 | 10) {
+  private async pull(count: 1 | 10) {
     const result = pull(this.catalog, this.profile, count);
-    if (!result) return;
+    if (!result || this.busy) return;
+    // Enregistré avant l'animation : la passer ou fermer l'onglet ne change rien.
     this.update(result.profile);
+    this.busy = true;
+    await playSummon(result.gains.map(({ id }) => ({ face: this.faces[id]!, name: this.catalog.towers[id]!.name, rarity: this.catalog.towers[id]!.rarity })));
+    this.busy = false;
     const card = (gain: Gain, i: number) => {
       const unit = this.catalog.towers[gain.id]!;
       return `<li class="r-${unit.rarity}" style="--i:${i}"><img src="${this.faces[unit.id]}" alt="" /><b>${unit.short}</b><small>${RARITY[unit.rarity]}</small><em>${gain.isNew ? "Nouveau" : gain.refund ? `+${gain.refund} Prismes` : "+1 exemplaire"}</em></li>`;

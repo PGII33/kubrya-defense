@@ -1,6 +1,6 @@
-import { attackOf, BRANCH_LEVEL, canBranch, canLaunch, canPlace, earlyBonus, isOver, levelOf, levelsOf, sellValue, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
-import { statsOf } from "./labels";
-import type { Command, Content, GameState, PathIndex, TargetMode, Tower } from "../core/types";
+import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, earlyBonus, isOver, levelOf, levelsOf, linkedTo, sellValue, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
+import { AURA, statsOf } from "./labels";
+import type { Command, Content, GameState, PathIndex, TargetMode, Tower, TowerLevel } from "../core/types";
 
 export interface HudActions {
   send(command: Command): void;
@@ -8,6 +8,8 @@ export interface HudActions {
   togglePause(): void;
   toggleSpeed(): void;
   preview(range: number | null): void;
+  /** Mode infini : rouvre le choix du prochain thème. */
+  choose(): void;
 }
 const TARGETS: [TargetMode, string][] = [["premier", "Premier"], ["solide", "Plus solide"], ["proche", "Plus proche"]];
 /** Après l'arrivée du choix de branche, on ignore un instant les appuis lancés pour le bouton précédent. */
@@ -69,8 +71,12 @@ export class Hud {
     if (action === "pause") this.actions.togglePause();
     else if (action === "speed") this.actions.toggleSpeed();
     else if (action === "close") this.actions.close();
+    else if (action === "choose") this.actions.choose();
     else if (action === "launch") this.actions.send({ type: "lancerVague" });
-    else if (action === "place") this.actions.send({ type: "poser", slot: Number(button.dataset.slot), tower: tower! });
+    else if (action === "auto") {
+      this.actions.send({ type: "auto", on: !this.state.auto });
+      this.toast(this.state.auto ? "Vagues automatiques coupées" : "La vague suivante partira seule");
+    } else if (action === "place") this.actions.send({ type: "poser", slot: Number(button.dataset.slot), tower: tower! });
     else if (action === "upgrade") this.actions.send({ type: "ameliorer", id: Number(id), path: Number(button.dataset.path ?? 0) as PathIndex });
     else if (action === "sell") this.actions.send({ type: "revendre", id: Number(id) });
     else if (action === "target") this.actions.send({ type: "cibler", id: Number(id), target: target as TargetMode });
@@ -93,7 +99,7 @@ export class Hud {
     this.state = state;
     this.text("#core span", String(state.coreHp));
     this.text("#money span", String(state.gravats));
-    this.text("#wave span", `Vague ${state.wave}/${this.content.waves.length}`);
+    this.text("#wave span", state.run ? `Vague ${state.wave}` : `Vague ${state.wave}/${this.content.waves.length}`);
     const pause = this.top.querySelector('[data-do="pause"]')!;
     if (pause.getAttribute("aria-label") !== (paused ? "Reprendre" : "Pause")) {
       pause.setAttribute("aria-label", paused ? "Reprendre" : "Pause");
@@ -108,7 +114,7 @@ export class Hud {
     rate.setAttribute("aria-pressed", String(speed > 1));
 
     const tower = slot === null ? undefined : state.towers.find((t) => t.slot === slot);
-    const key = slot === null ? `vague ${state.wave}` : tower ? `tour ${tower.id} ${tower.level} ${tower.target}` : `slot ${slot}`;
+    const key = slot === null ? `vague ${state.wave} ${state.phase === "choix"}` : tower ? `tour ${tower.id} ${tower.level} ${tower.target} ${this.auraKey(tower)}` : `slot ${slot}`;
     if (key !== this.key) {
       // Seulement si l'on vient d'améliorer cette tour, pas si on l'ouvre.
       const upgraded = tower && this.key.startsWith(`tour ${tower.id} ${tower.level - 1} `);
@@ -139,8 +145,9 @@ export class Hud {
       const bonus = earlyBonus(content, state);
       const left = Math.ceil(state.prepTicks / TICKS_PER_SECOND);
       this.text("small", !ready ? "Les ennemis arrivent encore" : state.wave === 0 ? "Pose d'abord une ou deux tours"
-        : `+${bonus} Gravats si tu lances maintenant${state.phase === "preparation" ? ` (départ dans ${left} s)` : ""}`, launch);
+        : state.prepTicks < 0 ? "Prends ton temps, elle n'attend que toi" : state.auto && state.phase === "preparation" ? "C'est parti" : `+${bonus} Gravats si tu lances maintenant${state.phase === "preparation" ? ` (départ dans ${left} s)` : ""}`, launch);
     }
+    this.panel.querySelector('[data-do="auto"]')?.setAttribute("aria-pressed", String(state.auto));
     for (const card of this.panel.querySelectorAll<HTMLElement>("[data-tower]")) {
       const def = content.towers[card.dataset.tower!]!;
       this.disable(card, !canPlace(content, state, slot!, def.id));
@@ -164,6 +171,8 @@ export class Hud {
 
   private waveHtml(): string {
     const next = this.content.waves[this.state.wave];
+    if (this.state.phase === "choix") return `<div><h2>Le chemin s'arrête là</h2><p>À toi de choisir la suite.</p></div><button class="btn go wide" data-do="choose">Choisir le prochain thème</button>`;
+    if (!next && this.state.run) return `<h2>Le boss du thème</h2><p>Repousse cette vague pour choisir la suite du chemin.</p>`;
     if (!next) return `<h2>Dernière vague</h2><p>Personne ne passe. Personne.</p>`;
     const counts = new Map<string, number>();
     for (const group of next.groups) counts.set(group.enemy, (counts.get(group.enemy) ?? 0) + group.count);
@@ -172,7 +181,8 @@ export class Hud {
       return `<span><img src="${this.faces[model]}" alt="" />${count > 1 ? `${count} × ` : ""}${name}</span>`;
     }).join("");
     return `<div><h2>Vague ${this.state.wave + 1}</h2><div class="foes">${foes}</div></div>
-      <button class="btn go wide" data-do="launch">Lancer la vague<small></small></button>`;
+      <div class="launch"><button class="btn go" data-do="launch">Lancer la vague<small></small></button>
+      <button class="btn auto" data-do="auto" aria-pressed="false" aria-label="Vagues automatiques">Auto<i></i></button></div>`;
   }
 
   private slotHtml(slot: number): string {
@@ -184,16 +194,49 @@ export class Hud {
     }).join("")}</div>`;
   }
 
+  /** Change dès qu'un bonus arrive, part ou change de source. */
+  private auraKey(tower: Tower): string {
+    const { from, ignored } = auraOn(this.content, this.state, tower);
+    return JSON.stringify([from, ignored, linkedTo(this.content, this.state, tower).map((t) => t.id)]);
+  }
+  private faceOf(id: number): string {
+    const tower = this.state.towers.find((t) => t.id === id)!;
+    return `<img src="${this.faces[tower.path === 1 && tower.level >= BRANCH_LEVEL ? `${tower.type}-2` : tower.type]}" alt="${this.content.towers[tower.type]!.short}" />`;
+  }
+  /** Qui aide cette tour et de combien, ou qui elle aide. */
+  private auraHtml(tower: Tower): string {
+    const { content, state } = this;
+    const attack = attackOf(content, tower);
+    if (attack === "aura") {
+      const helped = linkedTo(content, state, tower);
+      return `<p class="auras">${helped.length ? `<span class="chip">Aide ${helped.map((t) => this.faceOf(t.id)).join("")}</span>` : `<span class="chip off">N'aide personne : pose une tour dans son cercle</span>`}</p>`;
+    }
+    const aura = auraOn(content, state, tower);
+    const chips = AURAS.filter((kind) => aura[kind]).map((kind) => {
+      // Une tour qui ne fait que produire n'a ni attaque, ni portée à améliorer.
+      const useless = attack === "aucune";
+      return `<span class="chip ${useless ? "off" : kind}">${this.faceOf(aura.from[kind]!)}${AURA[kind]} ${useless ? "sans effet sur les Gravats" : `+${Math.round(aura[kind] * 100)} %`}</span>`;
+    });
+    if (attack !== "aucune") for (const { kind, tower: id } of aura.ignored) chips.push(`<span class="chip off">${this.faceOf(id)}${AURA[kind]} : déjà mieux</span>`);
+    return chips.length ? `<p class="auras">${chips.join("")}</p>` : "";
+  }
+
   private towerHtml(tower: Tower): string {
     const def = this.content.towers[tower.type]!;
     const branched = tower.level >= BRANCH_LEVEL;
     const choosing = tower.level + 1 === BRANCH_LEVEL;
     const branch = def.paths[tower.path]!;
     const attack = attackOf(this.content, tower);
-    const now = statsOf(levelOf(this.content, tower), attack);
+    const aura = auraOn(this.content, this.state, tower);
+    /** Valeurs réelles, bonus reçus compris. */
+    const helped = (level: TowerLevel): TowerLevel => ({
+      ...level, range: level.range * (1 + aura.reach), cooldown: level.cooldown / (1 + aura.haste), ...(level.damage && { damage: level.damage * (1 + aura.boost) }),
+    });
+    const better = new Set([aura.boost && "Dégâts", aura.haste && "Cadence", aura.reach && "Portée"]);
+    const now = statsOf(helped(levelOf(this.content, tower)), attack);
     const nextLevel = choosing ? undefined : levelsOf(def, tower.path)[tower.level + 1];
-    const next = new Map(nextLevel ? statsOf(nextLevel, attack) : []);
-    const stats = now.slice(0, 5).map(([label, value]) => `<span>${label} <b>${value}${next.has(label) && next.get(label) !== value ? ` → ${next.get(label)}` : ""}</b></span>`).join("");
+    const next = new Map(nextLevel ? statsOf(helped(nextLevel), attack) : []);
+    const stats = now.slice(0, 5).map(([label, value]) => `<span>${label} <b${better.has(label) ? ' class="better"' : ""}>${value}${next.has(label) && next.get(label) !== value ? ` → ${next.get(label)}` : ""}</b></span>`).join("");
     const pips = Array.from({ length: 5 }, (_, i) => `<i class="${i <= tower.level ? "on" : ""}"></i>`).join("");
     const targets = attack !== "tir" ? "" : `<div class="segment" role="group" aria-label="Cible">${TARGETS.map(([mode, label]) =>
       `<button data-do="target" data-id="${tower.id}" data-target="${mode}" aria-pressed="${tower.target === mode}">${label}</button>`).join("")}</div>`;
@@ -202,7 +245,7 @@ export class Hud {
     const sell = `<button class="btn sell" data-do="sell" data-id="${tower.id}"><b>Revendre</b><small>+${sellValue(this.content, tower)}</small></button>`;
     const head = `<div class="row"><img class="face" src="${this.faces[branched && tower.path === 1 ? `${def.id}-2` : def.id]}" alt="" />
         <div class="grow"><h2>${branched ? branch.name : def.short}<span class="levels" role="img" aria-label="Niveau ${tower.level + 1} sur 5">${pips}</span></h2><p class="stats">${stats}</p></div>
-        ${sell}<button class="btn close" data-do="close" aria-label="Fermer">✕</button></div>`;
+        ${sell}<button class="btn close" data-do="close" aria-label="Fermer">✕</button></div>${this.auraHtml(tower)}`;
     if (choosing)
       return `${head}<div class="actions choose">${def.paths.map((path, i) => upgrade(i as PathIndex, `${path.name} : ${path.levels[0]!.cost}`,
         canBranch(this.state, tower.type, i as PathIndex) ? path.summary : "Évolution requise")).join("")}</div>`;

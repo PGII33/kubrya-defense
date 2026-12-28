@@ -4,6 +4,9 @@ Tower defense gacha coopératif en voxel, dans le navigateur. Projet entre amis,
 
 **Jouer : https://pgii33.github.io/kubrya-defense/** (mis à jour à chaque fusion sur `main`)
 
+Pour l'installer : sur Android ou PC, bouton « Installer le jeu » en bas du menu Histoire. Sur iPhone, dans Safari : Partager, puis « Sur l'écran d'accueil ».
+L'application marche hors ligne et se met à jour toute seule.
+
 ```sh
 nix develop
 npm install

@@ -6,7 +6,12 @@ import { ball, bakeModel, type VoxelBox, type VoxelModel } from "./voxel";
 const N = 4;
 
 /** Construit l'île entière en un seul modèle, à partir de la carte. Le dessus de l'herbe est à y = 0. */
-export function bakeIsland(map: MapDef, theme: ThemeDef): VoxelModel {
+export function bakeIsland(map: MapDef, main: ThemeDef, themes: ThemeDef[]): VoxelModel {
+  const zones = (map.zones ?? [{ theme: main.id, x: 0, y: 0, width: map.width, height: map.height }])
+    .map((zone) => ({ ...zone, theme: themes.find((t) => t.id === zone.theme) ?? main }));
+  /** Cases qui séparent un point d'une zone ; 0 : dedans. */
+  const gap = (zone: { x: number; y: number; width: number; height: number }, x: number, y: number) =>
+    Math.max(0, zone.x - x, x - zone.x - zone.width + 1, zone.y - y, y - zone.y - zone.height + 1);
   const boxes: VoxelBox[] = [];
   const noise = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
   // Une case (x, y) occupe les voxels de x*N - 1 à x*N + 2.
@@ -22,7 +27,10 @@ export function bakeIsland(map: MapDef, theme: ThemeDef): VoxelModel {
 
   for (let x = -1; x <= map.width; x++)
     for (let y = -1; y <= map.height; y++) {
-      const edge = x < 0 || y < 0 || x === map.width || y === map.height;
+      const nearest = zones.reduce((a, b) => (gap(b, x, y) < gap(a, x, y) ? b : a));
+      if (gap(nearest, x, y) > 1) continue;
+      const { theme } = nearest;
+      const edge = gap(nearest, x, y) === 1;
       if (road.has(key(x, y))) {
         boxes.push(cell(x, y, -3, -2, theme.road[(x + y) & 1]!));
         continue;
@@ -34,10 +42,8 @@ export function bakeIsland(map: MapDef, theme: ThemeDef): VoxelModel {
       if (slots.has(key(x, y))) {
         boxes.push(cell(x, y, 0, 0, theme.slot[0]!));
         boxes.push([x * N, x * N + 1, 0, 0, y * N, y * N + 1, theme.slot[1]!]);
-      } else if (theme.decor === "recif") {
-        boxes.push(...reef(x * N, y * N, roll, x < 0 || y < 0));
-      } else if (theme.decor === "grenier") {
-        boxes.push(...clutter(x * N, y * N, roll, x < 0 || y < 0));
+      } else if (theme.decor !== "foret") {
+        boxes.push(...DECOR[theme.decor](x * N, y * N, roll, x < 0 || y < 0));
       } else if ((x < 0 || y < 0) && roll < 0.6) {
         // Arbres seulement au fond, dans les deux orientations : ils ne cachent ni dalle ni ennemi.
         const [vx, vz] = [x * N, y * N];
@@ -51,19 +57,22 @@ export function bakeIsland(map: MapDef, theme: ThemeDef): VoxelModel {
         boxes.push([x * N, x * N, 0, 0, y * N + 1, y * N + 1, "#5f9f4c"]);
       }
     }
-  const [w, h] = [map.width * N, map.height * N];
-  const layer = (inset: number, y0: number, y1: number, color: string) => {
-    for (let x = inset - 1; x < w - inset - 1; x += 2)
-      for (let z = inset - 1; z < h - inset - 1; z += 2) {
-        const border = Math.min(x - inset, z - inset, w - inset - x, h - inset - z) < 3;
-        if (border && noise(x + y0, z) < 0.3) continue;
-        boxes.push([x, x + 1, y0, y1, z, z + 1, color]);
-      }
-  };
-  layer(0, -5, -4, theme.soil[0]!);
-  layer(3, -8, -6, theme.soil[1]!);
-  layer(7, -11, -9, theme.soil[2]!);
-  layer(12, -14, -12, theme.soil[3]!);
+  for (const zone of zones) {
+    const [w, h, left, top] = [zone.width * N, zone.height * N, zone.x * N, zone.y * N];
+    const layer = (inset: number, y0: number, y1: number, color: string) => {
+      for (let x = inset - 1; x < w - inset - 1; x += 2)
+        for (let z = inset - 1; z < h - inset - 1; z += 2) {
+          const border = Math.min(x - inset, z - inset, w - inset - x, h - inset - z) < 3;
+          if (border && noise(x + y0, z) < 0.3) continue;
+          boxes.push([left + x, left + x + 1, y0, y1, top + z, top + z + 1, color]);
+        }
+    };
+    const { soil } = zone.theme;
+    layer(0, -5, -4, soil[0]!);
+    layer(3, -8, -6, soil[1]!);
+    layer(7, -11, -9, soil[2]!);
+    layer(12, -14, -12, soil[3]!);
+  }
   return bakeModel(boxes, 1 / N, true);
 }
 
@@ -88,3 +97,25 @@ function reef(x: number, z: number, roll: number, back: boolean): VoxelBox[] {
   if (roll < 0.36) return [[x, x + 1, 0, 1, z, z + 1, "#6d7f8f"]];
   return [];
 }
+
+/** Cuisine sur volcan : fours allumés, piles d'assiettes, braises et poivriers. */
+function kitchen(x: number, z: number, roll: number, back: boolean): VoxelBox[] {
+  if (back && roll < 0.24) return [[x - 1, x + 2, 0, 5, z - 1, z + 1, "#7f8794"], [x, x + 1, 1, 3, z + 2, z + 2, "#ff9b3d"], [x, x + 1, 1, 1, z + 2, z + 2, "#ffd24d"], [x - 1, x + 2, 6, 6, z - 1, z + 1, "#4b4f5c"], [x + 1, x + 1, 7, 10, z, z, "#4b4f5c"]];
+  if (back && roll < 0.42) return [...[0, 1, 2, 3, 4].map((y): VoxelBox => [x - 1, x + 1, y, y, z - 1, z + 1, y % 2 ? "#c9d2dc" : "#f4f1ea"]), [x, x, 5, 6, z, z, "#c8402f"]];
+  if (roll < 0.1) return [[x, x + 1, 0, 0, z, z + 1, "#ff7a3d"], [x, x, 0, 0, z, z, "#ffd24d"]];
+  if (roll < 0.2) return [[x, x, 0, 2, z, z, "#f4f1ea"], [x, x, 3, 3, z, z, "#8a5a3c"]];
+  if (roll < 0.3) return [[x, x + 1, 0, 1, z, z, "#3a2c36"], [x, x, 2, 2, z, z, "#ff7a3d"]];
+  if (roll < 0.38) return [[x + 1, x + 1, 0, 0, z - 1, z - 1, "#ff9b3d"]];
+  return [];
+}
+
+/** Fête foraine sous la neige : sapins, chapiteaux rayés, sucres d'orge et cadeaux. */
+function fair(x: number, z: number, roll: number, back: boolean): VoxelBox[] {
+  if (back && roll < 0.24) return [[x, x, 0, 1, z, z, "#6b4a32"], [x - 2, x + 2, 2, 3, z - 1, z + 1, "#3f7f6a"], [x - 1, x + 1, 4, 5, z - 1, z + 1, "#4a917a"], [x - 1, x + 1, 6, 6, z, z, "#ffffff"], [x, x, 7, 8, z, z, "#ffffff"], [x - 2, x - 2, 4, 4, z, z, "#ffffff"], [x + 2, x + 2, 4, 4, z, z, "#ffffff"]];
+  if (back && roll < 0.42) return [...[-1, 0, 1, 2].map((i): VoxelBox => [x + i, x + i, 0, 4, z - 1, z + 1, i % 2 ? "#e24d6b" : "#fff6ef"]), [x - 1, x + 2, 5, 5, z - 1, z + 1, "#ffd24d"], [x, x + 1, 6, 7, z, z, "#e24d6b"], [x, x, 8, 9, z, z, "#ffd24d"]];
+  if (roll < 0.1) return [[x, x, 0, 0, z, z, "#e24d6b"], [x, x, 1, 1, z, z, "#ffffff"], [x, x, 2, 2, z, z, "#e24d6b"], [x + 1, x + 1, 2, 2, z, z, "#ffffff"]];
+  if (roll < 0.2) return [[x, x + 1, 0, 1, z, z + 1, roll < 0.15 ? "#5b8fd6" : "#c08cff"], [x, x, 2, 2, z, z, "#ffd24d"]];
+  if (roll < 0.36) return [[x, x + 1, 0, 0, z, z + 1, "#ffffff"], [x, x, 1, 1, z, z, "#ffffff"]];
+  return [];
+}
+const DECOR = { grenier: clutter, recif: reef, cuisine: kitchen, foire: fair };
