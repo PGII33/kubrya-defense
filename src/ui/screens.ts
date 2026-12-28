@@ -4,16 +4,40 @@ import { isHard } from "../core/levels";
 import { TICKS_PER_SECOND } from "../core/sim";
 import type { Catalog, GameState, LevelDef } from "../core/types";
 import { RARITY } from "./labels";
+import { sfx, updateVolume } from "../audio";
+import { motion, setSettings, volume, wantsLess, type Motion } from "../settings";
 import { openSheet } from "./sheet";
 
 type Faces = Record<string, string>;
 
 /** restart vaut null en mode infini, où quitter fait garder ses gains. */
-export function showPause(resume: () => void, restart: (() => void) | null, quit: () => void) {
+export function showPause(resume: () => void, restart: (() => void) | null, quit: () => void, settings: () => void) {
   openSheet(`<h1 id="screen-title">Pause</h1><p>Gloutombre en profite pour se curer les dents.</p>
     <button class="btn go" data-id="close">Reprendre</button>
     ${restart ? `<button class="btn" data-id="restart">Recommencer</button>` : ""}
-    <button class="btn" data-id="quit">${restart ? "Abandonner<small>Sans récompense</small>" : "Arrêter là<small>Tu gardes tes gains</small>"}</button>`, { close: resume, restart: restart ?? (() => {}), quit });
+    <button class="btn" data-id="settings">Sons et animations</button>
+    <button class="btn" data-id="quit">${restart ? "Abandonner<small>Sans récompense</small>" : "Arrêter là<small>Tu gardes tes gains</small>"}</button>`, { close: resume, restart: restart ?? (() => {}), quit, settings });
+}
+
+const MOTION: [Motion, string][] = [["completes", "Complètes"], ["douces", "Douces"], ["aucune", "Aucune"]];
+/** Réglages de l'appareil. back : ce qui se rouvre en fermant. */
+export function showSettings(back: () => void) {
+  const percent = () => (volume() ? `${Math.round(volume() * 100)} %` : "Coupés");
+  openSheet(`<h1 id="screen-title">Réglages</h1>
+    <h2><label for="volume">Sons</label><output for="volume">${percent()}</output></h2><input id="volume" type="range" min="0" max="100" step="5" value="${Math.round(volume() * 100)}" />
+    <h2>Animations</h2><div class="segment" role="group" aria-label="Animations">${MOTION.map(([id, label]) => `<button data-id="${id}" aria-pressed="${motion() === id}">${label}</button>`).join("")}</div>
+    <p class="note">${wantsLess() ? "Ton appareil demande moins d'animations (accessibilité ou économie d'énergie). Choisis « Complètes » pour tout voir quand même." : "« Douces » retire les flashs et les secousses."}</p>
+    <button class="btn go" data-id="close">Fermer</button>`, {
+    close: back,
+    ...Object.fromEntries(MOTION.map(([id]) => [id, () => { setSettings({ motion: id }); showSettings(back); }])),
+  });
+  const slider = document.querySelector<HTMLInputElement>("#volume")!;
+  slider.addEventListener("input", () => {
+    setSettings({ volume: Number(slider.value) / 100 });
+    updateVolume();
+    document.querySelector("#screen output")!.textContent = percent();
+  });
+  slider.addEventListener("change", () => sfx("rang-poli"));
 }
 
 /** Mode infini : trois thèmes, avec leurs monstres et leur boss. */

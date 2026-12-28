@@ -1,4 +1,6 @@
+import { sfx } from "../audio";
 import type { Rarity } from "../core/rules";
+import { motion } from "../settings";
 
 /** Animations plein écran de l'invocation et de l'évolution, dessinées en 2D : elles ne décident de rien, tout est déjà enregistré. */
 const RANKS: Rarity[] = ["brut", "taille", "poli", "grave", "runique", "primordial"];
@@ -15,7 +17,8 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n));
 const span = (t: number, from: number, to: number) => clamp((t - from) / (to - from));
 const smooth = (n: number) => n * n * (3 - 2 * n);
 const pop = (n: number) => (n <= 0 ? 0 : 1 + 2.7 * (n - 1) ** 3 + 1.7 * (n - 1) ** 2);
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Animations douces : ni flash, ni secousse, ni rotation. */
+const calm = () => motion() !== "completes";
 
 function shade(hex: string, k: number): string {
   const n = parseInt(hex.slice(1), 16);
@@ -41,7 +44,7 @@ function cube({ ctx }: Stage, x: number, y: number, size: number, color: string,
 function rays({ ctx, w, h }: Stage, x: number, y: number, color: string, turn: number, alpha: number) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(turn);
+  if (!calm()) ctx.rotate(turn);
   ctx.globalAlpha = alpha;
   ctx.fillStyle = color;
   const far = Math.hypot(w, h);
@@ -66,7 +69,7 @@ function glow({ ctx, w, h }: Stage, x: number, y: number, radius: number, color:
   ctx.globalAlpha = 1;
 }
 function flash({ ctx, w, h }: Stage, alpha: number) {
-  if (alpha <= 0) return;
+  if (alpha <= 0 || calm()) return;
   ctx.globalAlpha = alpha;
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, w, h);
@@ -99,9 +102,17 @@ function label({ ctx, w }: Stage, text: string, y: number, size: number, color: 
   ctx.globalAlpha = 1;
 }
 
+/** Bruitage à un moment de la scène, en secondes. */
+type Cue = [time: number, sound: string];
+
 /** Joue une scène jusqu'au bout ou jusqu'à un appui. Si l'animation échoue ou est désactivée, on passe directement à la suite. */
-function run(seconds: number, faces: string[], draw: (stage: Stage, t: number, images: HTMLImageElement[]) => void): Promise<void> {
-  if (calm()) return Promise.resolve();
+function run(seconds: number, faces: string[], cues: Cue[], draw: (stage: Stage, t: number, images: HTMLImageElement[]) => void): Promise<void> {
+  const left = [...cues].sort((a, b) => a[0] - b[0]);
+  if (motion() === "aucune") {
+    // Sans image, il reste le dernier son : la révélation.
+    if (left.length) sfx(left.at(-1)![1]);
+    return Promise.resolve();
+  }
   const box = document.createElement("div");
   box.className = "ceremony";
   box.innerHTML = `<canvas></canvas><p>Toucher pour passer</p>`;
@@ -134,6 +145,7 @@ function run(seconds: number, faces: string[], draw: (stage: Stage, t: number, i
         if (done) return;
         t += Math.min(0.05, (now - last) / 1000);
         last = now;
+        while (left.length && left[0]![0] <= t) sfx(left.shift()![1]);
         const ratio = Math.min(devicePixelRatio, 2);
         const [w, h] = [box.clientWidth, box.clientHeight];
         if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) [canvas.width, canvas.height] = [Math.round(w * ratio), Math.round(h * ratio)];
@@ -174,7 +186,14 @@ export function playSummon(gains: Summoned[]): Promise<void> {
     at += rare ? 0.4 : 0.17;
     return { time, rare };
   });
-  return run(many ? at + 0.9 : BURST + 2, gains.map((g) => g.face), (stage, t, images) => {
+  const rank = (i: number) => `rang-${RANKS[i]!}`;
+  const cues: Cue[] = [
+    ...Array.from({ length: 9 }, (_, i): Cue => [0.25 + i * 0.12, "fragment"]), [GATHER, "charge"], [BURST, "eclat"],
+    // Un tintement à chaque rareté franchie, au même moment que la couleur.
+    ...Array.from({ length: Math.max(0, best - 1) }, (_, i): Cue => [GATHER + ((BURST - 0.15 - GATHER) * (i + 2)) / best, "fragment"]),
+    ...(many ? gains.map((g, i): Cue => [reveals[i]!.time, rank(RANKS.indexOf(g.rarity))]) : [[BURST + 0.2, rank(best)] satisfies Cue]),
+  ];
+  return run(many ? at + 0.9 : BURST + 2, gains.map((g) => g.face), cues, (stage, t, images) => {
     const { cx, cy, unit, w, h } = stage;
     const climb = Math.floor(span(t, GATHER, BURST - 0.15) * best + 0.001);
     const color = t < GATHER ? CORE : COLORS[RANKS[Math.max(1, climb)]!];
@@ -182,7 +201,7 @@ export function playSummon(gains: Summoned[]): Promise<void> {
     if (t < BURST) {
       glow(stage, cx, cy, unit * (0.25 + charge * 0.6), color, 0.25 + charge * 0.45);
       const size = unit * 0.05;
-      const shake = charge * charge * unit * 0.018;
+      const shake = calm() ? 0 : charge * charge * unit * 0.018;
       const [ox, oy] = [cx + Math.sin(t * 71) * shake, cy + Math.cos(t * 83) * shake];
       NUCLEUS.forEach(([x, y, z], i) => {
         const wait = ((i * 13) % NUCLEUS.length) / NUCLEUS.length * 0.55;
@@ -224,7 +243,7 @@ export function playSummon(gains: Summoned[]): Promise<void> {
         portrait(stage, images[i]!, x, y, cell * 0.92 * pop(open));
       } else {
         // Un grave tremble avant de s'ouvrir.
-        const nervous = rare ? span(t, time - 0.7, time) * cell * 0.05 : 0;
+        const nervous = rare && !calm() ? span(t, time - 0.7, time) * cell * 0.05 : 0;
         cube(stage, x + Math.sin(t * 60 + i) * nervous, y + Math.sin(t * 5 + i) * cell * 0.03, cell * 0.24, tint);
       }
       shards(stage, x, y, t - time, [tint, "#ffffff"], rare ? 26 : 9, rare ? 0.5 : 0.24);
@@ -241,7 +260,11 @@ const TURN = 2.9;
 /** Les exemplaires fusionnent, la silhouette hésite entre ses deux formes, puis la nouvelle se montre. */
 export function playEvolution(before: string, after: string, name: string, copies: number): Promise<void> {
   let ghosts: HTMLCanvasElement[] | null = null;
-  return run(TURN + 1.9, [before, after], (stage, t, images) => {
+  const cues: Cue[] = [
+    ...Array.from({ length: copies }, (_, i): Cue => [i * 0.09, "fragment"]), [0.35, "charge"],
+    ...[0, 0.42, 0.76, 1.02, 1.22, 1.37].map((at): Cue => [MERGE + at, "battement"]), [TURN, "evolution"],
+  ];
+  return run(TURN + 1.9, [before, after], cues, (stage, t, images) => {
     const { cx, cy, unit } = stage;
     ghosts ??= images.map(silhouette);
     if (t < MERGE) {
@@ -266,9 +289,9 @@ export function playEvolution(before: string, after: string, name: string, copie
       rays(stage, cx, cy, GOLD, t * 0.5, 0.05 + n * 0.16);
       glow(stage, cx, cy, unit * (0.45 + n * 0.35), n < 0.5 ? GLUE : GOLD, 0.6);
       // De plus en plus vite.
-      const second = Math.sin(n * n * 46) > 1 - n * 1.6;
+      const second = calm() ? n > 0.5 : Math.sin(n * n * 46) > 1 - n * 1.6;
       portrait(stage, images[0]!, cx, cy, unit * 0.5, 1 - span(t, MERGE, MERGE + 0.25));
-      portrait(stage, ghosts[second ? 1 : 0]!, cx, cy, unit * (0.5 + n * 0.08) * (1 + Math.sin(t * 40) * 0.012 * n), span(t, MERGE, MERGE + 0.25));
+      portrait(stage, ghosts[second ? 1 : 0]!, cx, cy, unit * (0.5 + n * 0.08) * (1 + (calm() ? 0 : Math.sin(t * 40) * 0.012 * n)), span(t, MERGE, MERGE + 0.25));
       return;
     }
     const since = t - TURN;

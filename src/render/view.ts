@@ -9,6 +9,7 @@ import { Effects } from "./effects";
 import { bakeIsland } from "./island";
 import { MODELS, PARTS } from "./models";
 import { meshOf } from "./voxel";
+import { motion } from "../settings";
 
 const FLY_HEIGHT = 0.45;
 const ROAD_Y = -0.25;
@@ -450,7 +451,7 @@ export class View {
 
     this.effects.update(dt);
     this.shake = Math.max(0, this.shake - dt);
-    const amount = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : this.shake * 0.3;
+    const amount = motion() === "completes" ? this.shake * 0.3 : 0;
     this.camera.position.copy(this.cameraBase);
     this.camera.position.x += (Math.random() - 0.5) * amount;
     this.camera.position.y += (Math.random() - 0.5) * amount;

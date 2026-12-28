@@ -1,0 +1,205 @@
+import type { Faction, Rarity } from "./core/rules";
+import type { Content, GameEvent, GameState } from "./core/types";
+import { volume } from "./settings";
+
+/** Bruitages fabriqués par le navigateur : aucun fichier à télécharger. Ce module écoute le jeu et n'y change rien. */
+interface Tone { type?: OscillatorType; from: number; to?: number; time: number; gain: number; at?: number }
+interface Noise { filter?: BiquadFilterType; from: number; to?: number; q?: number; time: number; gain: number; at?: number }
+interface Kit { tone(tone: Tone): void; noise(noise: Noise): void }
+interface Sound {
+  /** Millisecondes minimales entre deux lectures : à x4, vingt tours tirent en même temps. */
+  gap: number;
+  /** Peut se taire quand il y a déjà beaucoup de bruit. */
+  minor?: boolean;
+  play(kit: Kit): void;
+}
+
+const NOTE = (steps: number) => 440 * 2 ** (steps / 12);
+/** Suite de notes, en demi-tons autour du la. */
+const tune = (kit: Kit, notes: number[], every: number, time: number, gain: number, type: OscillatorType = "triangle", at = 0) =>
+  notes.forEach((note, i) => kit.tone({ type, from: NOTE(note), time, gain, at: at + i * every }));
+const sparkle = (kit: Kit, at: number, count: number) => {
+  for (let i = 0; i < count; i++) kit.tone({ type: "sine", from: NOTE(24 + [0, 4, 7, 11, 12, 16][i % 6]!), time: 0.25, gain: 0.05, at: at + i * 0.055 });
+};
+
+/** Chaque faction a son bruit de tir. */
+const SHOTS: Record<Faction, Sound["play"]> = {
+  "sans-monde": (k) => { k.tone({ type: "triangle", from: 620, to: 240, time: 0.09, gain: 0.16 }); k.noise({ from: 2600, time: 0.03, gain: 0.08 }); },
+  bibelots: (k) => { k.tone({ type: "square", from: 330, to: 150, time: 0.07, gain: 0.07 }); k.noise({ from: 1500, time: 0.05, gain: 0.12 }); },
+  rouagiers: (k) => { k.tone({ type: "square", from: 1500, to: 1200, time: 0.03, gain: 0.05 }); k.tone({ type: "triangle", from: 420, time: 0.06, gain: 0.12, at: 0.02 }); },
+  abyssaires: (k) => k.tone({ type: "sine", from: 260, to: 820, time: 0.12, gain: 0.17 }),
+  orpheons: (k) => { k.tone({ type: "sawtooth", from: NOTE(7), to: NOTE(8), time: 0.13, gain: 0.05 }); k.tone({ type: "sawtooth", from: NOTE(14), time: 0.1, gain: 0.035, at: 0.03 }); },
+  sylvemousse: (k) => { k.tone({ type: "triangle", from: 250, to: 130, time: 0.12, gain: 0.19 }); k.noise({ from: 700, time: 0.06, gain: 0.1 }); },
+  gloutombre: (k) => { k.noise({ filter: "lowpass", from: 900, to: 250, time: 0.09, gain: 0.2 }); k.tone({ type: "sawtooth", from: 170, to: 80, time: 0.1, gain: 0.09 }); },
+};
+/** Plus c'est rare, plus la fanfare est longue. */
+const FANFARE: Record<Rarity, Sound["play"]> = {
+  brut: (k) => tune(k, [3], 0.08, 0.2, 0.14),
+  taille: (k) => tune(k, [3, 10], 0.07, 0.24, 0.15),
+  poli: (k) => tune(k, [3, 7, 10, 15], 0.07, 0.3, 0.16),
+  grave: (k) => { tune(k, [3, 7, 10, 15, 19], 0.09, 0.5, 0.17); tune(k, [-9, -9], 0.36, 0.6, 0.12, "sawtooth"); sparkle(k, 0.4, 8); },
+  runique: (k) => { tune(k, [0, 4, 7, 12, 16, 19, 24], 0.09, 0.6, 0.17); tune(k, [-12, -5], 0.36, 0.8, 0.12, "sawtooth"); sparkle(k, 0.5, 12); },
+  primordial: (k) => { tune(k, [0, 3, 7, 12, 15, 19, 24, 27], 0.1, 0.8, 0.18); tune(k, [-24, -17, -12], 0.36, 1, 0.14, "sawtooth"); sparkle(k, 0.6, 18); },
+};
+
+const boom = (k: Kit, size: number) => {
+  k.noise({ filter: "lowpass", from: 1400, to: 90, time: 0.28 * size, gain: 0.3 });
+  k.tone({ type: "sine", from: 150, to: 38, time: 0.3 * size, gain: 0.32 });
+};
+const wrap = <K extends string>(prefix: string, table: Record<K, Sound["play"]>, gap: number, minor: boolean) =>
+  Object.fromEntries(Object.entries<Sound["play"]>(table).map(([id, play]) => [`${prefix}-${id}`, { gap, minor, play }])) as Record<string, Sound>;
+
+export const SOUNDS = {
+  // Interface
+  clic: { gap: 40, play: (k: Kit) => k.tone({ type: "triangle", from: 520, to: 700, time: 0.05, gain: 0.12 }) },
+  refus: { gap: 120, play: (k: Kit) => tune(k, [-14, -17], 0.08, 0.1, 0.09, "square") },
+  // Partie
+  pose: { gap: 60, play: (k: Kit) => { k.tone({ type: "sine", from: 190, to: 70, time: 0.16, gain: 0.35 }); k.noise({ filter: "lowpass", from: 1200, time: 0.08, gain: 0.2 }); } },
+  amelioration: { gap: 60, play: (k: Kit) => tune(k, [3, 7, 10, 15], 0.055, 0.18, 0.15) },
+  revente: { gap: 60, play: (k: Kit) => tune(k, [19, 24, 19], 0.05, 0.1, 0.08, "square") },
+  onde: { gap: 110, minor: true, play: (k: Kit) => { k.noise({ from: 350, to: 1100, q: 1.5, time: 0.24, gain: 0.2 }); k.tone({ type: "sine", from: 210, to: 130, time: 0.22, gain: 0.12 }); } },
+  explosion: { gap: 90, minor: true, play: (k: Kit) => boom(k, 0.7) },
+  vaincu: { gap: 45, minor: true, play: (k: Kit) => { k.tone({ type: "square", from: 480, to: 900, time: 0.06, gain: 0.05 }); k.noise({ from: 1900, time: 0.06, gain: 0.13 }); } },
+  elite: { gap: 100, play: (k: Kit) => { boom(k, 1); tune(k, [10, 15], 0.07, 0.2, 0.12, "triangle", 0.08); } },
+  recolte: { gap: 90, minor: true, play: (k: Kit) => tune(k, [22, 27], 0.05, 0.12, 0.07) },
+  invocation: { gap: 90, minor: true, play: (k: Kit) => k.tone({ type: "triangle", from: 300, to: 760, time: 0.14, gain: 0.12 }) },
+  releve: { gap: 120, minor: true, play: (k: Kit) => tune(k, [-2, 3, 8], 0.06, 0.14, 0.1, "square") },
+  morsure: { gap: 200, play: (k: Kit) => { boom(k, 0.8); k.noise({ from: 2400, time: 0.05, gain: 0.3 }); k.noise({ from: 1800, time: 0.06, gain: 0.3, at: 0.1 }); } },
+  vol: { gap: 200, play: (k: Kit) => tune(k, [15, 10, 5, 0], 0.05, 0.1, 0.1, "square") },
+  fuite: { gap: 200, play: (k: Kit) => { k.tone({ type: "sawtooth", from: 320, to: 90, time: 0.4, gain: 0.2 }); k.noise({ filter: "lowpass", from: 800, to: 120, time: 0.35, gain: 0.3 }); } },
+  vague: { gap: 300, play: (k: Kit) => { tune(k, [-9, -2], 0.13, 0.3, 0.13, "sawtooth"); k.tone({ type: "sine", from: 120, to: 60, time: 0.3, gain: 0.25 }); } },
+  boss: { gap: 300, play: (k: Kit) => { tune(k, [-21, -20, -21, -26], 0.24, 0.5, 0.2, "sawtooth"); for (const at of [0, 0.24, 0.48, 0.72]) k.tone({ type: "sine", from: 110, to: 38, time: 0.32, gain: 0.32, at }); } },
+  bossVaincu: { gap: 300, play: (k: Kit) => { boom(k, 2.4); tune(k, [-2, 3, 7, 10, 15], 0.09, 0.4, 0.15, "triangle", 0.25); } },
+  victoire: { gap: 300, play: (k: Kit) => { tune(k, [3, 3, 3, 7, 10, 15], 0.12, 0.35, 0.17); tune(k, [-9, -5, -2], 0.24, 0.5, 0.1, "sawtooth"); sparkle(k, 0.72, 8); } },
+  defaite: { gap: 300, play: (k: Kit) => tune(k, [3, 2, 0, -5], 0.24, 0.45, 0.12, "sawtooth") },
+  // Cérémonies
+  fragment: { gap: 20, play: (k: Kit) => { k.tone({ type: "triangle", from: 300 + Math.random() * 500, time: 0.08, gain: 0.09 }); k.noise({ from: 2200, time: 0.03, gain: 0.07 }); } },
+  charge: { gap: 100, play: (k: Kit) => { k.tone({ type: "sawtooth", from: 70, to: 340, time: 1.1, gain: 0.07 }); k.noise({ from: 250, to: 3200, q: 2, time: 1.1, gain: 0.13 }); } },
+  eclat: { gap: 100, play: (k: Kit) => { boom(k, 1.7); k.noise({ filter: "highpass", from: 3500, time: 0.4, gain: 0.12 }); } },
+  battement: { gap: 30, play: (k: Kit) => k.tone({ type: "sine", from: 130, to: 60, time: 0.14, gain: 0.28 }) },
+  evolution: { gap: 100, play: (k: Kit) => { boom(k, 1.7); FANFARE.runique(k); } },
+  ...wrap("tir", SHOTS, 65, true),
+  ...wrap("rang", FANFARE, 30, false),
+} as Record<string, Sound>;
+
+const MAX_VOICES = 36;
+const noises = new WeakMap<BaseAudioContext, AudioBuffer>();
+function noiseOf(ctx: BaseAudioContext): AudioBuffer {
+  let buffer = noises.get(ctx);
+  if (!buffer) {
+    buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    noises.set(ctx, buffer);
+  }
+  return buffer;
+}
+
+let voices = 0;
+/** pitch : petite variation, pour que cent tirs ne sonnent pas pareil. */
+export function kitOf(ctx: BaseAudioContext, out: AudioNode, pitch = 1): Kit {
+  const start = ctx.currentTime + 0.005;
+  const voice = (source: AudioScheduledSourceNode, chain: AudioNode, { gain, time, at = 0 }: Tone | Noise) => {
+    const envelope = ctx.createGain();
+    const from = start + at;
+    envelope.gain.setValueAtTime(0, from);
+    envelope.gain.linearRampToValueAtTime(gain, from + 0.004);
+    envelope.gain.exponentialRampToValueAtTime(0.0005, from + time);
+    chain.connect(envelope).connect(out);
+    voices++;
+    source.onended = () => { voices--; envelope.disconnect(); };
+    source.start(from);
+    source.stop(from + time + 0.02);
+  };
+  const sweep = (param: AudioParam, { from, to, time, at = 0 }: Tone | Noise) => {
+    param.setValueAtTime(from * pitch, start + at);
+    if (to) param.exponentialRampToValueAtTime(to * pitch, start + at + time);
+  };
+  return {
+    tone(tone) {
+      const source = ctx.createOscillator();
+      source.type = tone.type ?? "sine";
+      sweep(source.frequency, tone);
+      voice(source, source, tone);
+    },
+    noise(noise) {
+      const source = ctx.createBufferSource();
+      source.buffer = noiseOf(ctx);
+      source.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = noise.filter ?? "bandpass";
+      filter.Q.value = noise.q ?? 0.8;
+      sweep(filter.frequency, noise);
+      source.connect(filter);
+      voice(source, filter, noise);
+    },
+  };
+}
+
+let ctx: AudioContext | null = null;
+let master: GainNode | null = null;
+const last = new Map<string, number>();
+
+/** Les navigateurs n'autorisent le son qu'après un geste, et le coupent parfois en arrière-plan. */
+function wake() {
+  if (document.hidden || volume() === 0) return;
+  try {
+    if (!ctx) {
+      ctx = new AudioContext({ latencyHint: "interactive" });
+      master = ctx.createGain();
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -14;
+      limiter.ratio.value = 8;
+      master.connect(limiter).connect(ctx.destination);
+      updateVolume();
+      // Sur iPhone : ne coupe pas la musique du joueur.
+      const { audioSession } = navigator as { audioSession?: { type: string } };
+      if (audioSession) audioSession.type = "ambient";
+    }
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
+  } catch { /* pas de son sur cet appareil : le jeu continue */ }
+}
+/** À appeler quand le réglage change. */
+export function updateVolume() {
+  if (master) master.gain.value = volume() ** 2 * 1.6;
+}
+
+export function sfx(name: string) {
+  const sound = SOUNDS[name];
+  // Contexte endormi : les sons s'empileraient et partiraient tous d'un coup au réveil.
+  if (!sound || !ctx || !master || ctx.state !== "running" || volume() === 0 || document.hidden) return;
+  const now = performance.now();
+  if (now - (last.get(name) ?? -Infinity) < sound.gap || (sound.minor && voices > MAX_VOICES)) return;
+  last.set(name, now);
+  sound.play(kitOf(ctx, master, sound.minor ? 0.94 + Math.random() * 0.12 : 1));
+}
+
+/** Bruitages de ce qui vient d'arriver dans la partie. */
+export function playEvents(content: Content, state: GameState, events: GameEvent[]) {
+  for (const event of events) {
+    if (event.type === "touche") continue;
+    if (event.type === "vaincu") {
+      const enemy = content.enemies[event.enemy]!;
+      sfx(enemy.boss ? "bossVaincu" : enemy.coreDamage > 1 ? "elite" : "vaincu");
+    } else if (event.type === "vague") sfx(content.waves[event.wave - 1]!.groups.some((g) => content.enemies[g.enemy]!.boss) ? "boss" : "vague");
+    else if (event.type === "tir") {
+      const tower = state.towers.find((t) => t.id === event.tower);
+      if (tower) sfx(`tir-${content.towers[tower.type]!.faction}`);
+    } else sfx(event.type);
+  }
+}
+
+export function startAudio() {
+  for (const type of ["pointerup", "click", "keydown"]) addEventListener(type, wake, true);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) ctx?.suspend().catch(() => {});
+    else if (ctx) wake();
+  });
+  // Un seul endroit pour tous les boutons. Ceux qui ont déjà leur propre bruit se taisent.
+  document.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest<HTMLElement>("button");
+    if (!button) return;
+    if (button.getAttribute("aria-disabled") === "true") sfx("refus");
+    else if (!["place", "upgrade", "launch"].includes(button.dataset.do ?? "")) sfx("clic");
+  }, true);
+}

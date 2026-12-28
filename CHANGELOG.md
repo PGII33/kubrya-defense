@@ -7,6 +7,13 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
+## 0.5.0 (28 décembre 2026)
+- Bannières : l'Invocation propose 5 personnages (1 Gravé, 2 Polis, 2 Taillés), qui changent toutes les heures pour tout le monde. La garantie du Gravé se garde.
+- Les personnages de la bannière se consultent avant d'être obtenus.
+- Bruitages : tirs propres à chaque faction, vagues, boss, invocation, évolution et boutons.
+- Réglages : volume et animations, depuis les menus et la pause.
+- Correction : sur un appareil qui demande moins d'animations (économie d'énergie comprise), l'invocation et l'évolution sont adoucies au lieu de disparaître.
+
 ## 0.4.0 (28 décembre 2026)
 - Bouton « Auto » : la vague suivante part seule dès que la précédente est vaincue.
 - Quatrième thème, les Cuisines du volcan : 4 niveaux, le Grille-pain furieux, la Cocotte-minute et un nouveau boss, la Langue.

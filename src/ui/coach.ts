@@ -74,7 +74,7 @@ const STEPS: Record<Lesson, Step[]> = {
   menu: [
     read("Tu as gagné des Prismes et de la Colle. Même une défaite rapporte quelques Prismes.", "#menu .purse"),
     openTab("invocation", "Les Prismes servent à invoquer de nouveaux personnages. Va voir."),
-    read("100 Prismes pour un tirage. Plus la rareté est haute, plus c'est rare : les taux exacts sont écrits plus bas.", '#menu [data-go=pull][data-arg="1"]'),
+    read("100 Prismes pour un tirage parmi les personnages de la bannière. Elle change toutes les heures, et les taux exacts sont écrits plus bas.", '#menu [data-go=pull][data-arg="1"]'),
     openTab("tours", "Tes personnages t'attendent dans le menu Tours."),
     read("Ton équipe compte cinq places. Des membres d'une même faction se renforcent : le bonus s'affiche juste en dessous.", "#menu .slots"),
     read("Cinq exemplaires d'un personnage et de la Colle le font évoluer : il débloque sa seconde branche. Touche-le pour voir où tu en es.", "#menu .grid .unit"),

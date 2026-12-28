@@ -3,11 +3,13 @@ import { CATALOG, contentOf } from "../src/content";
 import {
   canEvolve, COPIES_TO_EVOLVE, defeatPrismes, evolve, gachaRates, isUnlocked, LESSONS, newProfile, parseProfile, PITY, pull, settle, teamOf, toggleTeam, type Profile,
 } from "../src/core/profile";
+import { BANNER_SIZE, bannerAt, gachaPool } from "../src/core/banner";
 import { factionsOf } from "../src/core/factions";
 import { nextLevelId } from "../src/core/levels";
 import { createGame } from "../src/core/sim";
 import type { GameState } from "../src/core/types";
 
+const BANNER = bannerAt(CATALOG, 0);
 const fresh = (seed = 1) => newProfile(CATALOG, seed);
 const end = (profile: Profile, phase: "victoire" | "defaite", wave = 6): GameState =>
   ({ ...createGame(contentOf("1-1"), teamOf(profile), 1), phase, wave, coreHp: phase === "victoire" ? 17 : 0 });
@@ -61,7 +63,7 @@ describe("fin de niveau", () => {
 
 describe("invocation", () => {
   it("affiche des taux réels qui totalisent 100 %, sans rareté vide", () => {
-    const rates = gachaRates(CATALOG);
+    const rates = gachaRates(BANNER);
     expect(rates.map((r) => r.rarity)).toEqual(["taille", "poli", "grave"]);
     expect(rates.reduce((sum, r) => sum + r.rate, 0)).toBeCloseTo(100);
   });
@@ -69,7 +71,7 @@ describe("invocation", () => {
     let profile = { ...fresh(5), prismes: 100 * 20_000 };
     const count: Record<string, number> = {};
     for (let i = 0; i < 20_000; i++) {
-      const result = pull(CATALOG, profile, 1)!;
+      const result = pull(CATALOG, profile, 1, BANNER)!;
       profile = result.profile;
       const { rarity } = CATALOG.towers[result.gains[0]!.id]!;
       count[rarity] = (count[rarity] ?? 0) + 1;
@@ -80,16 +82,42 @@ describe("invocation", () => {
     expect(count.grave! / 20_000).toBeLessThan(0.125);
   }, 30_000);
   it("refuse sans Prismes, garantit un Poli par 10 et un Gravé à la garantie", () => {
-    expect(pull(CATALOG, { ...fresh(), prismes: 99 }, 1)).toBeNull();
+    expect(pull(CATALOG, { ...fresh(), prismes: 99 }, 1, BANNER)).toBeNull();
     for (let seed = 1; seed < 60; seed++) {
-      const { gains, profile } = pull(CATALOG, { ...fresh(seed), prismes: 1000 }, 10)!;
+      const { gains, profile } = pull(CATALOG, { ...fresh(seed), prismes: 1000 }, 10, BANNER)!;
       expect(gains).toHaveLength(10);
       expect(gains.some((g) => CATALOG.towers[g.id]!.rarity !== "taille")).toBe(true);
       expect(profile.prismes).toBe(gains.reduce((sum, g) => sum + g.refund, 0));
-      const sure = pull(CATALOG, { ...fresh(seed), prismes: 100, pity: PITY - 1 }, 1)!;
+      const sure = pull(CATALOG, { ...fresh(seed), prismes: 100, pity: PITY - 1 }, 1, BANNER)!;
       expect(CATALOG.towers[sure.gains[0]!.id]!.rarity).toBe("grave");
       expect(sure.profile.pity).toBe(0);
     }
+  });
+});
+
+describe("bannières", () => {
+  const hours = Array.from({ length: 600 }, (_, i) => 499_000 + i);
+  const ids = (hour: number) => bannerAt(CATALOG, hour).map((t) => t.id);
+  it("est la même pour tous à la même heure, sans doublon et à la bonne taille", () => {
+    for (const hour of hours) {
+      const banner = bannerAt(CATALOG, hour);
+      expect(ids(hour)).toEqual(ids(hour));
+      expect(new Set(banner).size).toBe(banner.length);
+      expect(banner.map((t) => t.rarity)).toEqual(["taille", "taille", "poli", "poli", "grave"]);
+    }
+    expect(BANNER_SIZE.brut).toBe(0);
+  });
+  it("change de Gravé à chaque heure, et chaque personnage revient vite", () => {
+    for (const hour of hours) expect(ids(hour).at(-1)).not.toBe(ids(hour + 1).at(-1));
+    for (const { id } of gachaPool(CATALOG)) {
+      const seen = hours.filter((hour) => ids(hour).includes(id));
+      for (let i = 1; i < seen.length; i++) expect(seen[i]! - seen[i - 1]!).toBeLessThanOrEqual(5);
+    }
+  });
+  it("ne donne que ses propres personnages, même à la garantie", () => {
+    for (let hour = 499_000; hour < 499_040; hour++)
+      for (const pity of [0, PITY - 1])
+        for (const { id } of pull(CATALOG, { ...fresh(hour), prismes: 1000, pity }, 10, bannerAt(CATALOG, hour))!.gains) expect(ids(hour)).toContain(id);
   });
 });
 

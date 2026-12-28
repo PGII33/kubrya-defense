@@ -72,12 +72,15 @@ Calculés sur l'équipe avant la partie (`src/core/factions.ts`). Pip compte dan
 
 - Une rareté sans personnage est retirée et les taux sont ramenés à 100 %. Le jeu affiche les taux réels.
 - 100 Prismes par tirage. Gravé garanti en 40 tirages au plus ; au moins un Poli par tirage de 10.
+- **Bannière** (`src/core/banner.ts`) : 1 Gravé, 2 Polis et 2 Taillés, seuls à pouvoir sortir. Elle change à chaque heure pleine et se déduit
+  de l'heure : tout le monde a la même, sans serveur. Le Gravé change toujours, et chaque personnage revient en 5 heures au plus.
+- La garantie du Gravé se garde d'une bannière à l'autre : on peut attendre celui que l'on veut.
 - Aucun achat en argent réel.
 
 ## Personnages
 - Rôle : dégâts, contrôle, soutien ou économie.
 - Nature : Vif bat Dense, Dense bat Creux, Creux bat Vif (+25 % de dégâts).
-- Un personnage manquant apparaît en ombre, avec un indice : Histoire, Gacha ou les deux.
+- Un personnage manquant apparaît en ombre, avec un indice : Histoire, Gacha ou les deux. Ceux de la bannière se montrent en entier.
 - Pip, Mousso et Boulon sont donnés au départ.
 - Après un gel ou un recul, un ennemi y résiste 2,5 s. Un coup sur un Bocal est amorti, pas les brûlures.
 - Deux soigneurs ennemis ne se cumulent pas.

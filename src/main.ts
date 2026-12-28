@@ -1,6 +1,7 @@
 import "@fontsource/lilita-one/latin-400.css";
 import "./ui/style.css";
 import { refreshIfOutdated, startApp } from "./app";
+import { playEvents, sfx, startAudio } from "./audio";
 import { CATALOG, contentOf } from "./content";
 import { chooseTheme, createEndless, ENDLESS } from "./core/endless";
 import { isUnlocked, settle, settleEndless, teamOf, type Profile, type Reward } from "./core/profile";
@@ -12,7 +13,7 @@ import { loadProfile, newSeed, saveProfile } from "./save";
 import { Coach } from "./ui/coach";
 import { Hud } from "./ui/hud";
 import { Menu } from "./ui/menu";
-import { showChoice, showEnd, showEndlessEnd, showPause } from "./ui/screens";
+import { showChoice, showEnd, showEndlessEnd, showPause, showSettings } from "./ui/screens";
 import { closeSheet, escapeSheet } from "./ui/sheet";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
@@ -120,7 +121,10 @@ function send(command: Command) {
   if (!match) return;
   match.state = applyCommands(match.content, match.state, [command]);
   react(match, match.state.events);
-  if (command.type === "revendre") select(null);
+  if (command.type === "revendre") {
+    sfx("revente");
+    select(null);
+  }
   if (command.type === "auto") remember({ ...profile, auto: command.on });
 }
 
@@ -129,6 +133,7 @@ function react({ state, content }: Match, events: GameEvent[]) {
   // Les modèles des nouvelles tours et des nouveaux ennemis doivent exister avant leurs effets.
   view.follow(state);
   view.handle(state, events);
+  playEvents(content, state, events);
   for (const event of events) {
     if (event.type === "vaincu") float(event.x, event.y, `+${event.gain}`);
     else if (event.type === "vol") {
@@ -163,8 +168,11 @@ function pause(value: boolean) {
   const { id } = match;
   paused = value;
   if (!paused) closeSheet();
-  else if (id === ENDLESS) showPause(() => pause(false), null, stop);
-  else showPause(() => pause(false), () => play(id), () => openMenu("histoire"));
+  else {
+    const settings = () => showSettings(() => pause(true));
+    if (id === ENDLESS) showPause(() => pause(false), null, stop, settings);
+    else showPause(() => pause(false), () => play(id), () => openMenu("histoire"), settings);
+  }
 }
 
 /** Mode infini : propose le prochain thème. */
@@ -269,6 +277,7 @@ function frame(now: number) {
       match.previous = match.state;
       match.endDelay = 1.6;
       select(null);
+      sfx(match.state.phase === "victoire" ? "victoire" : "defaite");
       finish(match);
     } else if (match.state.phase === "choix" && !offered) {
       select(null);
@@ -287,6 +296,7 @@ function frame(now: number) {
   if (!paused && view.adapt(real)) reframe();
 }
 openMenu("histoire");
+startAudio();
 startApp(() => { if (!match) menu.refresh(); }, () => !match && document.querySelector<HTMLElement>("#screen")!.hidden && !document.querySelector(".ceremony"));
 requestAnimationFrame(frame);
 
