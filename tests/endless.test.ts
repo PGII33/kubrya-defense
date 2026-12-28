@@ -79,9 +79,9 @@ describe("mode infini", () => {
     expect(settleEndless(CATALOG, profile, { ...lost, wave: 1 }).reward).toMatchObject({ waves: 0, prismes: 0, drops: [] });
   });
   it("un boss toutes les 5 vagues, escorté d'élites à chaque palier de récompense", () => {
-    const { waves } = endlessContent(CATALOG, team, { seed: 1, relics: [], themes: [...THEMES, ...THEMES] });
+    const { waves, enemies } = endlessContent(CATALOG, team, { seed: 1, relics: [], themes: [...THEMES, ...THEMES] });
     waves.forEach(({ groups }, i) => {
-      const foes = groups.map((g) => CATALOG.enemies[g.enemy]!);
+      const foes = groups.map((g) => enemies[g.enemy]!);
       expect(foes.some((e) => e.boss)).toBe((i + 1) % BLOCK === 0);
       if ((i + 1) % ENDLESS_PAY.step === 0) expect(foes.some((e) => !e.boss && e.model.endsWith("-2"))).toBe(true);
     });

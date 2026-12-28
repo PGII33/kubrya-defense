@@ -9,6 +9,7 @@
    Complétée en 0.7.0 : reliques, entrées et chutes de boss, pouvoirs de gardien en grand.
    Complétée en 0.8.0 : défi du jour, attaques reconnaissables, musique.
    Complétée en 0.8.1 : copie de la sauvegarde, reprise du mode infini.
+   Complétée en 0.9.0 : revenu de vague, vagues spéciales, dangers à prévoir.
 3. **Coop** de 2 à 4 joueurs : serveur Node.js, reconnexion. Colyseus ou simple envoi des commandes : à décider avant de commencer.
 4. **Comptes** : PostgreSQL, progression et tirages vérifiés par le serveur, reprise de la sauvegarde locale.
 5. **Contenu** : trois thèmes jusqu'à la fin de l'Histoire, autres personnages et gardiens, équilibrage.
@@ -45,7 +46,7 @@ Ordre validé par Micky le 28 décembre 2026, coop après la fin de l'Histoire. 
 | Version | Contenu |
 |---|---|
 | 0.8.1 | Fait. **Sauvegarde** : export et import, alerte si l'enregistrement échoue, reprise d'une partie infinie |
-| 0.9.0 | **Équilibre** : revenu de base par vague et Boulon moins indispensable, menaces visibles avant la partie, vagues spéciales |
+| 0.9.0 | Fait. **Équilibre** : revenu de base par vague et Boulon moins indispensable, menaces visibles avant la partie, vagues spéciales |
 | 0.10.0 | **Factions complètes** : 3 personnages au gacha, épreuve de Mémé Armoire |
 | — | Essai avec 3 ou 4 amis, puis corrections |
 | 0.11.0 | **Classement** du défi du jour entre amis, puis **duel** |

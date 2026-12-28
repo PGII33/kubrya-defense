@@ -113,9 +113,18 @@ export interface EnemyDef {
   /** Sa version élite, qui est aussi l'évolution du personnage. */
   elite: string | null;
   boss: BossDef | null;
+  /** Variante d'une vague spéciale. */
+  special?: SpecialId;
+}
+export type SpecialId = "cuirasse" | "ruee" | "savon" | "trempee";
+/** Vague spéciale : ce qui change chez ses ennemis, sauf les boss. hp et speed multiplient. */
+export interface SpecialWave {
+  id: SpecialId; name: string; text: string; color: string;
+  hp?: number; speed?: number; armor?: number; slowResist?: number; fireproof?: boolean;
 }
 export interface WaveDef {
   hp: number;
+  special?: SpecialId;
   groups: { enemy: string; count: number; interval: number; delay: number }[];
 }
 export interface MapDef {
@@ -160,6 +169,7 @@ export interface Catalog {
   /** Combats contre les gardiens, hors de la suite des niveaux. */
   trials: LevelDef[];
   relics: RelicDef[];
+  specials: SpecialWave[];
   dailyRules: DailyRule[];
   themes: ThemeDef[];
 }
@@ -225,7 +235,7 @@ export type GameEvent =
   | { type: "maree" }
   | { type: "trempee"; tower: number }
   | { type: "vol"; x: number; y: number; gain: number }
-  | { type: "vague"; wave: number; bonus: number };
+  | { type: "vague"; wave: number; bonus: number; income: number };
 
 /** choix : mode infini, le joueur doit choisir le prochain thème. */
 export type Phase = "preparation" | "vague" | "choix" | "victoire" | "defaite";

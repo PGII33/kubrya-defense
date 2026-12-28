@@ -2,6 +2,7 @@ import { withFactions } from "./factions";
 import { pathLength, pointAt } from "./path";
 import { relicPool, withRelics } from "./relics";
 import { nextRandom } from "./rng";
+import { withSpecials } from "./specials";
 import { createGame, mend } from "./sim";
 import type { Catalog, Content, EndlessRun, GameState, MapDef, RelicDef, TeamMember, ThemeDef, WaveDef } from "./types";
 
@@ -116,11 +117,14 @@ export function wavesOf(catalog: Catalog, theme: ThemeDef, before: ThemeDef | un
   });
 }
 
+const specialOf = (catalog: Catalog, seed: number, block: number) => catalog.specials[Math.floor(roll(seed, 600 + block) * catalog.specials.length)]!.id;
+
 /** Tout le contenu d'une partie infinie se déduit de sa graine et des thèmes choisis. */
 export function endlessContent(catalog: Catalog, team: TeamMember[], run: EndlessRun): Content {
   const themes = run.themes.map((id) => catalog.themes.find((t) => t.id === id)!);
-  const waves = themes.flatMap((theme, i) => wavesOf(catalog, theme, themes[i - 1], i));
-  return withRelics(withFactions({ towers: catalog.towers, enemies: catalog.enemies, waves, map: mapOf(run) }, team), run.relics);
+  // Une vague spéciale juste avant chaque boss, sauf le premier.
+  const waves = themes.flatMap((theme, i) => wavesOf(catalog, theme, themes[i - 1], i).map((wave, j) => (i && j === BLOCK - 2 ? { ...wave, special: specialOf(catalog, run.seed, i) } : wave)));
+  return withSpecials(catalog, withRelics(withFactions({ towers: catalog.towers, enemies: catalog.enemies, waves, map: mapOf(run) }, team), run.relics));
 }
 
 export function createEndless(catalog: Catalog, team: TeamMember[], seed: number, auto = false): { state: GameState; content: Content } {

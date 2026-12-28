@@ -8,7 +8,7 @@ const evolved = { ...PLANS.complete, path: 1 } as const;
 it.each(LEVELS)("niveau %s : gagnable avec l'équipe de départ", (id) => {
   const end = play(id, PLANS.depart);
   expect(end.phase).toBe("victoire");
-  expect(end.tick / 30 / 60).toBeLessThan(13);
+  expect(end.tick / 30 / 60).toBeLessThan(14);
 }, 60_000);
 it.each(LEVELS)("niveau %s en Indigeste : gagnable avec une équipe évoluée", (id) => {
   expect(play(`${id}+`, evolved).phase).toBe("victoire");
@@ -17,10 +17,18 @@ it("sans évolution, la même équipe cale sur plusieurs niveaux en Indigeste", 
   const lost = LEVELS.filter((id) => play(`${id}+`, PLANS.complete).phase === "defaite");
   expect(lost.length).toBeGreaterThanOrEqual(3);
 }, 120_000);
-it("les premiers niveaux se gagnent sans Boulon, pas les boss", () => {
-  for (const id of ["1-1", "1-2", "1-3"]) expect(play(id, PLANS.sansBoulon).phase).toBe("victoire");
-  for (const id of ["1-4", "2-4", "3-4"]) expect(play(id, PLANS.quePip).phase).toBe("defaite");
+it.each(LEVELS)("niveau %s : gagnable sans Boulon, avec des monstres capturés ou une équipe variée", (id) => {
+  for (const plan of [PLANS.histoire, PLANS.sansProduction]) expect(play(id, plan).phase).toBe("victoire");
 }, 60_000);
+it("Boulon aide encore l'équipe de départ, mais un ou deux personnages ne suffisent pas à tout gagner", () => {
+  const won = (plan: Parameters<typeof play>[1]) => LEVELS.filter((id) => play(id, plan).phase === "victoire").length;
+  expect(won(PLANS.quePip)).toBeLessThanOrEqual(15);
+  expect(won(PLANS.sansBoulon)).toBeLessThanOrEqual(15);
+  for (const id of ["1-1", "1-2", "1-3", "1-4"]) expect(play(id, PLANS.sansBoulon).phase).toBe("victoire");
+}, 120_000);
+it("en Indigeste, une équipe évoluée sans Boulon gagne plus d'un niveau sur deux", () => {
+  expect(LEVELS.filter((id) => play(`${id}+`, { ...PLANS.sansProduction, path: 1 }).phase === "victoire").length).toBeGreaterThan(LEVELS.length / 2);
+}, 120_000);
 it("l'épreuve se gagne avec une équipe complète, évoluée ou non, mais pas avec un seul personnage", () => {
   for (const { id } of CATALOG.trials) {
     expect(play(id, PLANS.complete).phase).toBe("victoire");

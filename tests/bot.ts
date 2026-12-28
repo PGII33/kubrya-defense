@@ -101,6 +101,10 @@ export const PLANS = {
   sansBoulon: { order: ["pip", "pip", "mousso", "pip", "mousso", "pip", "pip", "mousso", "pip", "pip", "mousso"], towers: 13 },
   /** Équipe de départ, Boulon posé tôt. */
   depart: { order: ["pip", "boulon", "pip", "boulon", "mousso", "boulon", "pip", "mousso", "pip", "pip", "mousso", "pip"], towers: 12 },
+  /** Seulement des monstres capturés, avec Pip. */
+  histoire: { order: ["pip", "theiere", "theiere", "chaussette", "cocotte", "grillepain", "theiere", "cocotte"], towers: 11 },
+  /** Dégâts variés, sans personne pour produire des Gravats. */
+  sansProduction: { order: ["pip", "pip", "theiere", "cigale", "theiere", "mini-machoire", "theiere", "cigale", "mini-machoire", "theiere", "cigale"], towers: 11 },
   /** Personnages de l'Histoire et de l'Invocation, à poser évolués ou non. */
   complete: { order: ["pip", "pip", "boulon", "theiere", "boulon", "boulon", "mini-machoire", "cigale", "theiere", "mini-machoire", "theiere", "cigale"], towers: 11 },
 } satisfies Record<string, Plan>;

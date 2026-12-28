@@ -222,8 +222,9 @@ function react({ state, content }: Match, events: GameEvent[]) {
     }
     else if (event.type === "fuite") hud.hurt();
     else if (event.type === "vague") {
-      const bonus = event.bonus ? ` (+${event.bonus} Gravats)` : "";
-      hud.toast(`Vague ${event.wave}${bonus}`, 1600);
+      const gain = event.bonus + event.income;
+      const special = CATALOG.specials.find((s) => s.id === content.waves[event.wave - 1]!.special);
+      hud.toast(`${special ? `${special.name} !` : `Vague ${event.wave}`}${gain ? ` (+${gain} Gravats)` : ""}`, special ? 2400 : 1600);
     }
   }
 }

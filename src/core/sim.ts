@@ -1,7 +1,7 @@
 import { nearestDistance, pathLength, pointAt } from "./path";
 import { RELIC } from "./relics";
 import { nextRandom } from "./rng";
-import { natureMultiplier, POWER, type Nature } from "./rules";
+import { natureMultiplier, POWER, waveIncome, type Nature } from "./rules";
 import type { AttackKind, Command, Content, Enemy, EnemyDef, GameState, PathIndex, PowerDef, Projectile, RelicId, TeamMember, Tower, TowerDef, TowerLevel } from "./types";
 
 export const TICKS_PER_SECOND = 30;
@@ -212,15 +212,16 @@ function run(content: Content, state: GameState, command: Command) {
 function launch(content: Content, state: GameState) {
   const bonus = earlyBonus(content, state);
   const wave = content.waves[state.wave]!;
-  state.gravats += bonus;
   state.wave++;
+  const income = waveIncome(state.wave);
+  state.gravats += bonus + income;
   state.phase = "vague";
   state.prepTicks = 0;
   for (const group of wave.groups)
     for (let i = 0; i < group.count; i++)
       state.spawnQueue.push({ at: state.tick + ticks(group.delay + i * group.interval), enemy: group.enemy, hp: wave.hp });
   state.spawnQueue.sort((a, b) => a.at - b.at);
-  state.events.push({ type: "vague", wave: state.wave, bonus });
+  state.events.push({ type: "vague", wave: state.wave, bonus, income });
 }
 
 function addEnemy(content: Content, state: GameState, type: string, hpScale: number, dist: number) {

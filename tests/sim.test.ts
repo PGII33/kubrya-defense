@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG, contentOf } from "../src/content";
 import { applyCommands, auraOn, createGame, earlyBonus, enemyPosition, linkedTo, powerCost, powerOf, rangeOf, step, TICKS_PER_SECOND } from "../src/core/sim";
-import { RARITIES } from "../src/core/rules";
+import { RARITIES, waveIncome } from "../src/core/rules";
 import type { Command, Enemy, GameState } from "../src/core/types";
 import { decide, PLANS } from "./bot";
 
@@ -269,14 +269,14 @@ describe("déroulé", () => {
     expect(advance(game(), 60).wave).toBe(0);
     const between: GameState = { ...game(), wave: 1, prepTicks: 12 * TICKS_PER_SECOND };
     expect(earlyBonus(CONTENT, between)).toBe(24);
-    expect(advance(between, 13)).toMatchObject({ wave: 2, gravats: between.gravats });
+    expect(advance(between, 13)).toMatchObject({ wave: 2, gravats: between.gravats + waveIncome(2) });
   });
   it("en automatique, la suivante part après une seconde, bonus compris, mais jamais la première", () => {
     const start = applyCommands(CONTENT, game(), [{ type: "auto", on: true }]);
     expect(advance(start, 60).wave).toBe(0);
     const between: GameState = { ...start, wave: 1, prepTicks: 12 * TICKS_PER_SECOND };
     expect(advance(between, 0.9).wave).toBe(1);
-    expect(advance(between, 1.1)).toMatchObject({ wave: 2, gravats: between.gravats + 22 });
+    expect(advance(between, 1.1)).toMatchObject({ wave: 2, gravats: between.gravats + 22 + waveIncome(2) });
     expect(advance(applyCommands(CONTENT, between, [{ type: "auto", on: false }]), 5).wave).toBe(1);
   });
   it("sans défense, le Noyau tombe et la partie se fige", () => {

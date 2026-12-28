@@ -7,6 +7,13 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
+## 0.9.0 (28 décembre 2026)
+- Chaque vague lancée rapporte des Gravats, de plus en plus. Boulon en produit deux fois moins : utile, mais plus obligatoire.
+- Vagues spéciales : cuirassée, ruée, savonneuse et trempée. Annoncées avant de partir, un anneau de couleur sous chaque ennemi, 25 % de Gravats en plus par ennemi.
+- « À prévoir », dans la fiche d'un niveau et du défi du jour : les dangers, leurs vagues, et qui dans ton équipe sait y répondre.
+- Après « Changer d'équipe », un bouton ramène au niveau.
+- Équilibrage : Pip frappe environ 10 % moins fort à partir du niveau 2 (branche d'origine), dernière vague du 2-3 allégée, défi du jour un peu plus dur.
+
 ## 0.8.1 (28 décembre 2026)
 - Sauvegarde : un code à copier ou un fichier, dans les réglages, pour changer d'appareil. Un aperçu s'affiche avant de remplacer sa progression.
 - Mode infini : une partie quittée se reprend où elle en était, même si le téléphone a fermé le jeu. Bouton « Continuer plus tard » dans la pause.
