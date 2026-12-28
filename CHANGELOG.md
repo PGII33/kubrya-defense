@@ -7,6 +7,15 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
+## 0.10.0 (28 décembre 2026)
+- Trois personnages dans les bannières, chacun avec un effet inédit et son évolution :
+  - Sporette (Sylvemousse, Taillé) laisse des nuages qui blessent à travers les cuirasses.
+  - Bernique (Abyssaires, Taillé) frappe de plus en plus fort la même cible.
+  - Tam Scarabée (Orphéons, Poli) : un coup sur quatre est énorme.
+- Le grand bonus de faction, à 4 membres, devient possible avec Pip pour Sylvemousse, Abyssaires et Orphéons.
+- Nouvelle épreuve après le 5-4 : Mémé Armoire ouvre des portes au milieu du chemin.
+- La battre donne une gardienne (Bibelots, Gravé). Son pouvoir : dix Bibelots sortent du Noyau et remontent le chemin.
+
 ## 0.9.0 (28 décembre 2026)
 - Chaque vague lancée rapporte des Gravats, de plus en plus. Boulon en produit deux fois moins : utile, mais plus obligatoire.
 - Vagues spéciales : cuirassée, ruée, savonneuse et trempée. Annoncées avant de partir, un anneau de couleur sous chaque ennemi, 25 % de Gravats en plus par ennemi.

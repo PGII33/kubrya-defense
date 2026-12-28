@@ -500,6 +500,66 @@
     ]
   },
   {
+    "id": "sporette", "attack": "nuage", "max": null, "groundOnly": true,
+    "tag": "Nuage", "summary": "Laisse sur le chemin un nuage de spores qui blesse tout ce qui le traverse, cuirasse ou pas.",
+    "base": [
+      { "cost": 60, "range": 1.9, "cooldown": 2.6, "damage": 16, "cloud": 0.8, "cloudTime": 4 },
+      { "cost": 55, "range": 2, "cooldown": 2.6, "damage": 28, "cloud": 0.8, "cloudTime": 4 }
+    ],
+    "paths": [
+      { "name": "Vesse-de-loup", "attack": "nuage", "summary": "Des nuages plus larges, qui durent.", "levels": [
+        { "cost": 90, "range": 2.15, "cooldown": 2.4, "damage": 48, "cloud": 0.9, "cloudTime": 4.5 },
+        { "cost": 150, "range": 2.3, "cooldown": 2.4, "damage": 80, "cloud": 0.95, "cloudTime": 4.5 },
+        { "cost": 240, "range": 2.5, "cooldown": 2.3, "damage": 122, "cloud": 1.05, "cloudTime": 5 }
+      ] },
+      { "name": "Rond de sorcière", "attack": "nuage", "summary": "Des spores collantes : elles ralentissent aussi.", "levels": [
+        { "cost": 230, "range": 2.25, "cooldown": 2.3, "damage": 96, "cloud": 1, "cloudTime": 5, "slow": 0.25 },
+        { "cost": 375, "range": 2.4, "cooldown": 2.2, "damage": 166, "cloud": 1.1, "cloudTime": 5, "slow": 0.3 },
+        { "cost": 590, "range": 2.6, "cooldown": 2.1, "damage": 270, "cloud": 1.2, "cloudTime": 5.5, "slow": 0.35 }
+      ] }
+    ]
+  },
+  {
+    "id": "bernique", "attack": "tir", "max": null, "groundOnly": false,
+    "tag": "S'accroche", "summary": "Chaque coup de suite sur la même cible fait plus mal que le précédent.",
+    "base": [
+      { "cost": 60, "range": 2, "cooldown": 0.8, "damage": 9, "grip": 0.15, "gripMax": 6 },
+      { "cost": 55, "range": 2.1, "cooldown": 0.8, "damage": 16, "grip": 0.15, "gripMax": 6 }
+    ],
+    "paths": [
+      { "name": "Ventouse", "attack": "tir", "summary": "Elle serre de plus en plus longtemps.", "levels": [
+        { "cost": 90, "range": 2.2, "cooldown": 0.75, "damage": 24, "grip": 0.15, "gripMax": 8 },
+        { "cost": 155, "range": 2.35, "cooldown": 0.75, "damage": 40, "grip": 0.15, "gripMax": 8 },
+        { "cost": 245, "range": 2.55, "cooldown": 0.7, "damage": 62, "grip": 0.15, "gripMax": 10 }
+      ] },
+      { "name": "Patelle géante", "attack": "tir", "summary": "Change de cible sans perdre tout son élan.", "levels": [
+        { "cost": 230, "range": 2.3, "cooldown": 0.75, "damage": 56, "grip": 0.15, "gripMax": 10, "gripKeep": 0.5 },
+        { "cost": 380, "range": 2.45, "cooldown": 0.7, "damage": 94, "grip": 0.15, "gripMax": 12, "gripKeep": 0.5 },
+        { "cost": 595, "range": 2.65, "cooldown": 0.65, "damage": 150, "grip": 0.15, "gripMax": 14, "gripKeep": 0.6 }
+      ] }
+    ]
+  },
+  {
+    "id": "tam", "attack": "onde", "max": null, "groundOnly": false,
+    "tag": "Un coup sur quatre", "summary": "Trois petits coups, puis un énorme.",
+    "base": [
+      { "cost": 80, "range": 2, "cooldown": 1.2, "damage": 9, "beat": 4, "beatPower": 4 },
+      { "cost": 70, "range": 2.1, "cooldown": 1.2, "damage": 15, "beat": 4, "beatPower": 4 }
+    ],
+    "paths": [
+      { "name": "Tambour-major", "attack": "onde", "summary": "Le quatrième coup s'entend jusqu'au Noyau.", "levels": [
+        { "cost": 120, "range": 2.2, "cooldown": 1.15, "damage": 27, "beat": 4, "beatPower": 4 },
+        { "cost": 195, "range": 2.35, "cooldown": 1.15, "damage": 46, "beat": 4, "beatPower": 4 },
+        { "cost": 300, "range": 2.55, "cooldown": 1.1, "damage": 71, "beat": 4, "beatPower": 4 }
+      ] },
+      { "name": "Tonnerre de scène", "attack": "onde", "summary": "Le quatrième coup fige toute la salle.", "levels": [
+        { "cost": 295, "range": 2.3, "cooldown": 1.1, "damage": 45, "beat": 4, "beatPower": 4, "freeze": 0.7 },
+        { "cost": 480, "range": 2.45, "cooldown": 1.1, "damage": 76, "beat": 4, "beatPower": 4, "freeze": 0.8 },
+        { "cost": 745, "range": 2.7, "cooldown": 1.05, "damage": 124, "beat": 4, "beatPower": 4, "freeze": 1 }
+      ] }
+    ]
+  },
+  {
     "id": "souche", "attack": "onde", "max": 1, "groundOnly": true,
     "tag": "Fige la carte", "summary": "Ses racines frappent et ralentissent tout ce qui marche autour de lui.",
     "power": { "kind": "fige", "name": "Grand ronflement", "time": 4, "mark": 0.25 },
@@ -544,6 +604,22 @@
         { "cost": 235, "range": 2.9, "cooldown": 2.1, "damage": 95 },
         { "cost": 360, "range": 3.1, "cooldown": 2, "damage": 152 },
         { "cost": 540, "range": 3.4, "cooldown": 1.9, "damage": 238 }
+      ] }
+    ]
+  },
+  {
+    "id": "armoire", "attack": "onde", "max": 1, "groundOnly": false,
+    "tag": "Troupe", "summary": "Ses portes claquent sur tout ce qui passe.",
+    "power": { "kind": "troupe", "name": "Grand déballage", "damage": 1.2, "count": 10, "hits": 6 },
+    "base": [
+      { "cost": 155, "range": 2.4, "cooldown": 2, "damage": 42 },
+      { "cost": 130, "range": 2.5, "cooldown": 2, "damage": 74 }
+    ],
+    "paths": [
+      { "name": "Grenier entier", "attack": "onde", "summary": "Des portes toujours plus lourdes.", "levels": [
+        { "cost": 215, "range": 2.65, "cooldown": 1.9, "damage": 130 },
+        { "cost": 330, "range": 2.8, "cooldown": 1.8, "damage": 205 },
+        { "cost": 495, "range": 3, "cooldown": 1.7, "damage": 310 }
       ] }
     ]
   }

@@ -48,6 +48,9 @@ L'évolution débloque la seconde branche d'améliorations (voir `regles.md`). L
 | Petit Œil | Morceaux | Poli | Regard perçant : fragilise une cible | Mauvais œil : fragilise la zone |
 | Petite Main | Morceaux | Poli | Chapardeuse : vole des Gravats | Grande claque : frappe et vole en zone |
 | Diva Cigale | Orphéons | Gravé | Soprano : cri immense | Grand opéra : cri qui fige |
+| Sporette | Sylvemousse | Taillé | Vesse-de-loup : nuage de spores | Rond de sorcière : nuage qui ralentit |
+| Bernique | Abyssaires | Taillé | Ventouse : de plus en plus fort sur la même cible | Patelle géante : garde son élan en changeant de cible |
+| Tam Scarabée | Orphéons | Poli | Tambour-major : un coup énorme sur quatre | Tonnerre de scène : ce coup fige aussi |
 | Mousso | Sylvemousse | Taillé | Caillou mousse : ralentit | Mont Mousso : spores empoisonnées |
 | Coucou | Rouagiers | Taillé | Pendule : tir très rapide | Grande sonnerie : frappe tout autour |
 | Maestro Grillon | Orphéons | Poli | Violoniste : accélère les tours | Soliste de minuit : augmente aussi leurs dégâts |
@@ -61,6 +64,7 @@ Les **gardiens** ont une rareté comme les autres, mais pas d'évolution :
 |---|---|---|---|
 | Papi Souche | Sylvemousse | Poli | Grand ronflement : fige le sol |
 | Capitaine Scaphandre | Abyssaires | Gravé | Marée haute : repousse tout |
+| Mémé Armoire | Bibelots | Gravé | Grand déballage : dix Bibelots remontent le chemin |
 | Maître Bourdon | Orphéons | Runique | Crescendo : accélère toutes les tours |
 
 Les rangs affichés sur les planches de `references/` datent d'avant cette échelle : ce tableau fait foi.

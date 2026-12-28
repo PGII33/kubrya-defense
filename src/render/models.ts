@@ -407,6 +407,48 @@ const BOURDON: VoxelBox[] = [
   [-8, -7, 8, 9, 1, 6, "#33283a"], [7, 8, 8, 9, 1, 6, "#33283a"], [-7, -7, 9, 9, 7, 10, "#b9783a"], [7, 7, 9, 9, 7, 10, "#b9783a"], ...ball(-7, 9, 11, 1.2, 1.2, 1.2, "#fff6df"), ...ball(7, 9, 11, 1.2, 1.2, 1.2, "#fff6df"),
 ];
 /** Vague qui parcourt le chemin. */
+/** Une vesse-de-loup en robe de lamelles, qui fume un peu. */
+const SPORETTE: VoxelBox[] = [
+  [-3, -2, 0, 1, -1, 2, "#8a6a48"], [2, 3, 0, 1, -1, 2, "#8a6a48"],
+  ...ball(0, 5, 0, 3.6, 4.4, 3.4, "#f4e4c1"), [-5, -4, 4, 6, 0, 1, "#f4e4c1"], [4, 5, 4, 6, 0, 1, "#f4e4c1"],
+  ...disc(9, 4.6, "#c98a5a"), ...disc(10, 6.8, "#d99a3f"), ...ball(0, 11, 0, 7, 4.4, 7, "#efb64a").filter(([, , y]) => y >= 11),
+  [-4, -3, 13, 13, 4, 4, "#fff6df"], [2, 4, 12, 12, 6, 6, "#fff6df"], [-1, 0, 15, 15, 1, 2, "#fff6df"], [5, 6, 12, 12, -1, 1, "#fff6df"], [-6, -6, 12, 12, -2, 0, "#fff6df"],
+  [-2, -2, 6, 7, 4, 4, "#29213c"], [2, 2, 6, 7, 4, 4, "#29213c"], [-3, -3, 5, 5, 3, 3, "#ff9db0"], [3, 3, 5, 5, 3, 3, "#ff9db0"], [0, 0, 4, 4, 4, 4, "#a63d5e"],
+  [-1, 1, 15, 16, -2, 0, "#b9783a"], [0, 0, 18, 18, 0, 0, "#c8e08a"], [2, 2, 20, 20, -1, -1, "#c8e08a"], [-2, -2, 19, 19, 1, 1, "#e4f2b0"],
+];
+/** Un cône rayé posé sur un pied charnu, avec deux yeux très décidés. */
+const BERNIQUE: VoxelBox[] = [
+  ...disc(0, 6.4, "#e8a08a"), ...disc(1, 6.8, "#d98a78"), ...disc(2, 5.6, "#29213c"),
+  ...[0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap((i): VoxelBox[] => disc(5 + i, 7.6 - i * 0.78, ["#4f8f9c", "#e9e2cf", "#3b7482"][i % 3]!, -i * 0.12)),
+  [-3, -2, 2, 4, 6, 6, "#ffffff"], [2, 3, 2, 4, 6, 6, "#ffffff"], [-2, -2, 2, 3, 7, 7, "#29213c"], [2, 2, 2, 3, 7, 7, "#29213c"],
+  [-4, -2, 5, 5, 7, 7, "#29213c"], [2, 4, 5, 5, 7, 7, "#29213c"], [-1, 1, 1, 1, 7, 7, "#a63d5e"],
+  [-6, -5, 7, 8, 3, 4, "#ff8268"], [5, 5, 9, 9, 2, 3, "#ff8268"], [0, 0, 14, 14, -1, -1, "#ffd24d"],
+];
+/** Un scarabée à corne derrière son tambour. */
+const TAM: VoxelBox[] = [
+  [-4, -3, 0, 2, -1, 1, "#23354a"], [3, 4, 0, 2, -1, 1, "#23354a"],
+  ...ball(0, 7, -1, 5.4, 5.4, 4, "#2f8f86"), [0, 0, 3, 12, -5, -4, "#1f6a66"], ...ball(0, 7, 1.6, 4, 4.2, 2.4, "#23354a"),
+  ...ball(0, 14, 0, 4, 3, 3.6, "#2c4a63"), [-2, -2, 14, 15, 4, 4, "#ffe27a"], [2, 2, 14, 15, 4, 4, "#ffe27a"], [-1, 1, 12, 12, 4, 4, "#fff3d2"],
+  [0, 0, 16, 17, 3, 4, "#d9a441"], [0, 0, 18, 19, 4, 5, "#d9a441"], [-1, -1, 20, 21, 5, 5, "#efbf46"], [1, 1, 20, 21, 5, 5, "#efbf46"],
+  // Le tambour et ses baguettes.
+  ...[2, 3, 4, 5, 6, 7].flatMap((y): VoxelBox[] => ball(0, y, 7, 4.4, 0.6, 3.2, y === 2 || y === 7 ? "#efbf46" : y % 2 ? "#c43c5e" : "#a3304f")), ...ball(0, 8, 7, 4, 0.6, 2.8, "#fff6df"),
+  [-7, -6, 8, 10, 0, 3, "#2c4a63"], [6, 7, 8, 10, 0, 3, "#2c4a63"], [-6, -6, 10, 10, 4, 7, "#8a5a38"], [6, 6, 12, 12, 4, 6, "#8a5a38"], [-6, -5, 10, 11, 8, 8, "#fff3d2"], [5, 6, 12, 13, 7, 7, "#fff3d2"],
+];
+/** Une armoire à chignon : les portes entrouvertes, et des affaires qui dépassent. */
+const ARMOIRE: VoxelBox[] = [
+  [-6, -4, 0, 1, -3, -1, "#4b2f22"], [4, 6, 0, 1, -3, -1, "#4b2f22"], [-6, -4, 0, 1, 1, 3, "#4b2f22"], [4, 6, 0, 1, 1, 3, "#4b2f22"],
+  [-7, 7, 2, 18, -4, 3, "#8a5636"], [-7, 7, 2, 3, 4, 4, "#6b4029"], [-7, 7, 18, 19, -4, 4, "#6b4029"], [-8, 8, 20, 20, -5, 5, "#a86c45"],
+  [-6, -1, 5, 16, 4, 4, "#a86c45"], [1, 6, 5, 16, 4, 4, "#a86c45"], [0, 0, 4, 17, 4, 4, "#1f1720"], [-5, -2, 6, 8, 5, 5, "#8a5636"], [2, 5, 6, 8, 5, 5, "#8a5636"],
+  [-1, -1, 9, 10, 5, 5, "#ffd24d"], [1, 1, 9, 10, 5, 5, "#ffd24d"],
+  // Le visage : des lunettes rondes et une petite bouche pincée.
+  [-5, -2, 11, 14, 5, 5, "#ffd24d"], [2, 5, 11, 14, 5, 5, "#ffd24d"], [-4, -3, 12, 13, 6, 6, "#fff6df"], [3, 4, 12, 13, 6, 6, "#fff6df"], [-3, -3, 12, 12, 7, 7, "#29213c"], [3, 3, 12, 12, 7, 7, "#29213c"], [-1, 1, 13, 13, 5, 5, "#ffd24d"],
+  // Le chignon, le châle, et une chaussette coincée dans la porte.
+  ...ball(0, 22.5, 0, 4.4, 2.4, 3.8, "#d5d9e2"), ...ball(0, 26, -0.5, 2.4, 2, 2.4, "#eceff5"), [-5, 5, 25, 25, 2, 2, "#c43c5e"],
+  [-8, -8, 12, 17, -4, 4, "#7a57ad"], [8, 8, 12, 17, -4, 4, "#7a57ad"], [-8, -8, 10, 11, -2, 2, "#ffd24d"], [8, 8, 10, 11, -2, 2, "#ffd24d"],
+  [0, 1, 2, 5, 5, 6, "#f5f2ea"], [0, 1, 1, 2, 7, 7, "#ec5b4c"],
+];
+/** Porte dressée au milieu du chemin. */
+const PORTE: VoxelBox[] = [[-6, -5, 0, 17, -1, 1, "#6b4029"], [5, 6, 0, 17, -1, 1, "#6b4029"], [-6, 6, 18, 19, -1, 1, "#a86c45"], [-4, 4, 0, 17, -1, -1, "#1f1720"], [-10, -7, 1, 16, 1, 1, "#a86c45"], [-9, -8, 8, 9, 2, 2, "#ffd24d"], [7, 10, 1, 16, 1, 1, "#a86c45"], [8, 9, 8, 9, 2, 2, "#ffd24d"]];
 const VAGUE: VoxelBox[] = [
   [-7, 7, 0, 2, -4, 2, "#2f8fb8"], [-7, 7, 3, 5, -3, 1, "#3fa9d0"], [-6, 6, 6, 8, -1, 2, "#5fc4e4"], [-6, 6, 9, 10, 1, 4, "#8fe0f2"], [-5, 5, 10, 11, 3, 5, "#ffffff"], [-4, 4, 8, 9, 5, 6, "#ffffff"],
   [-7, -5, 1, 1, 3, 3, "#ffffff"], [-1, 2, 1, 1, 3, 3, "#ffffff"], [5, 6, 1, 1, 3, 3, "#ffffff"],
@@ -442,11 +484,24 @@ const RELIQUES: Record<string, VoxelBox[]> = {
   pansement: [...[-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6].map((i): VoxelBox => [i - 1, i + 1, i + 6, i + 8, 0, 1, Math.abs(i) < 3 ? "#f7ddb8" : "#e8b48c"]), [-1, -1, 7, 7, 2, 2, "#b9783a"], [1, 1, 7, 7, 2, 2, "#b9783a"], [0, 0, 8, 8, 2, 2, "#b9783a"], [0, 0, 6, 6, 2, 2, "#b9783a"]],
 };
 
+const SPORETTE_2 = evolved(SPORETTE, { "#efb64a": "#5b3a8f", "#d99a3f": "#45296f", "#fff6df": "#7ffbe6", "#c98a5a": "#7ffbe6", "#b9783a": "#33205a", "#c8e08a": "#7ffbe6", "#e4f2b0": "#c9b8ff" }, [
+  // Ses petites sœurs, en rond autour d'elle.
+  ...[[-7, 4], [7, 4], [-7, -4], [7, -4], [0, -7]].flatMap(([x, z]): VoxelBox[] => [[x!, x!, 0, 2, z!, z!, "#f4e4c1"], [x! - 1, x! + 1, 3, 3, z! - 1, z! + 1, "#7a57ad"], [x!, x!, 4, 4, z!, z!, "#7ffbe6"]]),
+]);
+const BERNIQUE_2 = evolved(BERNIQUE, { "#4f8f9c": "#6b3f8c", "#e9e2cf": "#ffd24d", "#3b7482": "#4a2f63", "#d98a78": "#c43c5e", "#e8a08a": "#e0708a" }, [
+  // Une couronne de corail et un petit phare.
+  ...[-6, -3, 3, 6].map((x): VoxelBox => [x, x, 6, 9, 5, 5, "#ff8268"]), [-1, 1, 14, 15, -2, 0, "#fff3d2"], [-1, 1, 16, 16, -2, 0, "#ff8268"], [0, 0, 17, 18, -1, -1, "#7ffbe6"],
+]);
+const TAM_2 = evolved(TAM, { "#2f8f86": "#4a2f83", "#1f6a66": "#33205a", "#c43c5e": "#2b3258", "#a3304f": "#3b4472", "#ffe27a": "#7ffbe6" }, [
+  // Des éclairs dans le dos.
+  ...[-6, 6].flatMap((x): VoxelBox[] => [[x, x, 12, 14, -3, -3, "#ffd24d"], [x + Math.sign(x), x + Math.sign(x), 14, 17, -3, -3, "#ffd24d"], [x + 2 * Math.sign(x), x + 2 * Math.sign(x), 17, 19, -3, -3, "#fff3d2"]]),
+]);
 const SIZES: [string, VoxelBox[], VoxelBox[], number][] = [
   ["pip", PIP, PIP_2, 0.055], ["mousso", MOUSSO, MOUSSO_2, 0.056], ["boulon", BOULON, BOULON_2, 0.052], ["theiere", THEIERE, THEIERE_2, 0.055],
   ["chaussette", CHAUSSETTE, CHAUSSETTE_2, 0.05], ["parapluie", PARAPLUIE, PARAPLUIE_2, 0.052], ["chandelle", CHANDELLE, CHANDELLE_2, 0.05],
   ["coucou", COUCOU, COUCOU_2, 0.052], ["maestro", MAESTRO, MAESTRO_2, 0.052], ["minuit", MINUIT, MINUIT_2, 0.05], ["nilo", NILO, NILO_2, 0.054],
   ["bocal", BOCAL, BOCAL_2, 0.05], ["botte", BOTTE, BOTTE_2, 0.05], ["loupiote", LOUPIOTE, LOUPIOTE_2, 0.052], ["ronce", RONCE, RONCE_2, 0.05], ["cigale", CIGALE, CIGALE_2, 0.05],
+  ["sporette", SPORETTE, SPORETTE_2, 0.05], ["bernique", BERNIQUE, BERNIQUE_2, 0.054], ["tam", TAM, TAM_2, 0.05],
   ["grillepain", GRILLEPAIN, GRILLEPAIN_2, 0.052], ["cocotte", COCOTTE, COCOTTE_2, 0.05], ["ourson", OURSON, OURSON_2, 0.05], ["boule", BOULE, BOULE_2, 0.052],
   ["mini-langue", PETITE_LANGUE, PETITE_LANGUE_2, 0.054], ["mini-nez", PETIT_NEZ, PETIT_NEZ_2, 0.052],
   ["mini-machoire", PETITE_MACHOIRE, PETITE_MACHOIRE_2, 0.052], ["mini-oeil", PETIT_OEIL, PETIT_OEIL_2, 0.054], ["mini-main", PETITE_MAIN, PETITE_MAIN_2, 0.046],
@@ -466,6 +521,9 @@ export const MODELS: Record<string, VoxelModel> = {
   scaphandre: bakeModel(SCAPHANDRE, 0.052),
   bourdon: bakeModel(BOURDON, 0.05),
   capitaine: bakeModel(SCAPHANDRE, 0.078),
+  armoire: bakeModel(ARMOIRE, 0.045),
+  "grande-armoire": bakeModel(ARMOIRE, 0.07),
+  porte: bakeModel(PORTE, 0.055),
   vague: bakeModel(VAGUE, 0.06),
   racine: bakeModel(RACINE, 0.058),
   note: bakeModel(NOTE, 0.045),

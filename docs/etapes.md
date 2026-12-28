@@ -10,6 +10,7 @@
    Complétée en 0.8.0 : défi du jour, attaques reconnaissables, musique.
    Complétée en 0.8.1 : copie de la sauvegarde, reprise du mode infini.
    Complétée en 0.9.0 : revenu de vague, vagues spéciales, dangers à prévoir.
+   Complétée en 0.10.0 : trois personnages au gacha, bonus de faction à 4 pour tous, épreuve de Mémé Armoire.
 3. **Coop** de 2 à 4 joueurs : serveur Node.js, reconnexion. Colyseus ou simple envoi des commandes : à décider avant de commencer.
 4. **Comptes** : PostgreSQL, progression et tirages vérifiés par le serveur, reprise de la sauvegarde locale.
 5. **Contenu** : trois thèmes jusqu'à la fin de l'Histoire, autres personnages et gardiens, équilibrage.
@@ -47,7 +48,7 @@ Ordre validé par Micky le 28 décembre 2026, coop après la fin de l'Histoire. 
 |---|---|
 | 0.8.1 | Fait. **Sauvegarde** : export et import, alerte si l'enregistrement échoue, reprise d'une partie infinie |
 | 0.9.0 | Fait. **Équilibre** : revenu de base par vague et Boulon moins indispensable, menaces visibles avant la partie, vagues spéciales |
-| 0.10.0 | **Factions complètes** : 3 personnages au gacha, épreuve de Mémé Armoire |
+| 0.10.0 | Fait. **Factions complètes** : 3 personnages au gacha, épreuve de Mémé Armoire |
 | — | Essai avec 3 ou 4 amis, puis corrections |
 | 0.11.0 | **Classement** du défi du jour entre amis, puis **duel** |
 | 0.12.0 | **Thème 6**, 2 personnages au gacha |
@@ -69,8 +70,8 @@ L'Histoire passe de 20 à 32 niveaux.
 L'Oreille et le Pied deviennent jouables, comme les autres boss. Le 8-4 se termine par une vraie fin : le monde est recollé.
 
 ### Personnages du gacha
-Aujourd'hui, le bonus de faction à 4 est **impossible** pour Sylvemousse, Abyssaires et Orphéons : 2 membres chacune, 3 avec Pip.
-La 0.10.0 le rend possible avec Pip, les versions suivantes sans lui. Neuf personnages en tout, chacun avec un effet qui n'existe pas encore et une seconde branche.
+Avant la 0.10.0, le bonus de faction à 4 était **impossible** pour Sylvemousse, Abyssaires et Orphéons : 2 membres chacune, 3 avec Pip.
+Il est maintenant possible avec Pip, et le sera sans lui avec les versions suivantes. Neuf personnages en tout, chacun avec un effet qui n'existe pas encore et une seconde branche.
 
 | Version | Personnage | Faction | Rang | Effet |
 |---|---|---|---|---|
