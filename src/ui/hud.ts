@@ -1,4 +1,4 @@
-import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, earlyBonus, isOver, levelOf, levelsOf, linkedTo, sellValue, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
+import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, earlyBonus, guardianOf, isGuardian, isOver, levelOf, levelsOf, linkedTo, POWER_COST, sellValue, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
 import { AURA, statsOf } from "./labels";
 import type { Command, Content, GameState, PathIndex, TargetMode, Tower, TowerLevel } from "../core/types";
 
@@ -10,6 +10,8 @@ export interface HudActions {
   preview(range: number | null): void;
   /** Mode infini : rouvre le choix du prochain thème. */
   choose(): void;
+  /** Le bouton du pouvoir vient d'apparaître ou de disparaître : la carte doit lui laisser la place. */
+  resized(): void;
 }
 const TARGETS: [TargetMode, string][] = [["premier", "Premier"], ["solide", "Plus solide"], ["proche", "Plus proche"]];
 /** Après l'arrivée du choix de branche, on ignore un instant les appuis lancés pour le bouton précédent. */
@@ -22,6 +24,7 @@ const PLAY = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 1l12 8-12 
 export class Hud {
   private top = document.querySelector<HTMLElement>("#top")!;
   private panel = document.querySelector<HTMLElement>("#panel")!;
+  private power = document.querySelector<HTMLElement>("#power")!;
   private toastBox = document.querySelector<HTMLElement>("#toast")!;
   private key = "";
   private toastTimer = 0;
@@ -40,7 +43,7 @@ export class Hud {
       <div class="spacer"></div>
       <button class="btn" data-do="speed" aria-label="Vitesse">x1</button>
       <button class="btn" data-do="pause" aria-label="Pause">${PAUSE}</button>`;
-    for (const root of [this.top, this.panel]) root.addEventListener("click", (event) => this.click(event));
+    for (const root of [this.top, this.panel, this.power]) root.addEventListener("click", (event) => this.click(event));
     this.panel.addEventListener("pointerover", (event) => {
       const card = (event.target as Element).closest<HTMLElement>("[data-tower]");
       if (card && event.pointerType === "mouse") actions.preview(this.content.towers[card.dataset.tower!]!.base[0]!.range);
@@ -52,6 +55,7 @@ export class Hud {
   load(content: Content) {
     this.content = content;
     this.key = "";
+    this.power.hidden = true;
     this.toastBox.classList.remove("on");
   }
 
@@ -72,6 +76,7 @@ export class Hud {
     else if (action === "speed") this.actions.toggleSpeed();
     else if (action === "close") this.actions.close();
     else if (action === "choose") this.actions.choose();
+    else if (action === "power") this.actions.send({ type: "pouvoir" });
     else if (action === "launch") this.actions.send({ type: "lancerVague" });
     else if (action === "auto") {
       this.actions.send({ type: "auto", on: !this.state.auto });
@@ -113,6 +118,7 @@ export class Hud {
     }
     rate.setAttribute("aria-pressed", String(speed > 1));
 
+    this.gauge();
     const tower = slot === null ? undefined : state.towers.find((t) => t.slot === slot);
     const key = slot === null ? `vague ${state.wave} ${state.phase === "choix"}` : tower ? `tour ${tower.id} ${tower.level} ${tower.target} ${this.auraKey(tower)}` : `slot ${slot}`;
     if (key !== this.key) {
@@ -120,10 +126,30 @@ export class Hud {
       const upgraded = tower && this.key.startsWith(`tour ${tower.id} ${tower.level - 1} `);
       this.key = key;
       this.sellAt = -Infinity;
-      if (upgraded && tower.level + 1 === BRANCH_LEVEL) this.choiceAt = performance.now();
+      if (upgraded && tower.level + 1 === BRANCH_LEVEL && !isGuardian(this.content.towers[tower.type]!)) this.choiceAt = performance.now();
       this.panel.innerHTML = slot === null ? this.waveHtml() : tower ? this.towerHtml(tower) : this.slotHtml(slot);
     }
     this.refresh(slot, tower);
+  }
+
+  /** Bouton du pouvoir, toujours visible une fois le gardien posé. */
+  private gauge() {
+    const { content, state, power } = this;
+    const tower = guardianOf(content, state);
+    if (power.hidden === !!tower) {
+      power.hidden = !tower;
+      if (tower) power.innerHTML = `<img src="${this.faces[tower.type]}" alt="" /><span><b>${content.towers[tower.type]!.power!.name}</b><small></small><i><u></u></i></span>`;
+      this.actions.resized();
+    }
+    if (!tower) return;
+    const full = state.gauge >= POWER_COST;
+    this.disable(power, !canUsePower(content, state));
+    power.classList.toggle("full", full);
+    power.dataset.why = full ? "Aucun ennemi en vue" : "Vaincs des ennemis pour charger le pouvoir";
+    this.text("small", full ? "Prêt ! Touche pour le lancer" : `${state.gauge} / ${POWER_COST}`, power);
+    const width = `${Math.round((state.gauge / POWER_COST) * 100)}%`;
+    const bar = power.querySelector<HTMLElement>("u")!;
+    if (bar.style.width !== width) bar.style.width = width;
   }
 
   private text(selector: string, value: string, root: HTMLElement = this.top) {
@@ -155,10 +181,10 @@ export class Hud {
       card.dataset.why = poor ? "Pas assez de Gravats" : `${def.max} ${def.name} au maximum`;
     }
     if (tower) {
-      const sell = this.panel.querySelector<HTMLElement>('[data-do="sell"]')!;
+      const sell = this.panel.querySelector<HTMLElement>('[data-do="sell"]');
       const sure = performance.now() - this.sellAt <= SELL_CONFIRM;
-      sell.classList.toggle("sure", sure);
-      this.text("b", sure ? "Confirmer" : "Revendre", sell);
+      sell?.classList.toggle("sure", sure);
+      if (sell) this.text("b", sure ? "Confirmer" : "Revendre", sell);
       for (const upgrade of this.panel.querySelectorAll<HTMLElement>('[data-do="upgrade"]')) {
         const path = Number(upgrade.dataset.path) as PathIndex;
         const cost = upgradeCost(content, tower, path);
@@ -186,7 +212,15 @@ export class Hud {
   }
 
   private slotHtml(slot: number): string {
-    return `<div class="cards" style="--n:${this.state.team.length}">${this.state.team.map(({ id, evolved }) => {
+    const { towers, map } = this.content;
+    const onPedestal = slot === map.pedestal;
+    const team = this.state.team.filter(({ id }) => isGuardian(towers[id]!) === onPedestal);
+    if (onPedestal) {
+      const def = team[0] && towers[team[0].id]!;
+      if (!def) return `<h2>Le socle du gardien</h2><p>Il attend un gardien : une tour unique, avec un pouvoir qui touche toute la carte. Le premier rejoint ton équipe quand tu gagnes le niveau 2-4.</p>`;
+      return `<button class="card guardian" data-do="place" data-slot="${slot}" data-tower="${def.id}"><img src="${this.faces[def.id]}" alt="" /><b>${def.name}</b><span>${def.power!.name} : ${def.power!.summary}</span><em class="price">${def.base[0]!.cost}</em></button>`;
+    }
+    return `<div class="cards" style="--n:${team.length}">${team.map(({ id, evolved }) => {
       const def = this.content.towers[id]!;
       return `<button class="card" data-do="place" data-slot="${slot}" data-tower="${id}" title="${def.summary}">
         <img src="${this.faces[evolved ? `${id}-2` : id]}" alt="" /><b>${def.short}</b><span>${def.tag}</span><em class="price">${def.base[0]!.cost}</em>
@@ -224,7 +258,7 @@ export class Hud {
   private towerHtml(tower: Tower): string {
     const def = this.content.towers[tower.type]!;
     const branched = tower.level >= BRANCH_LEVEL;
-    const choosing = tower.level + 1 === BRANCH_LEVEL;
+    const choosing = tower.level + 1 === BRANCH_LEVEL && !def.power;
     const branch = def.paths[tower.path]!;
     const attack = attackOf(this.content, tower);
     const aura = auraOn(this.content, this.state, tower);
@@ -242,7 +276,8 @@ export class Hud {
       `<button data-do="target" data-id="${tower.id}" data-target="${mode}" aria-pressed="${tower.target === mode}">${label}</button>`).join("")}</div>`;
     const upgrade = (path: PathIndex, label: string, detail: string) =>
       `<button class="btn up" data-do="upgrade" data-id="${tower.id}" data-path="${path}">${label}${detail ? `<small>${detail}</small>` : ""}</button>`;
-    const sell = `<button class="btn sell" data-do="sell" data-id="${tower.id}"><b>Revendre</b><small>+${sellValue(this.content, tower)}</small></button>`;
+    // Un gardien ne se pose qu'une fois : il ne se revend pas.
+    const sell = def.power ? "" : `<button class="btn sell" data-do="sell" data-id="${tower.id}"><b>Revendre</b><small>+${sellValue(this.content, tower)}</small></button>`;
     const head = `<div class="row"><img class="face" src="${this.faces[branched && tower.path === 1 ? `${def.id}-2` : def.id]}" alt="" />
         <div class="grow"><h2>${branched ? branch.name : def.short}<span class="levels" role="img" aria-label="Niveau ${tower.level + 1} sur 5">${pips}</span></h2><p class="stats">${stats}</p></div>
         ${sell}<button class="btn close" data-do="close" aria-label="Fermer">✕</button></div>${this.auraHtml(tower)}`;

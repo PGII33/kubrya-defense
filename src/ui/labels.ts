@@ -3,13 +3,13 @@ import { BEATS, type Faction, type Nature, type Rarity, type Role } from "../cor
 import type { AuraKind } from "../core/sim";
 import type { AttackKind, Source, TowerLevel } from "../core/types";
 
-export const RARITY: Record<Rarity, string> = { brut: "Brut", taille: "Taillé", poli: "Poli", grave: "Gravé", runique: "Runique", primordial: "Primordial" };
+export const RARITY: Record<Rarity, string> = { brut: "Brut", taille: "Taillé", poli: "Poli", grave: "Gravé", runique: "Runique" };
 export const NATURE: Record<Nature, string> = { vif: "Vif", dense: "Dense", creux: "Creux" };
 export const ROLE: Record<Role, string> = { degats: "Dégâts", controle: "Contrôle", soutien: "Soutien", economie: "Économie" };
 export const FACTION: Record<Faction, string> = {
   sylvemousse: "Sylvemousse", rouagiers: "Rouagiers", abyssaires: "Abyssaires", orpheons: "Orphéons", bibelots: "Bibelots", gloutombre: "Morceaux", "sans-monde": "Sans-Monde",
 };
-const SOURCE: Record<Source, string> = { depart: "Départ", histoire: "Histoire", gacha: "Gacha" };
+const SOURCE: Record<Source, string> = { depart: "Départ", histoire: "Histoire", gacha: "Gacha", epreuve: "Épreuve" };
 export const hint = (sources: Source[]): string => sources.map((s) => SOURCE[s]).join(", ");
 export const strongAgainst = (nature: Nature): string => `${NATURE[nature]}, fort contre ${NATURE[BEATS[nature]]}`;
 

@@ -1,12 +1,12 @@
 import {
-  canEvolve, COPIES_TO_EVOLVE, ENDLESS_PAY, evolve, EVOLVE_COLLE, gachaRates, isUnlocked, PITY, pull, PULL_COST, TEAM_SIZE, toggleTeam, type Gain, type Profile,
+  canEvolve, COPIES_TO_EVOLVE, ENDLESS_PAY, evolve, EVOLVE_COLLE, gachaRates, GUARDIAN_PITY, isUnlocked, membersOf, PITY, pull, PULL_COST, TEAM_SIZE, toggleTeam, type Gain, type Profile,
 } from "../core/profile";
 import { install, installMode } from "../app";
-import { bannerAt } from "../core/banner";
+import { bannerAt, starOf } from "../core/banner";
 import { BLOCK, ENDLESS, ENDLESS_AFTER } from "../core/endless";
 import { factionsOf, FACTION_STEPS } from "../core/factions";
-import { baseId, findLevel, HARD, isHard } from "../core/levels";
-import { levelsOf } from "../core/sim";
+import { baseId, findLevel, HARD, isHard, isTrial } from "../core/levels";
+import { levelsOf, POWER_COST } from "../core/sim";
 import type { Catalog, LevelDef, PathIndex, TowerDef } from "../core/types";
 import { bonusText, FACTION, hint, RARITY, ROLE, statsOf, strongAgainst } from "./labels";
 import { playEvolution, playSummon } from "./ceremony";
@@ -47,7 +47,7 @@ export class Menu {
       if (!node || node.getAttribute("aria-disabled") === "true") return;
       const { go, arg } = node.dataset;
       if (go === "tab") this.open(arg as Tab);
-      else if (go === "level") this.levelSheet(this.catalog.levels.find((l) => l.id === arg)!);
+      else if (go === "level") this.levelSheet(findLevel(this.catalog, arg!)!);
       else if (go === "install") void install().then(() => this.refresh());
       else if (go === "tutorial") this.actions.tutorial();
       else if (go === "endless") this.endlessSheet();
@@ -106,7 +106,7 @@ export class Menu {
       const open = isUnlocked(this.catalog, this.profile, levels[0]!.id);
       return `<section class="theme" style="--sky:linear-gradient(${theme.sky.join(",")});--ground:${theme.card ?? theme.ground[0]};--soil:${theme.soil[0]}">
         <div class="band"><h2>${theme.name}</h2><p>${open ? theme.story : "Bats le boss précédent pour y monter."}</p></div>
-        <ol>${levels.map((level) => this.levelRow(level)).join("")}</ol></section>`;
+        <ol>${[...levels, ...this.catalog.trials.filter((l) => l.theme === theme.id)].map((level) => this.levelRow(level)).join("")}</ol></section>`;
     }).join("")}</div>${this.installHtml()}<p class="version"><button class="btn flat" data-go="tutorial">Revoir le tutoriel</button><br />Version ${__VERSION__}. Ta progression est gardée dans ce navigateur.</p>`;
   }
   private installHtml(): string {
@@ -132,7 +132,7 @@ export class Menu {
         <li>Un monstre capturé toutes les ${ENDLESS_PAY.step} vagues, parmi les thèmes traversés.</li>
         <li><b>Paliers</b> aux vagues 10, 20, 30… : le boss vient avec ses élites. La première fois que tu en bats un : ${ENDLESS_PAY.stepPrismes} Prismes et ${ENDLESS_PAY.stepColle} Colle de plus.</li>
         <li>Tu gardes tout, même si le Noyau tombe.</li></ul>
-      <h2>Ton équipe</h2><div class="team-line">${this.profile.team.map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
+      <h2>Ton équipe</h2><div class="team-line">${membersOf(this.profile).map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
       <div class="two stick"><button class="btn" data-id="team">Changer d'équipe</button><button class="btn go" data-id="play">Jouer</button></div>
       <button class="btn flat" data-id="close">Fermer</button>`, {
       play: () => { closeSheet(); this.actions.play(ENDLESS); },
@@ -146,10 +146,11 @@ export class Menu {
   private levelRow(level: LevelDef): string {
     const open = isUnlocked(this.catalog, this.profile, level.id);
     const best = this.profile.cleared[level.id];
-    const status = !open ? "Verrouillé" : best === undefined ? `${level.waves.length} vagues` : best >= level.map.coreHp ? "Parfait" : `Gagné, Noyau ${best} / ${level.map.coreHp}`;
+    const trial = isTrial(level);
+    const status = !open ? (trial ? `Bats le boss du niveau ${level.after}` : "Verrouillé") : best === undefined ? `${trial ? "Épreuve de gardien, " : ""}${level.waves.length} vagues` : best >= level.map.coreHp ? "Parfait" : `Gagné, Noyau ${best} / ${level.map.coreHp}`;
     const hard = level.id + HARD in this.profile.cleared;
-    return `<li><button class="level${best === undefined ? "" : " won"}" data-go="level" data-arg="${level.id}" aria-disabled="${!open}">
-      <b class="num">${level.id}</b><span class="what"><strong>${level.name}</strong><small>${status}${hard ? ", Indigeste gagné" : ""}</small></span>
+    return `<li><button class="level${best === undefined ? "" : " won"}${trial ? " trial" : ""}" data-go="level" data-arg="${level.id}" aria-disabled="${!open}">
+      <b class="num">${trial ? "★" : level.id}</b><span class="what"><strong>${level.name}</strong><small>${status}${hard ? ", Indigeste gagné" : ""}</small></span>
       <img src="${this.faces[this.catalog.enemies[level.emblem]!.model]}" alt="" class="${open ? "" : "shadow"}" /></button></li>`;
   }
   private levelSheet(level: LevelDef) {
@@ -168,12 +169,14 @@ export class Menu {
       const known = unit && d.id in this.profile.units;
       return `<li>${unit ? `<img src="${this.faces[d.id]}" alt="" class="${known ? "" : "shadow"}" />` : `<i class="glue big"></i>`}<span>${unit ? (known ? unit.short : "???") : "2 Colle"}<small>${sure ? (d.id === level.trophy ? "Assuré" : "Ensuite") : `${Math.round((d.weight / total) * 100)} %`}</small></span></li>`;
     }).join("");
+    const guest = level.gift && !(level.gift in this.profile.units) ? this.catalog.towers[level.gift]! : null;
+    const gift = guest ? `<div class="loot r-runique" style="margin-top:10px"><img src="${this.faces[guest.id]}" alt="" class="shadow" /><div><b>Un gardien</b><span>Il te rejoint à la première victoire.</span></div></div>` : "";
     openSheet(`<h1 id="screen-title">${level.name}</h1><p>${level.story}</p>
-      <div class="segment" role="group" aria-label="Difficulté"><button data-id="normal" aria-pressed="${!hard}">Normal</button><button data-id="hard" aria-pressed="${hard}" aria-disabled="${!hardOpen}">Indigeste</button></div>
-      <p class="note">${hard ? "Ennemis plus solides et élites en renfort. Plus de Gravats au départ, bien plus de Prismes et de Colle. Viens avec des personnages évolués." : hardOpen ? "Indigeste est débloqué : plus dur, mieux payé." : "Gagne ce niveau pour débloquer Indigeste."}</p>
+      ${isTrial(level) ? `<p class="note">Une épreuve : bats le gardien, et il te rejoint.</p>` : `<div class="segment" role="group" aria-label="Difficulté"><button data-id="normal" aria-pressed="${!hard}">Normal</button><button data-id="hard" aria-pressed="${hard}" aria-disabled="${!hardOpen}">Indigeste</button></div>
+      <p class="note">${hard ? "Ennemis plus solides et élites en renfort. Plus de Gravats au départ, bien plus de Prismes et de Colle. Viens avec des personnages évolués." : hardOpen ? "Indigeste est débloqué : plus dur, mieux payé." : "Gagne ce niveau pour débloquer Indigeste."}</p>`}
       <h2>Ennemis</h2><ul class="foe-list">${foes}</ul>
-      <h2>Butin d'une victoire</h2><p class="note">${level.prismes} Prismes et un de ces butins.${level.id in this.profile.cleared ? "" : " Première victoire : 100 Prismes et 1 Colle de plus."}</p><ul class="drops">${drops}</ul>
-      <h2>Ton équipe</h2><div class="team-line">${this.profile.team.map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
+      <h2>Butin d'une victoire</h2><p class="note">${level.prismes} Prismes et un de ces butins.${level.id in this.profile.cleared ? "" : " Première victoire : 100 Prismes et 1 Colle de plus."}</p><ul class="drops">${drops}</ul>${gift}
+      <h2>Ton équipe</h2><div class="team-line">${membersOf(this.profile).map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
       <div class="two stick"><button class="btn" data-id="team">Changer d'équipe</button><button class="btn go" data-id="play">Jouer</button></div>
       <button class="btn flat" data-id="close">Fermer</button>`, {
       play: () => { closeSheet(); this.actions.play(level.id); },
@@ -197,13 +200,16 @@ export class Menu {
       const id = team[i];
       return id ? `<button class="slot r-${this.catalog.towers[id]!.rarity}" data-go="unit" data-arg="${id}"><img src="${this.face(id)}" alt="" /><b>${this.catalog.towers[id]!.short}</b></button>` : `<div class="slot empty">Libre</div>`;
     }).join("");
+    const guardian = this.profile.guardian && this.catalog.towers[this.profile.guardian]!;
+    const keeper = guardian ? `<button class="keeper" data-go="unit" data-arg="${guardian.id}"><img src="${this.faces[guardian.id]}" alt="" /><span><b>${guardian.name}</b><small><b>Gardien</b> ${guardian.power!.name}</small></span></button>`
+      : `<div class="keeper empty">${all.some((t) => t.power && t.id in units) ? "Place de gardien libre : choisis-en un dans ta collection." : "Place de gardien : le premier s'obtient au niveau 2-4."}</div>`;
     const cards = all.map((unit) => {
       const owned = units[unit.id];
       if (!owned) return `<button class="unit missing" data-go="unit" data-arg="${unit.id}"><img src="${this.faces[unit.id]}" alt="" class="shadow" /><b>???</b><small>${featured.has(unit.id) ? "En bannière" : hint(unit.sources)}</small></button>`;
-      const state = owned.evolved ? "Évolué" : canEvolve(this.catalog, this.profile, unit.id) ? "Évolution prête" : `${owned.copies} / ${COPIES_TO_EVOLVE}`;
-      return `<button class="unit r-${unit.rarity}" data-go="unit" data-arg="${unit.id}"><img src="${this.face(unit.id)}" alt="" /><b>${unit.short}</b><small>${state}</small>${team.includes(unit.id) ? '<em>Équipe</em>' : ""}</button>`;
+      const state = unit.power ? "Gardien" : owned.evolved ? "Évolué" : canEvolve(this.catalog, this.profile, unit.id) ? "Évolution prête" : `${owned.copies} / ${COPIES_TO_EVOLVE}`;
+      return `<button class="unit r-${unit.rarity}" data-go="unit" data-arg="${unit.id}"><img src="${this.face(unit.id)}" alt="" /><b>${unit.short}</b><small>${state}</small>${membersOf(this.profile).includes(unit.id) ? '<em>Équipe</em>' : ""}</button>`;
     }).join("");
-    return `<section class="team"><h2>Ton équipe</h2><div class="slots">${slots}</div>${this.bonuses()}</section>
+    return `<section class="team"><h2>Ton équipe</h2><div class="slots">${slots}</div>${keeper}${this.bonuses()}</section>
       <section><h2>Collection <span class="count">${Object.keys(units).length} sur ${all.length}</span></h2><div class="grid">${cards}</div></section>`;
   }
   private bonuses(): string {
@@ -225,8 +231,8 @@ export class Menu {
         <button class="btn" data-id="close">Fermer</button>`, { close: closeSheet });
       return;
     }
-    const inTeam = this.profile.team.includes(unit.id);
-    const full = this.profile.team.length >= TEAM_SIZE;
+    const inTeam = membersOf(this.profile).includes(unit.id);
+    const full = !unit.power && this.profile.team.length >= TEAM_SIZE;
     const glue = EVOLVE_COLLE[unit.rarity];
     const branch = unit.paths[path]!;
     const levels = levelsOf(unit, path);
@@ -235,21 +241,21 @@ export class Menu {
     const table = `<div class="scroll"><table><thead><tr><th scope="col">Niveau</th>${levels.map((_, i) => `<th scope="col">${i + 1}</th>`).join("")}</tr></thead>
       <tbody><tr><th scope="row">Prix</th>${levels.map((l) => `<td>${l.cost}</td>`).join("")}</tr>${labels.map((label) =>
         `<tr><th scope="row">${label}</th>${rows.map((r) => `<td>${r.find(([l]) => l === label)?.[1] ?? "–"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-    const evolution = !owned || owned.evolved ? "" : `<div class="evolve"><p><b>Évolution</b> : débloque la branche « ${unit.paths[1]!.name} » au niveau 3.</p>
+    const evolution = !owned || owned.evolved || unit.power ? "" : `<div class="evolve"><p><b>Évolution</b> : débloque la branche « ${unit.paths[1]!.name} » au niveau 3.</p>
       <div class="needs"><span class="${owned.copies >= COPIES_TO_EVOLVE ? "ok" : ""}">${owned.copies} / ${COPIES_TO_EVOLVE} exemplaires</span><span class="glue ${this.profile.colle >= glue ? "ok" : ""}">${this.profile.colle} / ${glue} Colle</span></div>
       <button class="btn up" data-id="evolve" aria-disabled="${!canEvolve(this.catalog, this.profile, unit.id)}">Faire évoluer</button></div>`;
     openSheet(`<div class="cast r-${unit.rarity}"><img src="${this.faces[path === 1 ? `${unit.id}-2` : unit.id]}" alt="" class="${path === 1 && !owned?.evolved ? "shadow" : ""}" /></div>
       <h1 id="screen-title">${unit.name}</h1><p class="tags"><b class="r-${unit.rarity}">${RARITY[unit.rarity]}</b> ${ROLE[unit.role]}, ${FACTION[unit.faction]}<br />${strongAgainst(unit.nature)}</p>
-      <p class="lore">${unit.lore}</p><p>${unit.summary}${unit.max ? ` ${unit.max} au maximum par partie.` : ""}</p>
-      <h2>À partir du niveau 3</h2>
-      <div class="segment" role="group" aria-label="Branche">${unit.paths.map((p, i) => `<button data-id="path${i}" aria-pressed="${i === path}">${p.name}${i === 1 && !owned?.evolved ? " (évolution)" : ""}</button>`).join("")}</div>
+      <p class="lore">${unit.lore}</p><p>${unit.summary}${unit.max && !unit.power ? ` ${unit.max} au maximum par partie.` : ""}</p>
+      ${unit.power ? `<div class="power"><h2>${unit.power.name}</h2><p>${unit.power.summary}</p></div><p class="note" style="margin-top:12px">Gardien : un seul par partie, sur le socle doré. Il ne se revend pas. Son pouvoir se charge avec ${POWER_COST} ennemis vaincus ; une élite compte pour 5, un boss pour 10.</p>` : `<h2>À partir du niveau 3</h2>
+      <div class="segment" role="group" aria-label="Branche">${unit.paths.map((p, i) => `<button data-id="path${i}" aria-pressed="${i === path}">${p.name}${i === 1 && !owned?.evolved ? " (évolution)" : ""}</button>`).join("")}</div>`}
       <p class="branch">${branch.summary}</p>${unit.attack === "aura" ? `<p class="note">Elle aide les tours dans son cercle, jamais une autre tour de soutien. Deux bonus du même genre ne se cumulent pas : le meilleur compte. Deux genres différents, oui. La vitesse n'accélère pas la production de Gravats.</p>` : ""}${table}${evolution}
       ${owned ? `<div class="two"><button class="btn" data-id="close">Fermer</button>
-      <button class="btn go" data-id="team" aria-disabled="${inTeam ? this.profile.team.length === 1 : full}">${inTeam ? "Retirer de l'équipe" : full ? "Équipe pleine" : "Mettre dans l'équipe"}</button></div>` : `<p class="note">Pas encore à toi. À invoquer tant que la bannière dure.</p><button class="btn" data-id="close">Fermer</button>`}`, {
+      <button class="btn go" data-id="team" aria-disabled="${inTeam ? !unit.power && this.profile.team.length === 1 : full}">${inTeam ? "Retirer de l'équipe" : full ? "Équipe pleine" : unit.power && this.profile.guardian ? "Prendre ce gardien" : "Mettre dans l'équipe"}</button></div>` : `<p class="note">Pas encore à toi. À invoquer tant que la bannière dure.</p><button class="btn" data-id="close">Fermer</button>`}`, {
       close: closeSheet,
       path0: () => this.unitSheet(unit, 0),
       path1: () => this.unitSheet(unit, 1),
-      team: () => { this.update(toggleTeam(this.profile, unit.id)); this.unitSheet(unit, path); },
+      team: () => { this.update(toggleTeam(this.catalog, this.profile, unit.id)); this.unitSheet(unit, path); },
       evolve: async () => {
         if (this.busy) return;
         this.update(evolve(this.catalog, this.profile, unit.id));
@@ -267,12 +273,15 @@ export class Menu {
     return bannerAt(this.catalog, this.hour);
   }
   private gacha(): string {
-    const { prismes, pity } = this.profile;
+    const { prismes, pity, guardianPity } = this.profile;
     const banner = this.banner();
-    const star = banner.at(-1)!;
+    const star = starOf(banner);
+    const others = banner.filter((t) => t !== star && !t.power).reverse();
+    const guardians = banner.filter((t) => t.power);
+    const left = (from: number, count: number) => `${from - count} tirage${from - count > 1 ? "s" : ""} au plus`;
     const state = ({ id }: TowerDef) => {
       const owned = this.profile.units[id];
-      return !owned ? "À obtenir" : owned.evolved ? "Évolué" : `${owned.copies} / ${COPIES_TO_EVOLVE}`;
+      return !owned ? "À obtenir" : this.catalog.towers[id]!.power ? "Déjà à toi" : owned.evolved ? "Évolué" : `${owned.copies} / ${COPIES_TO_EVOLVE}`;
     };
     const nb = (n: number) => n.toFixed(1).replace(".", ",");
     const rates = gachaRates(banner).map(({ rarity, rate }) => `<tr class="r-${rarity}"><th scope="row">${RARITY[rarity]}</th><td>${nb(rate)} %</td><td class="who">${
@@ -283,9 +292,10 @@ export class Menu {
     };
     return `<section class="summon"><div class="banner r-${star.rarity}"><p class="timer">Bannière suivante dans <b>${timeLeft()}</b></p>
       <button class="star" data-go="unit" data-arg="${star.id}"><img src="${this.faces[star.id]}" alt="" /><b>${star.name}</b><small class="rank">${RARITY[star.rarity]}</small><small>${state(star)}</small></button>
-      <ul class="others">${banner.slice(0, -1).reverse().map((t) => `<li><button class="r-${t.rarity}" data-go="unit" data-arg="${t.id}"><img src="${this.faces[t.id]}" alt="" /><b>${t.short}</b><small class="rank">${RARITY[t.rarity]}</small><small>${state(t)}</small></button></li>`).join("")}</ul></div>
+      <ul class="others">${others.map((t) => `<li><button class="r-${t.rarity}" data-go="unit" data-arg="${t.id}"><img src="${this.faces[t.id]}" alt="" /><b>${t.short}</b><small class="rank">${RARITY[t.rarity]}</small><small>${state(t)}</small></button></li>`).join("")}</ul>
+      ${guardians.map((t) => `<button class="keeper" data-go="unit" data-arg="${t.id}"><img src="${this.faces[t.id]}" alt="" /><span><b>${t.name}</b><small><b>Gardien</b> ${state(t)}, garanti dans ${left(GUARDIAN_PITY, guardianPity)}</small></span></button>`).join("")}</div>
       <div class="two">${button(1)}${button(10)}</div>
-      <p class="note">Seuls ces personnages peuvent sortir. Ils changent toutes les heures, pour tout le monde en même temps.<br />Gravé garanti dans ${PITY - pity} tirage${PITY - pity > 1 ? "s" : ""} au plus : ce compteur se garde d'une bannière à l'autre. Un tirage de 10 contient au moins un Poli.</p>
+      <p class="note">Seuls ces personnages peuvent sortir. Ils changent toutes les heures, pour tout le monde en même temps.<br />Gravé garanti dans ${left(PITY, pity)}. Les compteurs de garantie se gardent d'une bannière à l'autre. Un tirage de 10 contient au moins un Poli.</p>
       <h2>Taux</h2><table class="rates"><tbody>${rates}</tbody></table>
       <p class="note">Les Bruts ne s'invoquent pas : ils se gagnent dans l'Histoire. Un exemplaire en trop rend des Prismes. Aucun achat en argent réel.</p></section>`;
   }

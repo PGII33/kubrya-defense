@@ -51,7 +51,7 @@ function shuffled<T>(list: T[], seed: number, step: number): T[] {
 }
 
 /** Dalles d'une zone : les cases qui voient le plus de chemin, sans former de gros blocs. */
-function slotsOf(path: Point[], count: number): Point[] {
+function slotsOf(path: Point[], count: number): { slots: Point[]; pedestal: Point } {
   const road = Array.from({ length: pathLength(path) + 1 }, (_, d) => pointAt(path, d));
   const cells: { x: number; y: number; seen: number }[] = [];
   for (let x = 0; x < WIDTH; x++)
@@ -63,7 +63,8 @@ function slotsOf(path: Point[], count: number): Point[] {
     const touching = kept.filter(([a, b]) => Math.abs(a - x) + Math.abs(b - y) === 1).length;
     if (kept.length < count && touching < 2) kept.push([x, y]);
   }
-  return kept;
+  const free = cells.find((c) => !kept.some(([x, y]) => x === c.x && y === c.y))!;
+  return { slots: kept, pedestal: [free.x, free.y] };
 }
 
 /** Assemble les zones choisies. Les dalles gardent leur numéro quand la carte s'agrandit. */
@@ -71,7 +72,9 @@ function mapOf(run: EndlessRun): MapDef {
   const zones = run.themes.slice(0, MAX_ZONES).map((theme, i) => {
     const shapes = SHAPES[i]!;
     const shape = shapes[Math.floor(roll(run.seed, i) * shapes.length)]!;
-    return { theme, place: PLACES[i]!, shape, slots: slotsOf(shape, i ? 7 : 9) };
+    const { slots, pedestal } = slotsOf(shape, i ? 7 : 9);
+    // Le socle est à côté du Noyau, juste après les dalles de la première zone : son numéro ne bougera plus.
+    return { theme, place: PLACES[i]!, shape, slots: i ? slots : [...slots, pedestal] };
   });
   const left = Math.min(...zones.map((z) => z.place[0]));
   const at = ([column, row]: Point) => ([x, y]: Point): Point => [(column - left) * WIDTH + x, row * HEIGHT + y];
@@ -80,6 +83,7 @@ function mapOf(run: EndlessRun): MapDef {
     coreHp: 20, startGravats: 190, prepTime: 12, earlyBonusPerSecond: 2, sellRatio: 0.7,
     path: [...zones].reverse().flatMap((z) => z.shape.map(at(z.place))),
     slots: zones.flatMap((z) => z.slots.map(at(z.place))),
+    pedestal: zones[0]!.slots.length - 1,
     zones: zones.map((z) => ({ theme: z.theme, x: (z.place[0] - left) * WIDTH, y: z.place[1] * HEIGHT, width: WIDTH, height: HEIGHT })),
   };
 }

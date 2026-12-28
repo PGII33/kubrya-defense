@@ -39,7 +39,6 @@ const FANFARE: Record<Rarity, Sound["play"]> = {
   poli: (k) => tune(k, [3, 7, 10, 15], 0.07, 0.3, 0.16),
   grave: (k) => { tune(k, [3, 7, 10, 15, 19], 0.09, 0.5, 0.17); tune(k, [-9, -9], 0.36, 0.6, 0.12, "sawtooth"); sparkle(k, 0.4, 8); },
   runique: (k) => { tune(k, [0, 4, 7, 12, 16, 19, 24], 0.09, 0.6, 0.17); tune(k, [-12, -5], 0.36, 0.8, 0.12, "sawtooth"); sparkle(k, 0.5, 12); },
-  primordial: (k) => { tune(k, [0, 3, 7, 12, 15, 19, 24, 27], 0.1, 0.8, 0.18); tune(k, [-24, -17, -12], 0.36, 1, 0.14, "sawtooth"); sparkle(k, 0.6, 18); },
 };
 
 const boom = (k: Kit, size: number) => {
@@ -70,6 +69,13 @@ export const SOUNDS = {
   vague: { gap: 300, play: (k: Kit) => { tune(k, [-9, -2], 0.13, 0.3, 0.13, "sawtooth"); k.tone({ type: "sine", from: 120, to: 60, time: 0.3, gain: 0.25 }); } },
   boss: { gap: 300, play: (k: Kit) => { tune(k, [-21, -20, -21, -26], 0.24, 0.5, 0.2, "sawtooth"); for (const at of [0, 0.24, 0.48, 0.72]) k.tone({ type: "sine", from: 110, to: 38, time: 0.32, gain: 0.32, at }); } },
   bossVaincu: { gap: 300, play: (k: Kit) => { boom(k, 2.4); tune(k, [-2, 3, 7, 10, 15], 0.09, 0.4, 0.15, "triangle", 0.25); } },
+  // Gardiens
+  pret: { gap: 300, play: (k: Kit) => { tune(k, [10, 15, 22], 0.07, 0.3, 0.15); sparkle(k, 0.2, 4); } },
+  "pouvoir-fige": { gap: 300, play: (k: Kit) => { boom(k, 2); k.tone({ type: "sawtooth", from: 95, to: 48, time: 1.1, gain: 0.2 }); k.noise({ filter: "lowpass", from: 260, to: 900, q: 3, time: 0.9, gain: 0.22, at: 0.15 }); } },
+  "pouvoir-maree": { gap: 300, play: (k: Kit) => { boom(k, 1.4); k.noise({ from: 300, to: 1800, q: 0.6, time: 1.3, gain: 0.35 }); k.noise({ filter: "highpass", from: 3000, time: 0.9, gain: 0.1, at: 0.5 }); } },
+  "pouvoir-crescendo": { gap: 300, play: (k: Kit) => { for (const at of [0, 0.2, 0.35, 0.46, 0.54, 0.6]) k.tone({ type: "sine", from: 170, to: 55, time: 0.2, gain: 0.32, at }); tune(k, [-2, 3, 7, 10, 15], 0.12, 0.4, 0.12, "sawtooth", 0.1); } },
+  maree: { gap: 300, play: (k: Kit) => { k.tone({ type: "sawtooth", from: 82, time: 0.9, gain: 0.2 }); k.noise({ from: 200, to: 1300, q: 0.6, time: 1.3, gain: 0.3, at: 0.2 }); } },
+  trempee: { gap: 120, play: (k: Kit) => { k.noise({ from: 1300, to: 300, time: 0.22, gain: 0.25 }); k.tone({ type: "sine", from: 500, to: 160, time: 0.18, gain: 0.15 }); } },
   victoire: { gap: 300, play: (k: Kit) => { tune(k, [3, 3, 3, 7, 10, 15], 0.12, 0.35, 0.17); tune(k, [-9, -5, -2], 0.24, 0.5, 0.1, "sawtooth"); sparkle(k, 0.72, 8); } },
   defaite: { gap: 300, play: (k: Kit) => tune(k, [3, 2, 0, -5], 0.24, 0.45, 0.12, "sawtooth") },
   // Cérémonies
@@ -185,7 +191,8 @@ export function playEvents(content: Content, state: GameState, events: GameEvent
     else if (event.type === "tir") {
       const tower = state.towers.find((t) => t.id === event.tower);
       if (tower) sfx(`tir-${content.towers[tower.type]!.faction}`);
-    } else sfx(event.type);
+    } else if (event.type === "pouvoir") sfx(`pouvoir-${event.kind}`);
+    else sfx(event.type);
   }
 }
 
@@ -200,6 +207,6 @@ export function startAudio() {
     const button = (event.target as Element).closest<HTMLElement>("button");
     if (!button) return;
     if (button.getAttribute("aria-disabled") === "true") sfx("refus");
-    else if (!["place", "upgrade", "launch"].includes(button.dataset.do ?? "")) sfx("clic");
+    else if (!["place", "upgrade", "launch", "power"].includes(button.dataset.do ?? "")) sfx("clic");
   }, true);
 }

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG, contentOf } from "../src/content";
 import {
-  canEvolve, COPIES_TO_EVOLVE, defeatPrismes, evolve, gachaRates, isUnlocked, LESSONS, newProfile, parseProfile, PITY, pull, settle, teamOf, toggleTeam, type Profile,
+  canEvolve, COPIES_TO_EVOLVE, defeatPrismes, evolve, gachaRates, GUARDIAN_PITY, isUnlocked, LESSONS, newProfile, parseProfile, PITY, pull, settle, teamOf, toggleTeam, type Profile,
 } from "../src/core/profile";
-import { BANNER_SIZE, bannerAt, gachaPool } from "../src/core/banner";
+import { BANNER_SIZE, bannerAt, gachaPool, starOf } from "../src/core/banner";
 import { factionsOf } from "../src/core/factions";
 import { nextLevelId } from "../src/core/levels";
 import { createGame } from "../src/core/sim";
@@ -64,7 +64,7 @@ describe("fin de niveau", () => {
 describe("invocation", () => {
   it("affiche des taux réels qui totalisent 100 %, sans rareté vide", () => {
     const rates = gachaRates(BANNER);
-    expect(rates.map((r) => r.rarity)).toEqual(["taille", "poli", "grave"]);
+    expect(rates.map((r) => r.rarity)).toEqual(["taille", "poli", "grave", "runique"]);
     expect(rates.reduce((sum, r) => sum + r.rate, 0)).toBeCloseTo(100);
   });
   it("les tirages respectent ces taux, garantie comprise", () => {
@@ -78,6 +78,8 @@ describe("invocation", () => {
     }
     expect(count.brut).toBeUndefined();
     expect(count.taille! / 20_000).toBeCloseTo(0.612, 1);
+    expect(count.runique! / 20_000).toBeGreaterThan(0.018);
+    expect(count.runique! / 20_000).toBeLessThan(0.03);
     expect(count.grave! / 20_000).toBeGreaterThan(0.095);
     expect(count.grave! / 20_000).toBeLessThan(0.125);
   }, 30_000);
@@ -89,7 +91,7 @@ describe("invocation", () => {
       expect(gains.some((g) => CATALOG.towers[g.id]!.rarity !== "taille")).toBe(true);
       expect(profile.prismes).toBe(gains.reduce((sum, g) => sum + g.refund, 0));
       const sure = pull(CATALOG, { ...fresh(seed), prismes: 100, pity: PITY - 1 }, 1, BANNER)!;
-      expect(CATALOG.towers[sure.gains[0]!.id]!.rarity).toBe("grave");
+      expect(["grave", "runique"]).toContain(CATALOG.towers[sure.gains[0]!.id]!.rarity);
       expect(sure.profile.pity).toBe(0);
     }
   });
@@ -103,12 +105,12 @@ describe("bannières", () => {
       const banner = bannerAt(CATALOG, hour);
       expect(ids(hour)).toEqual(ids(hour));
       expect(new Set(banner).size).toBe(banner.length);
-      expect(banner.map((t) => t.rarity)).toEqual(["taille", "taille", "poli", "poli", "grave"]);
+      expect(banner.map((t) => t.rarity)).toEqual(["taille", "taille", "poli", "poli", "grave", "runique"]);
     }
     expect(BANNER_SIZE.brut).toBe(0);
   });
   it("change de Gravé à chaque heure, et chaque personnage revient vite", () => {
-    for (const hour of hours) expect(ids(hour).at(-1)).not.toBe(ids(hour + 1).at(-1));
+    for (const hour of hours) expect(starOf(bannerAt(CATALOG, hour))).not.toBe(starOf(bannerAt(CATALOG, hour + 1)));
     for (const { id } of gachaPool(CATALOG)) {
       const seen = hours.filter((hour) => ids(hour).includes(id));
       for (let i = 1; i < seen.length; i++) expect(seen[i]! - seen[i - 1]!).toBeLessThanOrEqual(5);
@@ -118,6 +120,49 @@ describe("bannières", () => {
     for (let hour = 499_000; hour < 499_040; hour++)
       for (const pity of [0, PITY - 1])
         for (const { id } of pull(CATALOG, { ...fresh(hour), prismes: 1000, pity }, 10, bannerAt(CATALOG, hour))!.gains) expect(ids(hour)).toContain(id);
+  });
+});
+
+describe("gardiens", () => {
+  it("Papi Souche est offert une fois au 2-4, et prend la sixième place", () => {
+    const { profile, reward } = win(fresh(), "2-4");
+    expect(reward.gift).toBe("souche");
+    expect(profile.guardian).toBe("souche");
+    expect(profile.team).not.toContain("souche");
+    expect(teamOf(profile).at(-1)).toEqual({ id: "souche", evolved: false });
+    expect(win(profile, "2-4").reward.gift).toBeNull();
+    expect(parseProfile(CATALOG, JSON.stringify(profile))).toEqual(profile);
+  });
+  it("une sauvegarde qui avait déjà gagné le 2-4 reçoit Papi Souche, et peut ensuite le retirer", () => {
+    const { guardian: _, guardianPity: __, ...old } = { ...fresh(), cleared: { "2-4": 5 } };
+    const loaded = parseProfile(CATALOG, JSON.stringify(old))!;
+    expect(loaded).toMatchObject({ guardian: "souche", units: { souche: { copies: 1, evolved: false } } });
+    const without = toggleTeam(CATALOG, loaded, "souche");
+    expect(without.guardian).toBeNull();
+    expect(parseProfile(CATALOG, JSON.stringify(without))!.guardian).toBeNull();
+    expect(parseProfile(CATALOG, JSON.stringify({ ...old, guardian: "pip", team: ["pip", "souche"] }))!).toMatchObject({ team: ["pip"], guardian: "souche" });
+  });
+  it("l'épreuve s'ouvre après le 3-4 et donne son gardien à la première victoire", () => {
+    const id = CATALOG.trials[0]!.id;
+    expect(isUnlocked(CATALOG, fresh(), id)).toBe(false);
+    const open = { ...fresh(), cleared: { "3-4": 20 } };
+    expect(isUnlocked(CATALOG, open, id)).toBe(true);
+    const { profile, reward } = win(open, id);
+    expect(reward.drop).toMatchObject({ id: "scaphandre", isNew: true });
+    expect(parseProfile(CATALOG, JSON.stringify(profile))!.cleared[id]).toBe(17);
+    expect(nextLevelId(CATALOG, id)).toBeNull();
+  });
+  it("est garanti en 120 tirages, et un doublon rend 150 Prismes sans évolution", () => {
+    const ready = { ...fresh(), prismes: 100, guardianPity: GUARDIAN_PITY - 1 };
+    const first = pull(CATALOG, ready, 1, BANNER)!;
+    expect(first.gains[0]).toMatchObject({ id: "bourdon", isNew: true });
+    expect(first.profile).toMatchObject({ guardianPity: 0, pity: 0, guardian: "bourdon" });
+    const again = pull(CATALOG, { ...first.profile, prismes: 100, guardianPity: GUARDIAN_PITY - 1 }, 1, BANNER)!;
+    expect(again.gains[0]).toMatchObject({ isNew: false, refund: 150 });
+    expect(canEvolve(CATALOG, { ...first.profile, colle: 99, units: { bourdon: { copies: 5, evolved: false } } }, "bourdon")).toBe(false);
+  });
+  it("ne compte pas dans les bonus de faction", () => {
+    expect(factionsOf(CATALOG.towers, ["mousso", "souche"])).toEqual(factionsOf(CATALOG.towers, ["mousso"]));
   });
 });
 
@@ -151,18 +196,18 @@ describe("évolution, équipe et sauvegarde", () => {
     expect(evolve(CATALOG, after, "pip")).toBe(after);
   });
   it("l'équipe garde entre 1 et 5 personnages possédés", () => {
-    let profile = toggleTeam(fresh(), "nilo");
+    let profile = toggleTeam(CATALOG, fresh(), "nilo");
     expect(profile.team).not.toContain("nilo");
-    for (const id of [...profile.team]) profile = toggleTeam(profile, id);
+    for (const id of [...profile.team]) profile = toggleTeam(CATALOG, profile, id);
     expect(profile.team).toHaveLength(1);
     const units = Object.fromEntries(Object.keys(CATALOG.towers).map((id) => [id, { copies: 1, evolved: false }]));
     profile = { ...profile, units };
-    for (const id of Object.keys(units)) if (!profile.team.includes(id)) profile = toggleTeam(profile, id);
+    for (const id of Object.keys(units)) if (!profile.team.includes(id)) profile = toggleTeam(CATALOG, profile, id);
     expect(profile.team).toHaveLength(5);
   });
   it("une ancienne sauvegarde garde ses progrès et ne revoit pas le tutoriel", () => {
-    const { auto: _, endless: __, tutorial: ___, ...old } = win(fresh()).profile;
-    expect(parseProfile(CATALOG, JSON.stringify(old))).toEqual({ ...old, auto: false, endless: 0, tutorial: [...LESSONS] });
+    const { auto: _, endless: __, tutorial: ___, guardian: ____, guardianPity: _____, ...old } = win(fresh()).profile;
+    expect(parseProfile(CATALOG, JSON.stringify(old))).toEqual({ ...old, auto: false, endless: 0, guardian: null, guardianPity: 0, tutorial: LESSONS.slice(0, 6) });
     const unplayed = { ...old, cleared: {} };
     expect(parseProfile(CATALOG, JSON.stringify(unplayed))!.tutorial).toEqual([]);
     expect(parseProfile(CATALOG, JSON.stringify({ ...old, tutorial: ["1-1", "inconnu", 3] }))!.tutorial).toEqual(["1-1"]);

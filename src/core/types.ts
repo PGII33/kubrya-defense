@@ -3,8 +3,8 @@ import type { Faction, Nature, Rarity, Role } from "./rules";
 export type TargetMode = "premier" | "solide" | "proche";
 /** aura : aide les tours voisines. invocation : envoie des alliés sur le chemin. aucune : ne fait que récolter. */
 export type AttackKind = "tir" | "onde" | "aura" | "invocation" | "aucune";
-/** depart : possédé d'office. histoire : butin des niveaux. gacha : Invocation. */
-export type Source = "depart" | "histoire" | "gacha";
+/** depart : possédé d'office. histoire : butin des niveaux. gacha : Invocation. epreuve : combat contre un gardien. */
+export type Source = "depart" | "histoire" | "gacha" | "epreuve";
 /** Branche d'amélioration choisie au niveau 3 : 0 = d'origine, 1 = débloquée par l'évolution. */
 export type PathIndex = 0 | 1;
 
@@ -40,6 +40,20 @@ export interface TowerLevel {
   /** Coups que porte chaque allié invoqué. */
   hits?: number;
 }
+/**
+ * Effet actif d'un gardien, sur toute la carte.
+ * fige : cloue les ennemis au sol. maree : une vague remonte le chemin. crescendo : toutes les tours accélèrent.
+ */
+export interface PowerDef {
+  kind: "fige" | "maree" | "crescendo"; name: string; summary: string;
+  time?: number;
+  mark?: number;
+  /** Multiplie les dégâts actuels du gardien. */
+  damage?: number;
+  push?: number;
+  /** Vitesse d'attaque ajoutée à toutes les tours. */
+  haste?: number;
+}
 export interface TowerPath { name: string; attack: AttackKind; summary: string; levels: TowerLevel[] }
 export interface TowerDef extends UnitDef {
   attack: AttackKind;
@@ -49,8 +63,10 @@ export interface TowerDef extends UnitDef {
   tag: string; summary: string;
   /** Niveaux 1 et 2, communs aux deux branches. */
   base: TowerLevel[];
-  /** Niveaux 3 à 5. */
+  /** Niveaux 3 à 5. Un gardien n'a qu'une branche. */
   paths: TowerPath[];
+  /** Présent seulement chez les gardiens : ils se posent sur le socle, une fois par partie. */
+  power?: PowerDef;
 }
 export interface BossDef {
   stunEvery: number; stunRange: number; stunTime: number; prey: "proche" | "forte";
@@ -62,6 +78,8 @@ export interface BossDef {
   targets?: number;
   /** Part de ses points de vie que le boss récupère à chaque attaque réussie. */
   drain?: number;
+  /** Marée lancée depuis l'entrée : assomme les tours au bord du chemin. */
+  tide?: { every: number; stunTime: number; reach: number };
 }
 export interface EnemyDef {
   id: string; name: string; model: string; nature: Nature; note: string;
@@ -96,6 +114,8 @@ export interface MapDef {
   coreHp: number; startGravats: number; prepTime: number; earlyBonusPerSecond: number; sellRatio: number;
   path: [number, number][];
   slots: [number, number][];
+  /** Numéro de la dalle réservée au gardien. */
+  pedestal: number;
   /** Mode infini : chaque zone garde l'aspect de son thème. */
   zones?: { theme: string; x: number; y: number; width: number; height: number }[];
 }
@@ -108,6 +128,10 @@ export interface LevelDef {
   drops: { id: string; weight: number }[];
   /** Butin assuré tant que le joueur ne l'a pas. */
   trophy?: string;
+  /** Gardien offert en plus du butin, tant que le joueur ne l'a pas. */
+  gift?: string;
+  /** Épreuve : niveau à gagner pour l'ouvrir. */
+  after?: string;
   map: MapDef; waves: WaveDef[];
 }
 export interface ThemeDef {
@@ -124,6 +148,8 @@ export interface Catalog {
   towers: Record<string, TowerDef>;
   enemies: Record<string, EnemyDef>;
   levels: LevelDef[];
+  /** Combats contre les gardiens, hors de la suite des niveaux. */
+  trials: LevelDef[];
   themes: ThemeDef[];
 }
 /** Ce dont une partie a besoin. */
@@ -154,7 +180,7 @@ export interface Enemy {
   freezeTicks: number;
   /** Après un gel ou un recul, l'ennemi y résiste un moment : pas de blocage infini. */
   immuneTicks: number;
-  stunIn: number; spitIn: number; shieldIn: number; shieldTicks: number;
+  stunIn: number; spitIn: number; shieldIn: number; shieldTicks: number; tideIn: number;
   /** S'est déjà relevé. */
   revived: boolean;
 }
@@ -164,6 +190,11 @@ export interface Projectile {
 }
 /** Allié invoqué : remonte le chemin et frappe ce qu'il croise. */
 export interface Ally { id: number; dist: number; hits: number; damage: number; nature: Nature; hit: number[] }
+/** Vague qui parcourt le chemin. foe : elle vient d'un boss et assomme les tours ; sinon elle repousse les ennemis. */
+export interface Tide {
+  id: number; dist: number; foe: boolean; hit: number[];
+  damage: number; nature: Nature; push: number; stunTime: number; reach: number;
+}
 export type GameEvent =
   | { type: "touche" | "vaincu"; x: number; y: number; enemy: string; gain: number }
   | { type: "explosion"; x: number; y: number; radius: number; from: string }
@@ -171,6 +202,13 @@ export type GameEvent =
   | { type: "tir" | "onde" | "pose" | "amelioration" | "morsure" | "invocation"; tower: number }
   | { type: "recolte"; tower: number; gain: number }
   | { type: "releve"; x: number; y: number }
+  /** Un gardien déclenche son pouvoir. */
+  | { type: "pouvoir"; tower: number; kind: PowerDef["kind"] }
+  /** La jauge du gardien vient de se remplir. */
+  | { type: "pret" }
+  /** Un boss lance une marée, puis une tour est trempée. */
+  | { type: "maree" }
+  | { type: "trempee"; tower: number }
   | { type: "vol"; x: number; y: number; gain: number }
   | { type: "vague"; wave: number; bonus: number };
 
@@ -191,7 +229,11 @@ export interface GameState {
   /** La vague suivante part seule. La première attend toujours le joueur. */
   auto: boolean;
   gravats: number; coreHp: number; kills: number; nextId: number;
-  towers: Tower[]; enemies: Enemy[]; projectiles: Projectile[]; allies: Ally[];
+  towers: Tower[]; enemies: Enemy[]; projectiles: Projectile[]; allies: Ally[]; tides: Tide[];
+  /** Charge du pouvoir du gardien, de 0 à POWER_COST. */
+  gauge: number;
+  /** Temps restant où toutes les tours attaquent plus vite, et de combien. */
+  frenzyTicks: number; frenzy: number;
   spawnQueue: { at: number; enemy: string; hp: number }[];
   /** Ce qui s'est passé pendant le dernier pas, pour l'affichage. */
   events: GameEvent[];
@@ -203,5 +245,7 @@ export type Command =
   | { type: "revendre"; id: number }
   | { type: "cibler"; id: number; target: TargetMode }
   | { type: "lancerVague" }
+  /** Déclenche le pouvoir du gardien. */
+  | { type: "pouvoir" }
   /** Vagues automatiques : la suivante part dès que la précédente est vaincue. */
   | { type: "auto"; on: boolean };

@@ -16,7 +16,8 @@ export type BonusFaction = keyof typeof FACTION_BONUS;
 
 /** Nombre de membres par faction : un Sans-Monde compte dans toutes celles déjà présentes. */
 export function factionsOf(towers: Record<string, TowerDef>, team: string[]): { faction: BonusFaction; count: number; step: number }[] {
-  const list = team.map((id) => towers[id]!.faction);
+  // Un gardien profite des bonus, mais ne compte pas pour les obtenir.
+  const list = team.filter((id) => !towers[id]!.power).map((id) => towers[id]!.faction);
   const jokers = list.filter((f) => f === "sans-monde").length;
   return (Object.keys(FACTION_BONUS) as BonusFaction[]).flatMap((faction) => {
     const own = list.filter((f) => f === faction).length;

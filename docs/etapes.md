@@ -5,9 +5,10 @@
    Complétée en 0.3.0 : 12 niveaux en 3 thèmes, boss jouables, difficulté Indigeste, bonus de faction.
    Complétée en 0.4.0 : 20 niveaux en 5 thèmes, mode infini, tutoriel, animations, jeu installable.
    Complétée en 0.5.0 : bannières d'invocation toutes les heures, bruitages, réglages.
+   Complétée en 0.6.0 : gardiens, leurs pouvoirs et une première épreuve.
 3. **Coop** de 2 à 4 joueurs : serveur Node.js avec Colyseus, reconnexion.
 4. **Comptes** : PostgreSQL, progression et tirages vérifiés par le serveur, reprise de la sauvegarde locale.
-5. **Contenu** : autres thèmes et boss, Runiques et Primordiaux, musique, équilibrage.
+5. **Contenu** : autres thèmes et boss, autres gardiens, musique, équilibrage.
 
 Les versions sont décrites dans `CHANGELOG.md`. Équilibrage : des robots jouent chaque niveau dans `tests/balance.test.ts` (équipes dans `tests/bot.ts`).
 
@@ -15,7 +16,7 @@ Les versions sont décrites dans `CHANGELOG.md`. Équilibrage : des robots jouen
 
 À faire dans cet ordre, une étape à la fois.
 
-1. **Gardiens (0.6.0)**
+1. **Gardiens (0.6.0)** : fait.
    - Les Runiques deviennent des gardiens. Le Primordial est supprimé : le Runique est le sommet.
    - Un socle unique par carte, réservé au gardien. On ne le pose qu'une fois par partie.
    - 6e place réservée dans l'équipe : les 5 tours et leurs bonus de faction ne changent pas.

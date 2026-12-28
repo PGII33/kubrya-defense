@@ -55,6 +55,14 @@ L'évolution débloque la seconde branche d'améliorations (voir `regles.md`). L
 | Madame Minuit | Rouagiers | Gravé | Horlogère : fige un ennemi | Heure zéro : fige une zone |
 | Nilo | Abyssaires | Gravé | Gardien du phare : longue portée | Hôte des abysses : 4 lanternes |
 
+Les **gardiens** sont Runiques, sans évolution :
+
+| Gardien | Faction | Pouvoir |
+|---|---|---|
+| Papi Souche | Sylvemousse | Grand ronflement : fige le sol |
+| Capitaine Scaphandre | Abyssaires | Marée haute : repousse tout |
+| Maître Bourdon | Orphéons | Crescendo : accélère toutes les tours |
+
 Les rangs affichés sur les planches de `references/` datent d'avant cette échelle : ce tableau fait foi.
 
 ## Thèmes et boss

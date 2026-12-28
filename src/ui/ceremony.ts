@@ -3,8 +3,8 @@ import type { Rarity } from "../core/rules";
 import { motion } from "../settings";
 
 /** Animations plein écran de l'invocation et de l'évolution, dessinées en 2D : elles ne décident de rien, tout est déjà enregistré. */
-const RANKS: Rarity[] = ["brut", "taille", "poli", "grave", "runique", "primordial"];
-const COLORS: Record<Rarity, string> = { brut: "#b9c0cd", taille: "#7ed957", poli: "#5fb4ff", grave: "#c08cff", runique: "#ffd24d", primordial: "#ff6a55" };
+const RANKS: Rarity[] = ["brut", "taille", "poli", "grave", "runique"];
+const COLORS: Record<Rarity, string> = { brut: "#b9c0cd", taille: "#7ed957", poli: "#5fb4ff", grave: "#c08cff", runique: "#ffd24d" };
 const CORE = "#6ff0e4";
 const GLUE = "#ffb3d1";
 const GOLD = "#ffd24d";
