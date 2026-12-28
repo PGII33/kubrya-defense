@@ -1,3 +1,4 @@
+import type { Daily } from "./daily";
 import { BLOCK, wavesHeld } from "./endless";
 import { baseId, findLevel, HARD, isHard } from "./levels";
 import { nextRandom } from "./rng";
@@ -40,6 +41,8 @@ export interface Profile {
   auto: boolean;
   /** Record du mode infini, en vagues repoussées. */
   endless: number;
+  /** Dernier défi du jour gagné, et le meilleur Noyau de ce jour-là. */
+  daily: { day: number; coreHp: number } | null;
   /** Leçons déjà suivies ou passées. */
   tutorial: Lesson[];
 }
@@ -57,7 +60,7 @@ export function newProfile(catalog: Catalog, seed: number): Profile {
   return {
     version: 1, rng: seed | 0, prismes: 0, colle: 0, pity: 0, runiquePity: 0,
     units: Object.fromEntries(starters.map((id) => [id, { copies: 1, evolved: false }])),
-    team: starters, guardian: null, cleared: {}, auto: false, endless: 0, tutorial: [],
+    team: starters, guardian: null, cleared: {}, auto: false, endless: 0, daily: null, tutorial: [],
   };
 }
 
@@ -128,6 +131,21 @@ export function settle(catalog: Catalog, previous: Profile, levelId: string, sta
   profile.prismes += prismes;
   profile.colle += colle;
   return { profile, reward: { won: true, prismes, firstClear, colle, drop, gift } };
+}
+
+/** Première victoire du jour ; les suivantes ne rapportent que les Prismes du niveau. */
+export const DAILY_PAY = { prismes: 250, colle: 2 } as const;
+export function settleDaily(previous: Profile, { day, level }: Daily, state: GameState): { profile: Profile; reward: Reward } {
+  const profile = copy(previous);
+  const won = state.phase === "victoire";
+  const firstClear = won && (previous.daily?.day ?? -1) < day;
+  const colle = firstClear ? DAILY_PAY.colle : 0;
+  const prismes = won ? level.prismes + (firstClear ? DAILY_PAY.prismes : 0) : defeatPrismes(level, state.wave);
+  if (firstClear) profile.daily = { day, coreHp: state.coreHp };
+  else if (won && previous.daily?.day === day) profile.daily = { day, coreHp: Math.max(previous.daily.coreHp, state.coreHp) };
+  profile.prismes += prismes;
+  profile.colle += colle;
+  return { profile, reward: { won, prismes, firstClear, colle, drop: null, gift: null } };
 }
 
 /** Mode infini : ce que rapportent les vagues repoussées. Un palier (toutes les 10 vagues) ne se touche qu'une fois. */
@@ -217,6 +235,7 @@ export function parseProfile(catalog: Catalog, text: string | null): Profile | n
     }
     const team = Array.isArray(raw.team) ? [...new Set(raw.team)].filter((id) => id in profile.units && !catalog.towers[id]!.power).slice(0, TEAM_SIZE) : [];
     if (team.length) profile.team = team;
+    if (raw.daily && Number.isFinite(raw.daily.day)) profile.daily = { day: count(raw.daily.day), coreHp: count(raw.daily.coreHp) };
     // Avant les gardiens, le niveau a pu être gagné sans recevoir le sien.
     for (const { id, gift } of catalog.levels) if (gift && id in profile.cleared && !(gift in profile.units)) gain(catalog, profile, gift);
     if (raw.guardian === null) profile.guardian = null;

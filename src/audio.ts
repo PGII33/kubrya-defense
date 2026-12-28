@@ -1,6 +1,6 @@
 import type { Faction, Rarity } from "./core/rules";
 import type { Content, GameEvent, GameState } from "./core/types";
-import { volume } from "./settings";
+import { musicVolume, volume } from "./settings";
 
 /** Bruitages fabriqués par le navigateur : aucun fichier à télécharger. Ce module écoute le jeu et n'y change rien. */
 interface Tone { type?: OscillatorType; from: number; to?: number; time: number; gain: number; at?: number }
@@ -104,8 +104,8 @@ function noiseOf(ctx: BaseAudioContext): AudioBuffer {
 }
 
 let voices = 0;
-/** pitch : petite variation, pour que cent tirs ne sonnent pas pareil. */
-export function kitOf(ctx: BaseAudioContext, out: AudioNode, pitch = 1): Kit {
+/** pitch : petite variation, pour que cent tirs ne sonnent pas pareil. counted : ces sons comptent dans le bruit ambiant. */
+export function kitOf(ctx: BaseAudioContext, out: AudioNode, pitch = 1, counted = true): Kit {
   const start = ctx.currentTime + 0.005;
   const voice = (source: AudioScheduledSourceNode, chain: AudioNode, { gain, time, at = 0 }: Tone | Noise) => {
     const envelope = ctx.createGain();
@@ -114,8 +114,8 @@ export function kitOf(ctx: BaseAudioContext, out: AudioNode, pitch = 1): Kit {
     envelope.gain.linearRampToValueAtTime(gain, from + 0.004);
     envelope.gain.exponentialRampToValueAtTime(0.0005, from + time);
     chain.connect(envelope).connect(out);
-    voices++;
-    source.onended = () => { voices--; envelope.disconnect(); };
+    if (counted) voices++;
+    source.onended = () => { if (counted) voices--; envelope.disconnect(); };
     source.start(from);
     source.stop(from + time + 0.02);
   };
@@ -146,11 +146,16 @@ export function kitOf(ctx: BaseAudioContext, out: AudioNode, pitch = 1): Kit {
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let output: { ctx: AudioContext; node: AudioNode } | null = null;
+const waiting: (() => void)[] = [];
+/** Sortie commune, une fois le son autorisé par un premier geste. */
+export const audioOut = () => output;
+export const onWake = (ready: () => void) => { waiting.push(ready); };
 const last = new Map<string, number>();
 
 /** Les navigateurs n'autorisent le son qu'après un geste, et le coupent parfois en arrière-plan. */
 function wake() {
-  if (document.hidden || volume() === 0) return;
+  if (document.hidden || (volume() === 0 && musicVolume() === 0)) return;
   try {
     if (!ctx) {
       ctx = new AudioContext({ latencyHint: "interactive" });
@@ -159,6 +164,8 @@ function wake() {
       limiter.threshold.value = -14;
       limiter.ratio.value = 8;
       master.connect(limiter).connect(ctx.destination);
+      output = { ctx, node: limiter };
+      for (const ready of waiting) ready();
       updateVolume();
       // Sur iPhone : ne coupe pas la musique du joueur.
       const { audioSession } = navigator as { audioSession?: { type: string } };

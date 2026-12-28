@@ -250,6 +250,8 @@ tbody tr { border-top: 1px solid #ffffff1c; }
 .level:hover { filter: brightness(1.07); }
 .level:active:not([aria-disabled=true]) { transform: translateY(2px); }
 .endless { display: flex; align-items: center; gap: 4px; min-height: 84px; padding: 10px 14px 14px; border-radius: 8px; text-align: left; text-shadow: 0 1px 3px #0009; background: linear-gradient(100deg, #2b2850, #8c2f2a 45%, #1f7286); box-shadow: inset 0 -5px 0 #0004; }
+.endless.daily { background: linear-gradient(100deg, #7a4a12, #d98a24 55%, #ffd24d); }
+.endless.daily.won { background: linear-gradient(100deg, #1f5c54, #3f8a5a 60%, #7ed957); }
 .endless:hover { filter: brightness(1.1); }
 .endless .what strong { font-size: 24px; }
 .endless img { width: 58px; height: 58px; }
@@ -399,7 +401,7 @@ button.keeper:hover { filter: brightness(1.1); }
   #menu nav button { min-height: 46px; padding: 0 20px; }
   #menu main { padding: 10px 24px 32px; }
   .themes { grid-template-columns: 1fr 1fr; }
-  .endless { grid-column: 1 / -1; }
+  .endless { grid-column: auto; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
 }
 :root:not([data-motion=completes]) * { transition: none !important; animation: none !important; }

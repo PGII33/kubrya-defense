@@ -6,7 +6,8 @@ import { TICKS_PER_SECOND } from "../core/sim";
 import type { Catalog, GameState, LevelDef, RelicDef } from "../core/types";
 import { RARITY } from "./labels";
 import { sfx, updateVolume } from "../audio";
-import { motion, setSettings, volume, wantsLess, type Motion } from "../settings";
+import { updateMusicVolume } from "../music";
+import { motion, musicVolume, setSettings, volume, wantsLess, type Motion } from "../settings";
 import { openSheet } from "./sheet";
 
 type Faces = Record<string, string>;
@@ -43,22 +44,29 @@ export function showPause(resume: () => void, restart: (() => void) | null, quit
 const MOTION: [Motion, string][] = [["completes", "Complètes"], ["douces", "Douces"], ["aucune", "Aucune"]];
 /** Réglages de l'appareil. back : ce qui se rouvre en fermant. */
 export function showSettings(back: () => void) {
-  const percent = () => (volume() ? `${Math.round(volume() * 100)} %` : "Coupés");
+  const percent = (value: number, none: string) => (value ? `${Math.round(value * 100)} %` : none);
+  const slider = (id: string, label: string, value: number, none: string) =>
+    `<h2><label for="${id}">${label}</label><output for="${id}">${percent(value, none)}</output></h2><input id="${id}" type="range" min="0" max="100" step="5" value="${Math.round(value * 100)}" />`;
   openSheet(`<h1 id="screen-title">Réglages</h1>
-    <h2><label for="volume">Sons</label><output for="volume">${percent()}</output></h2><input id="volume" type="range" min="0" max="100" step="5" value="${Math.round(volume() * 100)}" />
+    ${slider("volume", "Sons", volume(), "Coupés")}${slider("music", "Musique", musicVolume(), "Coupée")}
     <h2>Animations</h2><div class="segment" role="group" aria-label="Animations">${MOTION.map(([id, label]) => `<button data-id="${id}" aria-pressed="${motion() === id}">${label}</button>`).join("")}</div>
     <p class="note">${wantsLess() ? "Ton appareil demande moins d'animations (accessibilité ou économie d'énergie). Choisis « Complètes » pour tout voir quand même." : "« Douces » retire les flashs et les secousses."}</p>
     <button class="btn go" data-id="close">Fermer</button>`, {
     close: back,
     ...Object.fromEntries(MOTION.map(([id]) => [id, () => { setSettings({ motion: id }); showSettings(back); }])),
   });
-  const slider = document.querySelector<HTMLInputElement>("#volume")!;
-  slider.addEventListener("input", () => {
-    setSettings({ volume: Number(slider.value) / 100 });
-    updateVolume();
-    document.querySelector("#screen output")!.textContent = percent();
-  });
-  slider.addEventListener("change", () => sfx("rang-poli"));
+  const listen = (id: "volume" | "music", none: string, apply: () => void) => {
+    const input = document.querySelector<HTMLInputElement>(`#${id}`)!;
+    input.addEventListener("input", () => {
+      const value = Number(input.value) / 100;
+      setSettings({ [id]: value });
+      apply();
+      document.querySelector(`#screen output[for=${id}]`)!.textContent = percent(value, none);
+    });
+    return input;
+  };
+  listen("volume", "Coupés", updateVolume).addEventListener("change", () => sfx("rang-poli"));
+  listen("music", "Coupée", updateMusicVolume);
 }
 
 /** Mode infini : trois thèmes, avec leurs monstres et leur boss. */
@@ -98,10 +106,12 @@ const duration = (state: GameState) => {
 };
 
 export function showEnd(catalog: Catalog, level: LevelDef, state: GameState, reward: Reward, copies: number, faces: Faces,
-  actions: { restart: () => void; menu: () => void; next: (() => void) | null }) {
+  actions: { restart: () => void; menu: () => void; next: (() => void) | null }, max?: number) {
   const { won, drop } = reward;
+  // Une règle de défi peut changer le Noyau.
+  const core = Math.max(state.coreHp, max ?? level.map.coreHp);
   const text = won
-    ? state.coreHp >= level.map.coreHp ? "Pas une miette perdue." : "Le Noyau tient bon. Un peu ébréché, mais bon."
+    ? state.coreHp >= core ? "Pas une miette perdue." : "Le Noyau tient bon. Un peu ébréché, mais bon."
     : state.wave === level.waves.length ? "Si près du but. Garde des Gravats pour la dernière vague." : "Gloutombre a fini son assiette. Le monde mérite une deuxième tournée.";
   const unit = drop && catalog.towers[drop.id]!;
   const loot = unit
@@ -113,7 +123,7 @@ export function showEnd(catalog: Catalog, level: LevelDef, state: GameState, rew
     <div class="gains"><span class="gem">+${reward.prismes} Prismes</span>${reward.colle ? `<span class="glue">+${reward.colle} Colle</span>` : ""}</div>
     ${reward.firstClear ? `<p class="note">Bonus de première victoire compris.</p>` : ""}${gift}${loot}
     <dl><dt>Vagues</dt><dd>${state.wave} / ${level.waves.length}</dd><dt>Ennemis vaincus</dt><dd>${state.kills}</dd>
-      <dt>Noyau</dt><dd>${state.coreHp} / ${level.map.coreHp}</dd><dt>Durée</dt><dd>${duration(state)}</dd></dl>
+      <dt>Noyau</dt><dd>${state.coreHp} / ${core}</dd><dt>Durée</dt><dd>${duration(state)}</dd></dl>
     ${actions.next ? `<button class="btn go" data-id="next">Niveau suivant</button>` : ""}
     <button class="btn${actions.next ? "" : " go"}" data-id="restart">${won ? "Rejouer" : "Recommencer"}</button>
     <button class="btn" data-id="menu">Retour au menu</button>`, { restart: actions.restart, menu: actions.menu, next: actions.next ?? (() => {}) });

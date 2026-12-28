@@ -93,7 +93,7 @@ function mapOf(run: EndlessRun): MapDef {
 export const endlessHp = (wave: number): number => Math.round(95 * 1.22 ** (wave - 1)) / 100;
 
 /** Les cinq vagues d'un thème : chaque monstre seul, puis mélangés, une élite, et enfin le boss. */
-function wavesOf(catalog: Catalog, theme: ThemeDef, before: ThemeDef | undefined, block: number): WaveDef[] {
+export function wavesOf(catalog: Catalog, theme: ThemeDef, before: ThemeDef | undefined, block: number): WaveDef[] {
   const { monsters: [first, second], elites, boss } = theme.endless;
   const guest = before?.endless.monsters[block % 2] ?? second;
   return Array.from({ length: BLOCK }, (_, i) => {

@@ -57,6 +57,9 @@ export interface PowerDef {
   /** Part du coût retirée par une relique. */
   discount?: number;
 }
+/** Règle spéciale d'un défi du jour. */
+export type DailyRuleId = "course" | "geants" | "foule" | "avare" | "cristal" | "longue-vue" | "vedette";
+export interface DailyRule { id: DailyRuleId; name: string; text: string }
 /** Bonus du mode infini, gardé jusqu'à la fin de la partie. */
 export type RelicId = "allumettes" | "ressort" | "glacon" | "loupe" | "tirelire" | "carnet" | "dentier" | "metronome" | "couverture" | "pansement";
 export interface RelicDef { id: RelicId; name: string; text: string }
@@ -157,6 +160,7 @@ export interface Catalog {
   /** Combats contre les gardiens, hors de la suite des niveaux. */
   trials: LevelDef[];
   relics: RelicDef[];
+  dailyRules: DailyRule[];
   themes: ThemeDef[];
 }
 /** Ce dont une partie a besoin. */

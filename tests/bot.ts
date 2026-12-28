@@ -1,5 +1,6 @@
 import { CATALOG, contentOf } from "../src/content";
 import { chooseRelic, chooseTheme, createEndless, offerOf, relicOffer } from "../src/core/endless";
+import { dailyContent, dailyOf } from "../src/core/daily";
 import { pathLength, pointAt } from "../src/core/path";
 import { BRANCH_LEVEL, canPlace, canUsePower, createGame, isOver, step, upgradeCost } from "../src/core/sim";
 import type { Command, Content, GameState, PathIndex } from "../src/core/types";
@@ -60,6 +61,15 @@ export function play(levelId: string, plan: Plan, seed = 1): GameState {
   const content = contentOf(levelId, team);
   const slots = rankSlots(content);
   let state = createGame(content, team, seed);
+  for (let i = 0; i < 30 * 60 * 30 && !isOver(state); i++) state = step(content, state, decide(content, state, plan, slots));
+  return state;
+}
+/** Défi du jour, joué par un robot. */
+export function playDaily(day: number, plan: Plan): GameState {
+  const team = teamOf(plan);
+  const content = dailyContent(CATALOG, dailyOf(CATALOG, day), team);
+  const slots = rankSlots(content);
+  let state = createGame(content, team, day);
   for (let i = 0; i < 30 * 60 * 30 && !isOver(state); i++) state = step(content, state, decide(content, state, plan, slots));
   return state;
 }

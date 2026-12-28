@@ -1,13 +1,14 @@
 import enemies from "../data/enemies.json";
 import levels from "../data/levels.json";
 import themes from "../data/themes.json";
+import dailyRules from "../data/regles-defi.json";
 import relics from "../data/relics.json";
 import trials from "../data/trials.json";
 import towers from "../data/towers.json";
 import units from "../data/units.json";
 import { withFactions } from "./core/factions";
 import { findLevel } from "./core/levels";
-import type { Catalog, Content, EnemyDef, LevelDef, RelicDef, TeamMember, ThemeDef, TowerDef } from "./core/types";
+import type { Catalog, Content, DailyRule, EnemyDef, LevelDef, RelicDef, TeamMember, ThemeDef, TowerDef } from "./core/types";
 
 const byId = <T extends { id: string }>(list: T[]) => Object.fromEntries(list.map((item) => [item.id, item]));
 
@@ -17,6 +18,7 @@ export const CATALOG: Catalog = {
   enemies: byId(enemies as EnemyDef[]),
   levels: levels as unknown as LevelDef[],
   relics: relics as RelicDef[],
+  dailyRules: dailyRules as DailyRule[],
   trials: trials as unknown as LevelDef[],
   themes: themes as ThemeDef[],
 };

@@ -4,7 +4,8 @@ import {
 } from "three";
 import { pathLength, pointAt } from "../core/path";
 import { attackOf, AURAS, auraOn, BRANCH_LEVEL, enemyPosition, rangeOf, type AuraKind } from "../core/sim";
-import type { Content, Enemy, GameEvent, GameState, PowerDef, ThemeDef } from "../core/types";
+import type { Content, Enemy, GameEvent, GameState, PowerDef, ThemeDef, Tower, TowerLevel } from "../core/types";
+import { BLAST_STYLES, SHOT_STYLES, WAVE_STYLES, type Brush } from "./attacks";
 import { Effects } from "./effects";
 import { bakeIsland } from "./island";
 import { MODELS, PARTS } from "./models";
@@ -17,6 +18,8 @@ const PAD_Y = 0.25;
 const MAX_BARS = 320;
 const MAX_PIPS = 260;
 const MAX_SHOTS = 128;
+const MAX_BEAMS = 40;
+const BEAM_LIFE = 0.28;
 const COLORS: Record<string, string[]> = {
   "theiere-2": ["#8f3560", "#efbf46", "#fff3d2"],
   parapluie: ["#4f78c4", "#f0c850"],
@@ -96,7 +99,13 @@ export class View {
   private core = meshOf(MODELS.noyau!);
   private sun = new DirectionalLight("#fff0d0", 2.6);
   private bars = new InstancedMesh(new BoxGeometry(1, 1, 0.01), new MeshBasicMaterial({ depthTest: false }), MAX_BARS);
-  private shots = new InstancedMesh(new BoxGeometry(0.14, 0.14, 0.14), new MeshLambertMaterial({ emissive: "#333333" }), MAX_SHOTS);
+  private shots = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshLambertMaterial({ emissive: "#333333" }), MAX_SHOTS);
+  /** Rayons : une boîte étirée de la tour à sa cible, qui s'amincit. */
+  private beams = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ transparent: true, opacity: 0.85 }), MAX_BEAMS);
+  private rays: { from: Vector3; to: Vector3; age: number; color: string; width: number }[] = [];
+  /** Niveaux de seconde branche : ils disent si un projectile vient d'une évolution. */
+  private evolved = new Set<TowerLevel>();
+  private brush!: Brush;
   private pips = new InstancedMesh(new BoxGeometry(0.12, 0.12, 0.12), new MeshLambertMaterial({ color: "#ffd24d", emissive: "#6b4a00" }), MAX_PIPS);
   /** Une flèche au-dessus d'une tour par bonus reçu. */
   private arrows = new InstancedMesh(new ConeGeometry(0.13, 0.22, 4), new MeshBasicMaterial({ depthTest: false, transparent: true }), MAX_ARROWS);
@@ -126,13 +135,14 @@ export class View {
 
     this.scene.add(this.core);
 
-    for (const mesh of [this.bars, this.shots, this.pips, this.arrows]) {
+    for (const mesh of [this.bars, this.shots, this.beams, this.pips, this.arrows]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false;
       mesh.count = 0;
       this.scene.add(mesh);
     }
     for (let i = 0; i < MAX_SHOTS; i++) this.shots.setColorAt(i, new Color("#ffffff"));
+    for (let i = 0; i < MAX_BEAMS; i++) this.beams.setColorAt(i, new Color("#ffffff"));
     for (let i = 0; i < MAX_BARS; i++) this.bars.setColorAt(i, new Color("#ffffff"));
     for (let i = 0; i < MAX_ARROWS; i++) this.arrows.setColorAt(i, new Color("#ffffff"));
     this.bars.renderOrder = this.arrows.renderOrder = 5;
@@ -143,11 +153,14 @@ export class View {
       this.scene.add(mesh);
     }
     this.effects = new Effects(this.scene);
+    this.brush = { effects: this.effects, prop: (...args) => this.prop(...args) };
   }
 
   /** Change de niveau : nouvelle île, plus aucun personnage. */
   load(content: Content, theme: ThemeDef, themes: ThemeDef[] = [theme]) {
     this.content = content;
+    this.evolved = new Set(Object.values(content.towers).flatMap((t) => t.paths[1]?.levels ?? []));
+    this.rays = [];
     if (this.island) {
       this.world3d.remove(this.island);
       this.island.geometry.dispose();
@@ -316,6 +329,7 @@ export class View {
       } else if (event.type === "explosion") {
         const p = this.world(event.x, event.y, 0.15);
         this.effects.ring(p.x, p.y, p.z, event.radius, SHOTS[event.from]!.slice(1), 0.28);
+        BLAST_STYLES[event.from]?.(this.brush, p, event.radius, SHOTS[event.from]!);
       } else if (event.type === "pouvoir") {
         this.unleash(state, event.tower, event.kind);
       } else if (event.type === "trempee") {
@@ -339,7 +353,12 @@ export class View {
         if (!tower) continue;
         const [x, y] = this.content.map.slots[tower.slot]!;
         const p = this.world(x, y, PAD_Y);
-        if (event.type === "onde") this.effects.ring(p.x, 0.05, p.z, rangeOf(this.content, state, tower), SHOTS[tower.type]!);
+        if (event.type === "onde") {
+          const [radius, colors] = [rangeOf(this.content, state, tower), SHOTS[tower.type]!];
+          const style = WAVE_STYLES[this.keyOf(tower)];
+          if (style) style(this.brush, p, radius, colors);
+          else this.effects.ring(p.x, 0.05, p.z, radius, colors);
+        } else if (event.type === "tir") this.fire(state, tower, p);
         else if (event.type === "pose") this.effects.burst(p.x, p.y, p.z, ["#a9afc0", "#ffffff"], 12);
         else if (event.type === "amelioration") this.effects.burst(p.x, p.y + 0.5, p.z, ["#ffd24d", "#fff6df"], 22, 2.4);
         else if (event.type === "recolte") this.effects.burst(p.x, p.y + 0.9, p.z, ["#ffd24d"], 5, 1.2);
@@ -350,6 +369,33 @@ export class View {
         }
       }
     }
+  }
+
+  private keyOf = (tower: Tower) => (tower.path === 1 && tower.level >= BRANCH_LEVEL ? `${tower.type}-2` : tower.type);
+  /** Les tours à rayon touchent d'un trait : le projectile des règles reste caché. */
+  private fire(state: GameState, tower: Tower, from: Vector3) {
+    const style = SHOT_STYLES[this.keyOf(tower)];
+    if (!style?.beam) return;
+    const [x, y] = this.content.map.slots[tower.slot]!;
+    for (const shot of state.projectiles) {
+      if (shot.from !== tower.type || shot.hit.length || (shot.x - x) ** 2 + (shot.y - y) ** 2 > 0.2) continue;
+      const target = state.enemies.find((e) => e.id === shot.targetId);
+      if (!target || this.rays.length >= MAX_BEAMS) continue;
+      const at = enemyPosition(this.content, target);
+      this.rays.push({ from: from.clone().setY(PAD_Y + 0.75), to: this.world(at.x, at.y, this.content.enemies[target.type]!.flying ? 0.5 : 0.1), age: 0, color: style.beam, width: style.width! });
+    }
+  }
+  private drawBeams(dt: number) {
+    this.rays = this.rays.filter((ray) => (ray.age += dt) < BEAM_LIFE);
+    this.rays.forEach(({ from, to, age, color, width }, i) => {
+      const thin = width * (1 - age / BEAM_LIFE);
+      this.matrix.lookAt(to, from, UP).scale(new Vector3(thin, thin, from.distanceTo(to))).setPosition(from.clone().lerp(to, 0.5));
+      this.beams.setMatrixAt(i, this.matrix);
+      this.beams.setColorAt(i, TINT.set(color));
+    });
+    this.beams.count = this.rays.length;
+    this.beams.instanceMatrix.needsUpdate = true;
+    this.beams.instanceColor!.needsUpdate = true;
   }
 
   /** Éclat d'un pouvoir, là où il agit. */
@@ -561,10 +607,17 @@ export class View {
     const shots = state.projectiles.slice(0, MAX_SHOTS);
     shots.forEach((shot, i) => {
       const old = oldShots.get(shot.id) ?? shot;
+      const style = SHOT_STYLES[this.evolved.has(shot.level) ? `${shot.from}-2` : shot.from] ?? {};
       const p = this.world(old.x + (shot.x - old.x) * alpha, old.y + (shot.y - old.y) * alpha, 0.35);
-      this.matrix.makeRotationY(this.time * 12 + shot.id).setPosition(p);
+      const target = positions.get(shot.targetId);
+      // La cloche redescend à l'approche de la cible.
+      if (style.lob && target) p.y += style.lob * Math.sin(Math.min(1, Math.hypot(target.x - p.x, target.z - p.z) / 2.4) * Math.PI * 0.75);
+      const [w, h, l] = style.beam && !shot.hit.length ? [0, 0, 0] : style.size ?? [0.14, 0.14, 0.14];
+      const angle = style.spin || !target ? this.time * 12 + shot.id : Math.atan2(target.x - p.x, target.z - p.z);
+      this.matrix.makeRotationY(angle).scale(SCALE.set(w, h, l)).setPosition(p);
       this.shots.setMatrixAt(i, this.matrix);
-      this.shots.setColorAt(i, TINT.set(SHOTS[shot.from]![shot.level.splash ? 1 : 0]!));
+      this.shots.setColorAt(i, TINT.set(style.color ?? SHOTS[shot.from]![shot.level.splash ? 1 : 0]!));
+      if (style.trail && moving && Math.random() < dt * style.rate!) this.effects.trail(p.x, p.y, p.z, style.trail[shot.id % style.trail.length]!);
     });
     this.shots.count = shots.length;
     this.shots.instanceMatrix.needsUpdate = true;
@@ -578,6 +631,7 @@ export class View {
     this.core.material.emissive.set(this.coreHit > 0 ? "#ff3b30" : "#1c8f88").multiplyScalar(this.coreHit > 0 ? this.coreHit : 0.6);
     this.marker.scale.setScalar(1 + Math.sin(this.time * 5) * 0.04);
 
+    this.drawBeams(dt);
     this.effects.update(dt);
     this.moveProps(dt);
     this.shake = Math.max(0, this.shake - dt);
@@ -689,3 +743,5 @@ export class View {
 }
 const BAR = new Color();
 const TINT = new Color();
+const SCALE = new Vector3();
+const UP = new Vector3(0, 1, 0);
