@@ -324,23 +324,23 @@ describe("gardiens", () => {
       expect(applyCommands(CONTENT, state, [power]).gauge).toBe(state.gauge);
     expect(applyCommands(CONTENT, guard("souche", target), [power]).gauge).toBe(0);
   });
-  it("plus un gardien est rare, plus son pouvoir est fort et moins il coûte", () => {
+  it("plus un gardien est rare, plus son pouvoir est fort et plus il coûte", () => {
     for (const id of ["souche", "scaphandre", "bourdon"]) {
       const ranks = RARITIES.map((rarity) => ({ ...CATALOG.towers[id]!, rarity }));
       const force = (def: (typeof ranks)[number]) => { const p = powerOf(def); return (p.time ?? 1) * (p.damage ?? 1) * (p.push ?? 1); };
       for (let i = 1; i < ranks.length; i++) {
-        expect(powerCost(ranks[i]!)).toBeLessThan(powerCost(ranks[i - 1]!));
+        expect(powerCost(ranks[i]!)).toBeGreaterThan(powerCost(ranks[i - 1]!));
         expect(force(ranks[i]!)).toBeGreaterThan(force(ranks[i - 1]!));
       }
     }
   });
-  it("aucune vague de l'Histoire ne recharge un pouvoir à elle seule", () => {
+  it("à partir de Poli, aucune vague de l'Histoire ne recharge un pouvoir à elle seule", () => {
     const points = (id: string): number => {
       const { boss, coreDamage, split } = CATALOG.enemies[id]!;
       return (boss ? 10 : coreDamage > 1 ? 5 : 1) + (split ? split.count * points(split.enemy) : 0);
     };
     const most = Math.max(...[...CATALOG.levels, ...CATALOG.trials].flatMap((l) => l.waves.map((w) => w.groups.reduce((sum, g) => sum + g.count * points(g.enemy), 0))));
-    for (const def of Object.values(CATALOG.towers)) if (def.power) expect(powerCost(def)).toBeGreaterThan(most);
+    for (const def of Object.values(CATALOG.towers)) if (def.power && !["brut", "taille"].includes(def.rarity)) expect(powerCost(def)).toBeGreaterThan(most);
   });
   it("Papi Souche fige le sol, épargne les volants et ralentit seulement les boss", () => {
     const state = applyCommands(CONTENT, guard("souche", [{ ...enemy(1, "theiere", 5), immuneTicks: 60 }, enemy(2, "parapluie", 5), enemy(3, "machoire", 5), enemy(4, "boule", 5)]), [power]);

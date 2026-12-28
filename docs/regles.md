@@ -58,12 +58,12 @@ Des tours à part, de n'importe quelle rareté. Un seul par partie, sur le socle
 - **Jauge** : elle se charge seulement quand il est posé. Un ennemi vaincu vaut 1, une élite 5, un boss 10. Elle s'arrête une fois pleine.
 - Le pouvoir se lance à la main, pendant une vague, même si le gardien est assommé.
 
-La rareté règle la force du pouvoir et son coût (`POWER` dans `src/core/rules.ts`). Une vague de l'Histoire rapporte 70 points au plus :
-aucun gardien ne se recharge entièrement en une seule.
+La rareté règle la force du pouvoir et son coût (`POWER` dans `src/core/rules.ts`). Plus il est fort, plus il coûte.
+Une vague de l'Histoire rapporte 70 points au plus : à partir de Poli, il en faut plusieurs pour le recharger.
 
 | Rareté | Brut | Taillé | Poli | Gravé | Runique | Primordial |
 |---|---|---|---|---|---|---|
-| Points | 130 | 115 | 100 | 90 | 80 | 75 |
+| Points | 30 | 50 | 75 | 100 | 125 | 150 |
 | Force | 70 % | 85 % | 100 % | 125 % | 150 % | 200 % |
 
 | Gardien | Obtention | Pouvoir |
