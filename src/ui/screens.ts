@@ -32,18 +32,19 @@ export function showRelics(relics: RelicDef[], state: GameState, faces: Faces, a
   }, true);
 }
 
-/** restart vaut null en mode infini, où quitter fait garder ses gains. */
-export function showPause(resume: () => void, restart: (() => void) | null, quit: () => void, settings: () => void, extra = "") {
+/** restart vaut null en mode infini, où quitter fait garder ses gains. later : quitter sans terminer la partie. */
+export function showPause(resume: () => void, restart: (() => void) | null, quit: () => void, settings: () => void, later: (() => void) | null = null, extra = "") {
   openSheet(`<h1 id="screen-title">Pause</h1><p>Gloutombre en profite pour se curer les dents.</p>
     <button class="btn go" data-id="close">Reprendre</button>
     ${restart ? `<button class="btn" data-id="restart">Recommencer</button>` : ""}
     <button class="btn" data-id="settings">Sons et animations</button>
-    <button class="btn" data-id="quit">${restart ? "Abandonner<small>Sans récompense</small>" : "Arrêter là<small>Tu gardes tes gains</small>"}</button>${extra}`, { close: resume, restart: restart ?? (() => {}), quit, settings });
+    ${later ? `<button class="btn" data-id="later">Continuer plus tard<small>Ta partie t'attend dans le menu</small></button>` : ""}
+    <button class="btn" data-id="quit">${restart ? "Abandonner<small>Sans récompense</small>" : "Arrêter là<small>Tu gardes tes gains</small>"}</button>${extra}`, { close: resume, restart: restart ?? (() => {}), quit, settings, later: later ?? (() => {}) });
 }
 
 const MOTION: [Motion, string][] = [["completes", "Complètes"], ["douces", "Douces"], ["aucune", "Aucune"]];
-/** Réglages de l'appareil. back : ce qui se rouvre en fermant. */
-export function showSettings(back: () => void) {
+/** Réglages de l'appareil. back : ce qui se rouvre en fermant. backup : ouvre la sauvegarde, hors partie seulement. */
+export function showSettings(back: () => void, backup?: () => void) {
   const percent = (value: number, none: string) => (value ? `${Math.round(value * 100)} %` : none);
   const slider = (id: string, label: string, value: number, none: string) =>
     `<h2><label for="${id}">${label}</label><output for="${id}">${percent(value, none)}</output></h2><input id="${id}" type="range" min="0" max="100" step="5" value="${Math.round(value * 100)}" />`;
@@ -51,9 +52,10 @@ export function showSettings(back: () => void) {
     ${slider("volume", "Sons", volume(), "Coupés")}${slider("music", "Musique", musicVolume(), "Coupée")}
     <h2>Animations</h2><div class="segment" role="group" aria-label="Animations">${MOTION.map(([id, label]) => `<button data-id="${id}" aria-pressed="${motion() === id}">${label}</button>`).join("")}</div>
     <p class="note">${wantsLess() ? "Ton appareil demande moins d'animations (accessibilité ou économie d'énergie). Choisis « Complètes » pour tout voir quand même." : "« Douces » retire les flashs et les secousses."}</p>
+    ${backup ? '<button class="btn" data-id="backup">Sauvegarde<small>La copier ou en reprendre une</small></button>' : ""}
     <button class="btn go" data-id="close">Fermer</button>`, {
-    close: back,
-    ...Object.fromEntries(MOTION.map(([id]) => [id, () => { setSettings({ motion: id }); showSettings(back); }])),
+    close: back, backup: backup ?? (() => {}),
+    ...Object.fromEntries(MOTION.map(([id]) => [id, () => { setSettings({ motion: id }); showSettings(back, backup); }])),
   });
   const listen = (id: "volume" | "music", none: string, apply: () => void) => {
     const input = document.querySelector<HTMLInputElement>(`#${id}`)!;

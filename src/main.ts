@@ -10,7 +10,7 @@ import { baseId, findLevel, isHard, isTrial, nextLevelId } from "./core/levels";
 import { applyCommands, createGame, isOver, linkedTo, nextIsFree, rangeOf, step, TICKS_PER_SECOND } from "./core/sim";
 import type { Command, Content, GameEvent, GameState } from "./core/types";
 import { View } from "./render/view";
-import { loadProfile, newSeed, saveProfile } from "./save";
+import { clearRun, isSaving, loadProfile, loadRun, newSeed, saveProfile, saveRun } from "./save";
 import { setMusic } from "./music";
 import { motion } from "./settings";
 import { clearCinema, showBoss, showPower } from "./ui/cinema";
@@ -45,6 +45,8 @@ let selected: number | null = null;
 let hovered: number | null = null;
 let previewRange: number | null = null;
 let paused = false;
+/** Le choix de thème s'ouvre seul une fois ; ensuite, un bouton le rouvre. */
+let offered = false;
 let speed = 1;
 /** Grand moment en cours : la caméra s'approche et le temps ralentit, ou s'arrête si rate vaut 0. */
 interface Film { x: number; y: number; zoom: number; rate: number; left: number; effects: number }
@@ -67,7 +69,11 @@ const hud = new Hud(faces, {
   choose: offer,
   resized: () => reframe(),
 });
-const menu = new Menu(CATALOG, faces, { play, change: remember, tutorial: () => { remember({ ...profile, tutorial: [] }); openMenu("histoire"); } });
+const menu = new Menu(CATALOG, faces, {
+  play, change: remember, tutorial: () => { remember({ ...profile, tutorial: [] }); openMenu("histoire"); },
+  saved: () => loadRun()?.state ?? null, resume, cash, saving: isSaving,
+  replace: (next) => { remember(next); openMenu("histoire"); },
+});
 const coach = new Coach({
   screen: (x, y) => view.screen(x, y),
   seen: (lessons) => {
@@ -77,8 +83,11 @@ const coach = new Coach({
 });
 
 function remember(next: Profile) {
+  const before = isSaving();
   profile = next;
   saveProfile(next);
+  // Dans les menus, un bandeau le dit et le reste.
+  if (before && !isSaving() && match) hud.toast("Ta progression ne s'enregistre plus !", 5000);
 }
 
 const themeOf = (id: string) => CATALOG.themes.find((t) => t.id === id)!;
@@ -103,6 +112,24 @@ function play(id: string) {
     `${isTrial(level) ? "Épreuve :" : baseId(id)}  ${level.name}${isHard(id) ? " (Indigeste)" : ""}`);
 }
 
+/** Reprend la partie infinie là où elle en était. Elle attend en pause, sauf si un choix est ouvert. */
+function resume() {
+  const saved = loadRun();
+  if (!saved) return openMenu("histoire");
+  start({ id: ENDLESS, ...saved }, saved.state.run!.themes, "Mode infini");
+  if (saved.state.phase !== "choix") pause(true);
+}
+/** Termine la partie à reprendre sans y retourner. */
+function cash() {
+  const saved = loadRun();
+  if (!saved) return openMenu("histoire");
+  settleRun(saved.state)();
+}
+/** Garde la partie infinie en cours, pour la reprendre même si l'onglet se ferme. */
+function keep() {
+  if (match?.id === ENDLESS && !match.showResult) saveRun(match.state);
+}
+
 /** Affiche la carte. Le dernier thème donne le ciel et la lumière. */
 function show(content: Content, themes: string[]) {
   const theme = themeOf(themes.at(-1)!);
@@ -122,6 +149,7 @@ function start(game: Pick<Match, "id" | "daily" | "content" | "state">, themes: 
   const own = LESSONS.some((id) => id === game.id && !profile.tutorial.includes(id));
   coach.start(profile, own || !profile.guardian ? game.id : "socle");
   hovered = null;
+  offered = false;
   paused = false;
   closeSheet();
   menu.hide();
@@ -158,6 +186,7 @@ function send(command: Command) {
     sfx("revente");
     select(null);
   }
+  keep();
   if (command.type === "auto") remember({ ...profile, auto: command.on });
 }
 
@@ -213,12 +242,13 @@ function float(x: number, y: number, text: string, kind = "") {
 
 function pause(value: boolean) {
   if (!match || match.showResult || isOver(match.state)) return;
-  const { id } = match;
+  const { id, state } = match;
   paused = value;
+  if (paused) keep();
   if (!paused) closeSheet();
   else {
     const settings = () => showSettings(() => pause(true));
-    if (id === ENDLESS) showPause(() => pause(false), null, stop, settings, relicList(CATALOG, match.state, faces));
+    if (id === ENDLESS) showPause(() => pause(false), null, stop, settings, state.wave ? () => openMenu("histoire") : null, relicList(CATALOG, match.state, faces));
     else showPause(() => pause(false), () => play(id), () => openMenu("histoire"), settings);
   }
 }
@@ -229,6 +259,7 @@ function go(next: { content: Content; state: GameState } | null | undefined): bo
   Object.assign(match, { content: next.content, state: next.state, previous: next.state, accumulator: 0, theme: next.state.run!.themes.at(-1)! });
   show(next.content, next.state.run!.themes);
   reframe();
+  keep();
   return true;
 }
 /** Mode infini : propose une relique, puis le prochain thème. */
@@ -266,15 +297,21 @@ function stop() {
   match.showResult!();
 }
 
+/** Enregistre les gains d'une partie infinie, qui ne peut plus reprendre. Renvoie de quoi afficher le bilan. */
+function settleRun(state: GameState): () => void {
+  const { profile: next, reward } = settleEndless(CATALOG, profile, state);
+  remember(next);
+  clearRun();
+  return () => showEndlessEnd(CATALOG, state, reward, next.endless, faces, { restart: () => play(ENDLESS), menu: () => openMenu("histoire") });
+}
+
 /** Enregistre tout de suite les récompenses : fermer l'onglet ne fait rien perdre. */
 function finish(game: Match) {
   const { id, state } = game;
   const menu = () => openMenu("histoire");
   const restart = () => play(id);
   if (id === ENDLESS) {
-    const { profile: next, reward } = settleEndless(CATALOG, profile, state);
-    remember(next);
-    game.showResult = () => showEndlessEnd(CATALOG, state, reward, next.endless, faces, { restart, menu });
+    game.showResult = settleRun(state);
     return;
   }
   if (game.daily) {
@@ -323,7 +360,12 @@ addEventListener("keydown", (event) => {
   else if (event.key === "Escape" || event.key.toLowerCase() === "p") pause(!paused);
   else if (event.key.toLowerCase() === "e" && !paused) send({ type: "pouvoir" });
 });
-document.addEventListener("visibilitychange", () => { if (document.hidden && match && !paused) pause(true); });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) return;
+  keep();
+  if (match && !paused) pause(true);
+});
+addEventListener("pagehide", keep);
 
 const powerButton = document.querySelector<HTMLElement>("#power")!;
 function reframe() {
@@ -341,8 +383,6 @@ function listen() {
   setMusic(match.theme, isOver(state) || state.phase !== "vague" ? 0 : state.enemies.some((e) => content.enemies[e.type]!.boss) ? 2 : 1, paused);
 }
 
-/** Le choix de thème s'ouvre seul une fois ; ensuite, un bouton le rouvre. */
-let offered = false;
 const TICK = 1 / TICKS_PER_SECOND;
 let last = performance.now();
 function frame(now: number) {
@@ -361,6 +401,8 @@ function frame(now: number) {
       match.previous = match.state;
       match.state = step(match.content, match.state);
       react(match, match.state.events);
+      // Chaque vague lancée ou repoussée est gardée, au cas où le téléphone fermerait le jeu sans prévenir.
+      if (match.state.wave !== match.previous.wave || match.state.phase !== match.previous.phase) keep();
     }
     if (isOver(match.state)) {
       match.previous = match.state;

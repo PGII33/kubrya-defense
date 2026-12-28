@@ -1,0 +1,68 @@
+import { endlessContent } from "./endless";
+import { createGame, isOver } from "./sim";
+import type { Ally, Catalog, Content, Enemy, GameState, RelicId, TeamMember, Tide, Tower } from "./types";
+
+const VERSION = 1;
+
+/** Une partie infinie à reprendre plus tard, ou null s'il n'y a encore rien à garder. Les tirs en vol sont abandonnés. */
+export function serializeRun(state: GameState): string | null {
+  if (!state.run || state.wave === 0 || isOver(state)) return null;
+  return JSON.stringify({ version: VERSION, state: { ...state, projectiles: [], events: [] } });
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const list = (value: unknown) => (Array.isArray(value) ? value.filter(isObject) : []);
+/** Garde les champs du modèle qui ont le bon type ; les autres prennent sa valeur. Un champ ajouté par une mise à jour ne perd donc pas la partie. */
+function fill<T extends object>(model: T, raw: Record<string, unknown>): T {
+  return Object.fromEntries(Object.entries(model).map(([key, usual]) => {
+    const value = raw[key];
+    const fits = typeof usual === "number" ? Number.isFinite(value) : typeof value === typeof usual && Array.isArray(value) === Array.isArray(usual);
+    return [key, fits ? value : usual];
+  })) as T;
+}
+
+const TOWER: Tower = { id: 0, type: "", slot: -1, level: 0, path: 0, cooldown: 0, harvest: 0, stun: 0, target: "premier", invested: 0, strikes: 0 };
+const ENEMY: Enemy = {
+  id: 0, type: "", hp: 0, maxHp: 0, dist: 0, lane: 0, slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0,
+  stunIn: 0, spitIn: 0, shieldIn: 0, shieldTicks: 0, tideIn: 0, revived: false,
+};
+const ALLY: Ally = { id: 0, dist: 0, hits: 0, damage: 0, nature: "vif", hit: [] };
+const TIDE: Tide = { id: 0, dist: 0, foe: false, hit: [], damage: 0, nature: "vif", push: 0, stunTime: 0, reach: 0 };
+const SPAWN = { at: 0, enemy: "", hp: 1 };
+
+/** Relit une partie infinie sans faire confiance à son contenu. Renvoie null si elle ne peut pas reprendre. */
+export function parseRun(catalog: Catalog, text: string | null): { content: Content; state: GameState } | null {
+  if (!text) return null;
+  try {
+    const saved: unknown = JSON.parse(text);
+    if (!isObject(saved) || saved.version !== VERSION || !isObject(saved.state)) return null;
+    const raw = saved.state;
+    const { run } = raw;
+    if (!isObject(run) || !Number.isFinite(run.seed) || !Array.isArray(run.themes) || !run.themes.length || !Array.isArray(run.relics)) return null;
+    if (!run.themes.every((id) => catalog.themes.some((t) => t.id === id))) return null;
+    const relics = catalog.relics.map((r) => r.id);
+    const team: TeamMember[] = list(raw.team).filter((m) => typeof m.id === "string" && Object.hasOwn(catalog.towers, m.id)).map((m) => ({ id: m.id as string, evolved: m.evolved === true }));
+    if (!team.length) return null;
+    const kept = { seed: run.seed as number, themes: run.themes as string[], relics: (run.relics as RelicId[]).filter((id) => relics.includes(id)) };
+    const content = endlessContent(catalog, team, kept);
+
+    const base = createGame(content, team, 0);
+    const state: GameState = {
+      ...fill(base, raw), run: kept, team, projectiles: [], events: [],
+      towers: list(raw.towers).map((t) => fill(TOWER, t)),
+      enemies: list(raw.enemies).map((e) => fill(ENEMY, e)),
+      allies: list(raw.allies).map((a) => fill(ALLY, a)),
+      tides: list(raw.tides).map((t) => fill(TIDE, t)),
+      spawnQueue: list(raw.spawnQueue).map((s) => fill(SPAWN, s)),
+    };
+    const slots = new Set(state.towers.map((t) => t.slot));
+    const sound = ["preparation", "vague", "choix"].includes(state.phase)
+      && Number.isInteger(state.wave) && state.wave >= 1 && state.wave <= content.waves.length && state.coreHp > 0
+      && slots.size === state.towers.length
+      && state.towers.every((t) => team.some((m) => m.id === t.type) && t.slot in content.map.slots && [0, 1, 2, 3, 4].includes(t.level) && !!catalog.towers[t.type]!.paths[t.path])
+      && [...state.enemies.map((e) => e.type), ...state.spawnQueue.map((s) => s.enemy)].every((id) => Object.hasOwn(catalog.enemies, id));
+    return sound ? { content, state } : null;
+  } catch {
+    return null;
+  }
+}

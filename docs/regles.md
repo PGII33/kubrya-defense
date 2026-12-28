@@ -32,6 +32,9 @@ S'ouvre après le niveau 1-4 (`src/core/endless.ts`). La carte et les vagues se 
 - Gains, gardés même en cas de défaite ou d'arrêt : 8 Prismes par vague tenue, 25 Prismes et 1 Colle par boss, un monstre capturé toutes les 10 vagues.
 - Paliers aux vagues 10, 20, 30… : le boss vient avec ses élites. Le premier passage donne 150 Prismes et 2 Colle de plus.
 
+- **Reprise** : la partie est gardée dans le navigateur à chaque vague, achat ou pause (`src/core/resume.ts`). Elle reprend en pause, au même instant ; seuls les tirs en vol sont perdus.
+  Une seule partie à la fois : pour en lancer une autre, on reprend la première ou on l'arrête en touchant ses gains.
+
 ### Reliques
 Après chaque boss du mode infini, une au choix parmi trois, avant le thème suivant (`data/relics.json`, effets dans `src/core/relics.ts` et `sim.ts`).
 Le tirage vient de la graine. Une relique déjà prise, ou sans effet possible sur l'équipe, n'est jamais proposée.
@@ -53,6 +56,10 @@ S'ouvre après le niveau 1-4 (`src/core/daily.ts`, règles dans `data/regles-def
 - Première victoire du jour : 290 Prismes et 2 Colle. Ensuite : 40 Prismes. Une défaite rapporte jusqu'à 60 % de ces 40 Prismes et n'empêche pas de réessayer.
 - Le jour change à minuit UTC, soit 1 h du matin en France l'hiver et 2 h l'été.
 - Le meilleur Noyau du jour est enregistré, en vue du classement.
+
+## Sauvegarde
+La progression reste dans le navigateur. Les réglages, ouverts depuis les menus, en donnent un code (`src/core/backup.ts`) à coller sur un autre appareil. Il remplace toute la progression, après confirmation.
+Un code abîmé est refusé. Il ne contient ni la partie infinie en cours, ni les réglages.
 
 ## Bonus entre tours
 Loupiote et Maestro aident les tours dans leur cercle, jamais une autre tour de soutien.

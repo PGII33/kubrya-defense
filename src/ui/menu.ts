@@ -8,9 +8,10 @@ import { BLOCK, ENDLESS, ENDLESS_AFTER } from "../core/endless";
 import { factionsOf, FACTION_STEPS } from "../core/factions";
 import { baseId, findLevel, HARD, isHard, isTrial } from "../core/levels";
 import { levelsOf, powerCost } from "../core/sim";
-import type { Catalog, LevelDef, PathIndex, TowerDef } from "../core/types";
+import type { Catalog, GameState, LevelDef, PathIndex, TowerDef } from "../core/types";
 import { bonusText, FACTION, hint, powerText, RARITY, ROLE, statsOf, strongAgainst } from "./labels";
 import { playEvolution, playSummon } from "./ceremony";
+import { showBackup } from "./backup";
 import { showSettings } from "./screens";
 import { closeSheet, openSheet } from "./sheet";
 
@@ -35,6 +36,15 @@ export interface MenuActions {
   change(profile: Profile): void;
   /** Recommence le tutoriel. */
   tutorial(): void;
+  /** Partie infinie à reprendre, s'il y en a une. */
+  saved(): GameState | null;
+  resume(): void;
+  /** Termine la partie à reprendre et donne ses gains. */
+  cash(): void;
+  /** Remplace toute la progression. */
+  replace(profile: Profile): void;
+  /** Faux si le navigateur refuse d'enregistrer. */
+  saving(): boolean;
 }
 
 /** Menus entre les parties. Toute la progression passe par les fonctions de core/profile. */
@@ -67,7 +77,8 @@ export class Menu {
       else if (go === "kind") {
         this.guards = arg === "gardiens";
         this.refresh();
-      } else if (go === "settings") showSettings(closeSheet);
+      } else if (go === "settings") showSettings(closeSheet, () => this.backup());
+      else if (go === "backup") this.backup();
     });
     setInterval(() => {
       if (this.root.hidden || this.busy) return;
@@ -107,8 +118,11 @@ export class Menu {
     const ready = Object.keys(this.profile.units).some((id) => canEvolve(this.catalog, this.profile, id));
     this.root.innerHTML = `<header><h1>Kubrya Defense</h1><div class="purse"><span class="gem" aria-label="${this.profile.prismes} Prismes">${this.profile.prismes}</span><span class="glue" aria-label="${this.profile.colle} pots de Colle">${this.profile.colle}</span><button class="btn gear" data-go="settings" aria-label="Réglages">${GEAR}</button></div></header>
       <nav aria-label="Menus">${TABS.map(([id, label]) => `<button data-go="tab" data-arg="${id}"${id === tab ? ' aria-current="page"' : ""}>${label}${id === "tours" && ready ? '<i class="dot" title="Évolution disponible"></i>' : ""}</button>`).join("")}</nav>
-      <main tabindex="-1">${body}</main>`;
+      <main tabindex="-1">${this.actions.saving() ? "" : `<div class="alert" role="alert"><p><b>Ta progression ne s'enregistre pas.</b> Ton navigateur la bloque : navigation privée ou stockage plein. Copie ton code avant de fermer.</p><button class="btn" data-go="backup">Copier mon code</button></div>`}${body}</main>`;
     this.root.querySelector("main")!.scrollTop = same ? scroll : 0;
+  }
+  private backup() {
+    showBackup(this.catalog, this.profile, this.actions.replace);
   }
   private update(profile: Profile) {
     this.profile = profile;
@@ -159,12 +173,22 @@ export class Menu {
   private endlessCard(): string {
     const open = ENDLESS_AFTER in this.profile.cleared;
     const { endless } = this.profile;
+    const saved = open && this.actions.saved();
     return `<button class="endless" data-go="endless" aria-disabled="${!open}"><span class="what"><strong>Mode infini</strong>
-      <small>${open ? (endless ? `Record : ${endless} vagues` : "La carte grandit, les vagues aussi") : `Bats le boss du niveau ${ENDLESS_AFTER} pour l'ouvrir`}</small></span>
+      <small>${saved ? `Partie en cours, vague ${saved.wave}` : open ? (endless ? `Record : ${endless} vagues` : "La carte grandit, les vagues aussi") : `Bats le boss du niveau ${ENDLESS_AFTER} pour l'ouvrir`}</small></span>
       ${["machoire", "langue", "nez"].map((id) => `<img src="${this.faces[id]}" alt="" class="${open ? "" : "shadow"}" />`).join("")}</button>`;
   }
   private endlessSheet() {
     const { endless } = this.profile;
+    const saved = this.actions.saved();
+    if (saved) {
+      openSheet(`<h1 id="screen-title">Mode infini</h1><p>Gloutombre a gardé ta place au chaud. Il a aussi goûté la chaise.</p>
+        <dl><dt>Vague</dt><dd>${saved.wave}</dd><dt>Noyau</dt><dd>${saved.coreHp}</dd><dt>Ton record</dt><dd>${endless ? `${endless} vagues` : "Aucun"}</dd></dl>
+        <h2>Équipe de cette partie</h2><div class="team-line">${saved.team.map(({ id }) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
+        <div class="two"><button class="btn" data-id="cash">Arrêter là<small>Tu gardes tes gains</small></button><button class="btn go" data-id="resume">Reprendre</button></div>
+        <button class="btn flat" data-id="close">Fermer</button>`, { resume: this.actions.resume, cash: this.actions.cash, close: closeSheet });
+      return;
+    }
     openSheet(`<h1 id="screen-title">Mode infini</h1><p>Les morceaux du monde se recollent, Gloutombre aussi. Tiens le plus longtemps possible.</p>
       <dl><dt>Ton record</dt><dd>${endless ? `${endless} vagues` : "Aucun"}</dd></dl>
       <h2>Comment ça marche</h2><ul class="rules"><li>Toutes les ${BLOCK} vagues, un boss, puis tu choisis un thème parmi trois.</li>
