@@ -8,6 +8,7 @@ import { applyCommands, createGame, isOver, linkedTo, rangeOf, step, TICKS_PER_S
 import type { Command, Content, GameEvent, GameState } from "./core/types";
 import { View } from "./render/view";
 import { loadProfile, newSeed, saveProfile } from "./save";
+import { Coach } from "./ui/coach";
 import { Hud } from "./ui/hud";
 import { Menu } from "./ui/menu";
 import { showChoice, showEnd, showEndlessEnd, showPause } from "./ui/screens";
@@ -45,7 +46,14 @@ const hud = new Hud(faces, {
   preview: (range) => { previewRange = range; },
   choose: offer,
 });
-const menu = new Menu(CATALOG, faces, { play, change: remember });
+const menu = new Menu(CATALOG, faces, { play, change: remember, tutorial: () => { remember({ ...profile, tutorial: [] }); openMenu("histoire"); } });
+const coach = new Coach({
+  screen: (x, y) => view.screen(x, y),
+  seen: (lessons) => {
+    remember({ ...profile, tutorial: [...new Set([...profile.tutorial, ...lessons])] });
+    menu.sync(profile);
+  },
+});
 
 function remember(next: Profile) {
   profile = next;
@@ -79,6 +87,9 @@ function show(content: Content, themes: string[]) {
 function start(game: Pick<Match, "id" | "content" | "state">, themes: string[], title: string) {
   match = { ...game, previous: game.state, accumulator: 0, endDelay: 0, showResult: null };
   show(game.content, themes);
+  // Lancer un niveau termine l'accueil ; quitter les menus n'interrompt pas leur leçon, elle reprendra.
+  if (!profile.tutorial.includes("debut")) remember({ ...profile, tutorial: [...profile.tutorial, "debut"] });
+  coach.start(profile, game.id);
   hovered = null;
   paused = false;
   closeSheet();
@@ -94,6 +105,7 @@ function openMenu(tab?: "histoire" | "tours" | "invocation") {
   app.hidden = true;
   floats.replaceChildren();
   menu.show(profile, tab);
+  coach.start(profile, profile.tutorial.includes("debut") && "1-1" in profile.cleared ? "menu" : "debut");
 }
 
 function select(slot: number | null) {
@@ -190,6 +202,7 @@ function finish(game: Match) {
     game.showResult = () => showEndlessEnd(CATALOG, state, reward, next.endless, faces, { restart, menu });
     return;
   }
+  if (state.phase === "victoire") coach.finish();
   const { profile: after, reward }: { profile: Profile; reward: Reward } = settle(CATALOG, profile, id, state);
   remember(after);
   const next = nextLevelId(CATALOG, id);
@@ -240,8 +253,9 @@ function frame(now: number) {
   const real = (now - last) / 1000;
   const dt = Math.min(real, 0.1);
   last = now;
+  const held = coach.update({ game: match && { content: match.content, state: match.state, selected }, tab: menu.current });
   if (!match) return;
-  if (!paused && !isOver(match.state)) {
+  if (!paused && !held && !isOver(match.state)) {
     match.accumulator += dt * speed;
     while (match.accumulator >= TICK && !isOver(match.state)) {
       match.accumulator -= TICK;

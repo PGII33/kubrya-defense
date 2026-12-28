@@ -4,6 +4,9 @@ import { nextRandom } from "./rng";
 import { activeRates, pickWeighted, RARITIES, type Rarity } from "./rules";
 import type { Catalog, GameState, LevelDef, TeamMember, TowerDef } from "./types";
 
+/** Leçons du tutoriel : l'accueil, les quatre niveaux du premier thème, puis les menus. */
+export const LESSONS = ["debut", "1-1", "1-2", "1-3", "1-4", "menu"] as const;
+export type Lesson = (typeof LESSONS)[number];
 export const TEAM_SIZE = 5;
 export const COPIES_TO_EVOLVE = 5;
 export const PULL_COST = 100;
@@ -31,6 +34,8 @@ export interface Profile {
   auto: boolean;
   /** Record du mode infini, en vagues repoussées. */
   endless: number;
+  /** Leçons déjà suivies ou passées. */
+  tutorial: Lesson[];
 }
 export interface Gain { id: string; isNew: boolean; refund: number }
 export interface Reward {
@@ -44,7 +49,7 @@ export function newProfile(catalog: Catalog, seed: number): Profile {
   return {
     version: 1, rng: seed | 0, prismes: 0, colle: 0, pity: 0,
     units: Object.fromEntries(starters.map((id) => [id, { copies: 1, evolved: false }])),
-    team: starters, cleared: {}, auto: false, endless: 0,
+    team: starters, cleared: {}, auto: false, endless: 0, tutorial: [],
   };
 }
 
@@ -192,6 +197,9 @@ export function parseProfile(catalog: Catalog, text: string | null): Profile | n
     }
     const team = Array.isArray(raw.team) ? [...new Set(raw.team)].filter((id) => id in profile.units).slice(0, TEAM_SIZE) : [];
     if (team.length) profile.team = team;
+    // Une sauvegarde d'avant le tutoriel : ce joueur sait déjà jouer.
+    const seen: unknown = raw.tutorial ?? (Object.keys(profile.cleared).length ? LESSONS : []);
+    profile.tutorial = LESSONS.filter((id) => Array.isArray(seen) && seen.includes(id));
     return Object.assign(profile, { prismes: count(raw.prismes), colle: count(raw.colle), pity: count(raw.pity), auto: raw.auto === true, endless: count(raw.endless) });
   } catch {
     return null;

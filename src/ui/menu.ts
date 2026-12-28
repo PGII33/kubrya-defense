@@ -16,6 +16,8 @@ const TABS: [Tab, string][] = [["histoire", "Histoire"], ["tours", "Tours"], ["i
 export interface MenuActions {
   play(levelId: string): void;
   change(profile: Profile): void;
+  /** Recommence le tutoriel. */
+  tutorial(): void;
 }
 
 /** Menus entre les parties. Toute la progression passe par les fonctions de core/profile. */
@@ -33,6 +35,7 @@ export class Menu {
       const { go, arg } = node.dataset;
       if (go === "tab") this.open(arg as Tab);
       else if (go === "level") this.levelSheet(this.catalog.levels.find((l) => l.id === arg)!);
+      else if (go === "tutorial") this.actions.tutorial();
       else if (go === "endless") this.endlessSheet();
       else if (go === "unit") this.unitSheet(this.catalog.towers[arg!]!);
       else if (go === "pull") this.pull(Number(arg) as 1 | 10);
@@ -43,6 +46,13 @@ export class Menu {
     this.profile = profile;
     this.root.hidden = false;
     this.open(tab);
+  }
+  /** La progression a changé ailleurs, sans rien à redessiner. */
+  sync(profile: Profile) {
+    this.profile = profile;
+  }
+  get current(): string {
+    return this.tab;
   }
   hide() {
     this.root.hidden = true;
@@ -72,7 +82,7 @@ export class Menu {
       return `<section class="theme" style="--sky:linear-gradient(${theme.sky.join(",")});--ground:${theme.card ?? theme.ground[0]};--soil:${theme.soil[0]}">
         <div class="band"><h2>${theme.name}</h2><p>${open ? theme.story : "Bats le boss précédent pour y monter."}</p></div>
         <ol>${levels.map((level) => this.levelRow(level)).join("")}</ol></section>`;
-    }).join("")}</div><p class="version">Version ${__VERSION__}. Ta progression est gardée dans ce navigateur.</p>`;
+    }).join("")}</div><p class="version"><button class="btn flat" data-go="tutorial">Revoir le tutoriel</button><br />Version ${__VERSION__}. Ta progression est gardée dans ce navigateur.</p>`;
   }
   private endlessCard(): string {
     const open = ENDLESS_AFTER in this.profile.cleared;
