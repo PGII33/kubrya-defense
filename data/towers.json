@@ -502,39 +502,39 @@
   {
     "id": "souche", "attack": "onde", "max": 1, "groundOnly": true,
     "tag": "Fige la carte", "summary": "Ses racines frappent et ralentissent tout ce qui marche autour de lui.",
-    "power": { "kind": "fige", "name": "Grand ronflement", "time": 4, "mark": 0.25, "summary": "Fige 4 s tous les ennemis au sol, qui reçoivent 25 % de dégâts en plus. Un boss ralentit seulement ; les volants passent au-dessus." },
+    "power": { "kind": "fige", "name": "Grand ronflement", "time": 4, "mark": 0.25 },
     "base": [
-      { "cost": 160, "range": 2.3, "cooldown": 2, "damage": 30, "slow": 0.35, "slowTime": 1.6 },
-      { "cost": 130, "range": 2.45, "cooldown": 2, "damage": 54, "slow": 0.4, "slowTime": 1.6 }
+      { "cost": 130, "range": 2.3, "cooldown": 2, "damage": 23, "slow": 0.35, "slowTime": 1.6 },
+      { "cost": 105, "range": 2.45, "cooldown": 2, "damage": 42, "slow": 0.4, "slowTime": 1.6 }
     ],
     "paths": [
       { "name": "Vieille Souche", "attack": "onde", "summary": "Ses racines vont de plus en plus loin.", "levels": [
-        { "cost": 215, "range": 2.6, "cooldown": 1.9, "damage": 95, "slow": 0.45, "slowTime": 1.8 },
-        { "cost": 330, "range": 2.8, "cooldown": 1.8, "damage": 150, "slow": 0.5, "slowTime": 1.8 },
-        { "cost": 490, "range": 3, "cooldown": 1.7, "damage": 235, "slow": 0.55, "slowTime": 2 }
+        { "cost": 175, "range": 2.6, "cooldown": 1.9, "damage": 73, "slow": 0.45, "slowTime": 1.8 },
+        { "cost": 265, "range": 2.8, "cooldown": 1.8, "damage": 115, "slow": 0.5, "slowTime": 1.8 },
+        { "cost": 395, "range": 3, "cooldown": 1.7, "damage": 180, "slow": 0.55, "slowTime": 2 }
       ] }
     ]
   },
   {
     "id": "scaphandre", "attack": "tir", "max": 1, "groundOnly": false,
     "tag": "Repousse tout", "summary": "Son ancre est lente, mais elle ne tombe qu'une fois.",
-    "power": { "kind": "maree", "name": "Marée haute", "damage": 1.5, "push": 3, "summary": "Une vague part du Noyau et remonte le chemin : elle blesse tout le monde et repousse de 3 cases, 1 pour un boss." },
+    "power": { "kind": "maree", "name": "Marée haute", "damage": 1.6, "push": 2.4 },
     "base": [
-      { "cost": 170, "range": 3, "cooldown": 2.6, "damage": 85 },
-      { "cost": 140, "range": 3.1, "cooldown": 2.6, "damage": 150 }
+      { "cost": 155, "range": 3, "cooldown": 2.6, "damage": 75 },
+      { "cost": 130, "range": 3.1, "cooldown": 2.6, "damage": 132 }
     ],
     "paths": [
       { "name": "Grand Fond", "attack": "tir", "summary": "Une ancre toujours plus lourde.", "levels": [
-        { "cost": 235, "range": 3.3, "cooldown": 2.5, "damage": 260 },
-        { "cost": 360, "range": 3.5, "cooldown": 2.4, "damage": 410 },
-        { "cost": 540, "range": 3.8, "cooldown": 2.2, "damage": 620 }
+        { "cost": 215, "range": 3.3, "cooldown": 2.5, "damage": 230 },
+        { "cost": 330, "range": 3.5, "cooldown": 2.4, "damage": 360 },
+        { "cost": 495, "range": 3.8, "cooldown": 2.2, "damage": 545 }
       ] }
     ]
   },
   {
     "id": "bourdon", "attack": "onde", "max": 1, "groundOnly": false,
     "tag": "Accélère tout", "summary": "Son tambour blesse tout ce qui l'entend. Donc tout le monde.",
-    "power": { "kind": "crescendo", "name": "Crescendo", "time": 8, "haste": 1, "summary": "Toutes tes tours attaquent deux fois plus vite pendant 8 s. La production de Gravats ne change pas." },
+    "power": { "kind": "crescendo", "name": "Crescendo", "time": 6, "haste": 1 },
     "base": [
       { "cost": 170, "range": 2.6, "cooldown": 2.2, "damage": 30 },
       { "cost": 140, "range": 2.75, "cooldown": 2.2, "damage": 54 }

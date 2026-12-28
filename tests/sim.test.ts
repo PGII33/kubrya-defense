@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG, contentOf } from "../src/content";
-import { applyCommands, auraOn, createGame, earlyBonus, enemyPosition, linkedTo, POWER_COST, rangeOf, step, TICKS_PER_SECOND } from "../src/core/sim";
+import { applyCommands, auraOn, createGame, earlyBonus, enemyPosition, linkedTo, powerCost, powerOf, rangeOf, step, TICKS_PER_SECOND } from "../src/core/sim";
+import { RARITIES } from "../src/core/rules";
 import type { Command, Enemy, GameState } from "../src/core/types";
 import { decide, PLANS } from "./bot";
 
@@ -297,7 +298,7 @@ describe("déroulé", () => {
 
 describe("gardiens", () => {
   const SOCLE = CONTENT.map.pedestal;
-  const guard = (type: string, enemies: Enemy[], gauge = POWER_COST): GameState =>
+  const guard = (type: string, enemies: Enemy[], gauge = powerCost(CATALOG.towers[type]!)): GameState =>
     ({ ...applyCommands(CONTENT, { ...rich(), phase: "vague", wave: 1, enemies, nextId: 500 }, [poser(SOCLE, type)]), gauge });
   const power: Command = { type: "pouvoir" };
 
@@ -312,15 +313,34 @@ describe("gardiens", () => {
     const fallen = [enemy(1, "theiere", 1, 0), enemy(2, "ebouillanteuse", 1, 0), enemy(3, "machoire", 1, 0)];
     expect(step(CONTENT, guard("souche", fallen, 0)).gauge).toBe(16);
     expect(step(CONTENT, { ...rich(), phase: "vague", wave: 1, enemies: fallen }).gauge).toBe(0);
-    const full = step(CONTENT, guard("souche", fallen, 25));
-    expect(full.gauge).toBe(POWER_COST);
+    const cost = powerCost(CATALOG.towers.souche!);
+    const full = step(CONTENT, guard("souche", fallen, cost - 5));
+    expect(full.gauge).toBe(cost);
     expect(full.events.filter((e) => e.type === "pret")).toHaveLength(1);
   });
   it("le pouvoir attend une jauge pleine, un ennemi et un gardien", () => {
     const target = [enemy(1, "theiere", 5)];
-    for (const state of [guard("souche", target, POWER_COST - 1), guard("souche", []), { ...rich(), phase: "vague" as const, wave: 1, enemies: target, gauge: POWER_COST }])
+    for (const state of [guard("souche", target, powerCost(CATALOG.towers.souche!) - 1), guard("souche", []), { ...rich(), phase: "vague" as const, wave: 1, enemies: target, gauge: 999 }])
       expect(applyCommands(CONTENT, state, [power]).gauge).toBe(state.gauge);
     expect(applyCommands(CONTENT, guard("souche", target), [power]).gauge).toBe(0);
+  });
+  it("plus un gardien est rare, plus son pouvoir est fort et moins il coûte", () => {
+    for (const id of ["souche", "scaphandre", "bourdon"]) {
+      const ranks = RARITIES.map((rarity) => ({ ...CATALOG.towers[id]!, rarity }));
+      const force = (def: (typeof ranks)[number]) => { const p = powerOf(def); return (p.time ?? 1) * (p.damage ?? 1) * (p.push ?? 1); };
+      for (let i = 1; i < ranks.length; i++) {
+        expect(powerCost(ranks[i]!)).toBeLessThan(powerCost(ranks[i - 1]!));
+        expect(force(ranks[i]!)).toBeGreaterThan(force(ranks[i - 1]!));
+      }
+    }
+  });
+  it("aucune vague de l'Histoire ne recharge un pouvoir à elle seule", () => {
+    const points = (id: string): number => {
+      const { boss, coreDamage, split } = CATALOG.enemies[id]!;
+      return (boss ? 10 : coreDamage > 1 ? 5 : 1) + (split ? split.count * points(split.enemy) : 0);
+    };
+    const most = Math.max(...[...CATALOG.levels, ...CATALOG.trials].flatMap((l) => l.waves.map((w) => w.groups.reduce((sum, g) => sum + g.count * points(g.enemy), 0))));
+    for (const def of Object.values(CATALOG.towers)) if (def.power) expect(powerCost(def)).toBeGreaterThan(most);
   });
   it("Papi Souche fige le sol, épargne les volants et ralentit seulement les boss", () => {
     const state = applyCommands(CONTENT, guard("souche", [{ ...enemy(1, "theiere", 5), immuneTicks: 60 }, enemy(2, "parapluie", 5), enemy(3, "machoire", 5), enemy(4, "boule", 5)]), [power]);
@@ -349,7 +369,7 @@ describe("gardiens", () => {
     expect(Object.fromEntries(moved)).toEqual({ 1: 3, 2: 3, 3: 1 });
     for (const e of state.enemies) expect(e.hp).toBeLessThan(1000);
   });
-  it("Maître Bourdon double la cadence pendant 8 s, sans produire plus de Gravats", () => {
+  it("Maître Bourdon double la cadence pendant 9 s, sans produire plus de Gravats", () => {
     const shots = (on: boolean) => {
       let state = applyCommands(CONTENT, { ...guard("bourdon", [{ ...enemy(1, "theiere", 1, 1e9), maxHp: 1e9 }]) }, [poser(2, "pip"), poser(0, "boulon"), ...(on ? [power] : [])]);
       const pip = state.towers[1]!.id;

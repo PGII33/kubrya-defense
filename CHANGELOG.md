@@ -7,6 +7,14 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
+## 0.6.1 (28 décembre 2026)
+- Un gardien peut avoir n'importe quelle rareté : Papi Souche devient Poli, Capitaine Scaphandre Gravé, Maître Bourdon reste Runique.
+- La rareté d'un gardien règle la force de son pouvoir et les points à récolter pour le charger.
+- Pouvoirs bien plus longs à charger : 100, 90 et 80 points au lieu de 30. Une vague ne suffit plus.
+- En échange, Marée haute frappe plus fort et Crescendo dure 9 s.
+- Les gardiens ont leur propre liste dans le menu Tours.
+- La rareté Primordial est rétablie, au-dessus de Runique. Aucun personnage pour l'instant.
+
 ## 0.6.0 (28 décembre 2026)
 - Gardiens : les Runiques se posent sur un socle doré, un seul par partie, avec un pouvoir qui se charge avec les ennemis vaincus.
 - Papi Souche, offert au niveau 2-4 (aussi à ceux qui l'ont déjà gagné) : fige tous les ennemis au sol.

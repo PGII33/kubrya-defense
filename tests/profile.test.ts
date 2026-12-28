@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG, contentOf } from "../src/content";
 import {
-  canEvolve, COPIES_TO_EVOLVE, defeatPrismes, evolve, gachaRates, GUARDIAN_PITY, isUnlocked, LESSONS, newProfile, parseProfile, PITY, pull, settle, teamOf, toggleTeam, type Profile,
+  canEvolve, COPIES_TO_EVOLVE, defeatPrismes, evolve, gachaRates, RUNIQUE_PITY, isUnlocked, LESSONS, newProfile, parseProfile, PITY, pull, settle, teamOf, toggleTeam, type Profile,
 } from "../src/core/profile";
 import { BANNER_SIZE, bannerAt, gachaPool, starOf } from "../src/core/banner";
 import { factionsOf } from "../src/core/factions";
@@ -134,7 +134,7 @@ describe("gardiens", () => {
     expect(parseProfile(CATALOG, JSON.stringify(profile))).toEqual(profile);
   });
   it("une sauvegarde qui avait déjà gagné le 2-4 reçoit Papi Souche, et peut ensuite le retirer", () => {
-    const { guardian: _, guardianPity: __, ...old } = { ...fresh(), cleared: { "2-4": 5 } };
+    const { guardian: _, runiquePity: __, ...old } = { ...fresh(), cleared: { "2-4": 5 } };
     const loaded = parseProfile(CATALOG, JSON.stringify(old))!;
     expect(loaded).toMatchObject({ guardian: "souche", units: { souche: { copies: 1, evolved: false } } });
     const without = toggleTeam(CATALOG, loaded, "souche");
@@ -153,13 +153,20 @@ describe("gardiens", () => {
     expect(nextLevelId(CATALOG, id)).toBeNull();
   });
   it("est garanti en 120 tirages, et un doublon rend 150 Prismes sans évolution", () => {
-    const ready = { ...fresh(), prismes: 100, guardianPity: GUARDIAN_PITY - 1 };
+    const ready = { ...fresh(), prismes: 100, runiquePity: RUNIQUE_PITY - 1 };
     const first = pull(CATALOG, ready, 1, BANNER)!;
     expect(first.gains[0]).toMatchObject({ id: "bourdon", isNew: true });
-    expect(first.profile).toMatchObject({ guardianPity: 0, pity: 0, guardian: "bourdon" });
-    const again = pull(CATALOG, { ...first.profile, prismes: 100, guardianPity: GUARDIAN_PITY - 1 }, 1, BANNER)!;
+    expect(first.profile).toMatchObject({ runiquePity: 0, pity: 0, guardian: "bourdon" });
+    const again = pull(CATALOG, { ...first.profile, prismes: 100, runiquePity: RUNIQUE_PITY - 1 }, 1, BANNER)!;
     expect(again.gains[0]).toMatchObject({ isNew: false, refund: 150 });
     expect(canEvolve(CATALOG, { ...first.profile, colle: 99, units: { bourdon: { copies: 5, evolved: false } } }, "bourdon")).toBe(false);
+  });
+  it("le compteur de la 0.6.0 est repris", () => {
+    const { runiquePity: _, ...old } = fresh();
+    expect(parseProfile(CATALOG, JSON.stringify({ ...old, guardianPity: 57 }))!.runiquePity).toBe(57);
+  });
+  it("chaque bannière montre un gardien, à côté des autres personnages", () => {
+    for (let hour = 0; hour < 50; hour++) expect(bannerAt(CATALOG, hour).filter((t) => t.power)).toHaveLength(1);
   });
   it("ne compte pas dans les bonus de faction", () => {
     expect(factionsOf(CATALOG.towers, ["mousso", "souche"])).toEqual(factionsOf(CATALOG.towers, ["mousso"]));
@@ -206,8 +213,8 @@ describe("évolution, équipe et sauvegarde", () => {
     expect(profile.team).toHaveLength(5);
   });
   it("une ancienne sauvegarde garde ses progrès et ne revoit pas le tutoriel", () => {
-    const { auto: _, endless: __, tutorial: ___, guardian: ____, guardianPity: _____, ...old } = win(fresh()).profile;
-    expect(parseProfile(CATALOG, JSON.stringify(old))).toEqual({ ...old, auto: false, endless: 0, guardian: null, guardianPity: 0, tutorial: LESSONS.slice(0, 6) });
+    const { auto: _, endless: __, tutorial: ___, guardian: ____, runiquePity: _____, ...old } = win(fresh()).profile;
+    expect(parseProfile(CATALOG, JSON.stringify(old))).toEqual({ ...old, auto: false, endless: 0, guardian: null, runiquePity: 0, tutorial: LESSONS.slice(0, 6) });
     const unplayed = { ...old, cleared: {} };
     expect(parseProfile(CATALOG, JSON.stringify(unplayed))!.tutorial).toEqual([]);
     expect(parseProfile(CATALOG, JSON.stringify({ ...old, tutorial: ["1-1", "inconnu", 3] }))!.tutorial).toEqual(["1-1"]);

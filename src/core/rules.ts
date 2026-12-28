@@ -1,5 +1,5 @@
 /** Règles pures : aucun accès au DOM, au rendu, à l'heure ou à Math.random. */
-export const RARITIES = ["brut", "taille", "poli", "grave", "runique"] as const;
+export const RARITIES = ["brut", "taille", "poli", "grave", "runique", "primordial"] as const;
 export type Rarity = (typeof RARITIES)[number];
 export type Nature = "vif" | "dense" | "creux";
 export type Role = "degats" | "controle" | "soutien" | "economie";
@@ -7,7 +7,17 @@ export type Faction = "sylvemousse" | "rouagiers" | "abyssaires" | "orpheons" | 
 
 /** Taux du gacha en pourcentage. Les Bruts s'obtiennent en jouant. */
 export const GACHA_RATES: Record<Rarity, number> = {
-  brut: 0, taille: 60, poli: 28, grave: 10, runique: 1.8,
+  brut: 0, taille: 60, poli: 28, grave: 10, runique: 1.8, primordial: 0.2,
+};
+
+/**
+ * Pouvoir d'un gardien selon sa rareté. cost : points à récolter, 1 par ennemi, 5 par élite, 10 par boss.
+ * strength : multiplie l'effet. Plus c'est rare, plus c'est fort et plus ça revient vite.
+ * Une vague de l'Histoire rapporte 70 points au plus : le pouvoir ne sert donc pas deux fois dans la même.
+ */
+export const POWER: Record<Rarity, { cost: number; strength: number }> = {
+  brut: { cost: 130, strength: 0.7 }, taille: { cost: 115, strength: 0.85 }, poli: { cost: 100, strength: 1 },
+  grave: { cost: 90, strength: 1.25 }, runique: { cost: 80, strength: 1.5 }, primordial: { cost: 75, strength: 2 },
 };
 
 /** Taux réels : une rareté sans personnage est retirée, et le reste ramené à 100 %. */

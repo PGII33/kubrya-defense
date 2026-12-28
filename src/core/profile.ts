@@ -12,14 +12,14 @@ export const COPIES_TO_EVOLVE = 5;
 export const PULL_COST = 100;
 /** Un Gravé est garanti au plus tard à ce tirage. */
 export const PITY = 40;
-/** Un gardien est garanti au plus tard à ce tirage. */
-export const GUARDIAN_PITY = 120;
+/** Un Runique ou mieux est garanti au plus tard à ce tirage, si la bannière en a un. */
+export const RUNIQUE_PITY = 120;
 const FIRST_CLEAR_PRISMES = 100;
 const DROP_COLLE = 2;
 /** Colle nécessaire pour évoluer. */
-export const EVOLVE_COLLE: Record<Rarity, number> = { brut: 3, taille: 4, poli: 5, grave: 6, runique: 8 };
+export const EVOLVE_COLLE: Record<Rarity, number> = { brut: 3, taille: 4, poli: 5, grave: 6, runique: 8, primordial: 10 };
 /** Prismes rendus pour un exemplaire devenu inutile. */
-export const REFUND: Record<Rarity, number> = { brut: 10, taille: 20, poli: 40, grave: 80, runique: 150 };
+export const REFUND: Record<Rarity, number> = { brut: 10, taille: 20, poli: 40, grave: 80, runique: 150, primordial: 300 };
 
 /** Progression d'un joueur entre les parties : sérialisable en JSON. */
 export interface Profile {
@@ -28,8 +28,8 @@ export interface Profile {
   prismes: number; colle: number;
   /** Tirages depuis le dernier Gravé. */
   pity: number;
-  /** Tirages depuis le dernier gardien. */
-  guardianPity: number;
+  /** Tirages depuis le dernier Runique ou mieux. */
+  runiquePity: number;
   units: Record<string, { copies: number; evolved: boolean }>;
   team: string[];
   /** Gardien emmené, en plus des cinq places de l'équipe. */
@@ -55,7 +55,7 @@ export interface Reward {
 export function newProfile(catalog: Catalog, seed: number): Profile {
   const starters = Object.values(catalog.towers).filter((t) => t.sources.includes("depart")).map((t) => t.id);
   return {
-    version: 1, rng: seed | 0, prismes: 0, colle: 0, pity: 0, guardianPity: 0,
+    version: 1, rng: seed | 0, prismes: 0, colle: 0, pity: 0, runiquePity: 0,
     units: Object.fromEntries(starters.map((id) => [id, { copies: 1, evolved: false }])),
     team: starters, guardian: null, cleared: {}, auto: false, endless: 0, tutorial: [],
   };
@@ -166,14 +166,14 @@ export function pull(catalog: Catalog, previous: Profile, count: 1 | 10, banner:
   let best = 0;
   for (let i = 0; i < count; i++) {
     profile.pity++;
-    profile.guardianPity++;
-    const sure = profile.guardianPity >= GUARDIAN_PITY && banner.some((t) => t.rarity === "runique");
+    profile.runiquePity++;
+    const sure = profile.runiquePity >= RUNIQUE_PITY && banner.some((t) => rank(t.rarity) >= rank("runique"));
     const least = sure ? "runique" : profile.pity >= PITY ? "grave" : count === 10 && i === 9 && best < rank("poli") ? "poli" : "brut";
     const allowed = rates.filter((r) => rank(r.rarity) >= rank(least));
     const { rarity } = pickWeighted(allowed, (r) => r.rate, random(profile));
     best = Math.max(best, rank(rarity));
     if (rank(rarity) >= rank("grave")) profile.pity = 0;
-    if (rarity === "runique") profile.guardianPity = 0;
+    if (rank(rarity) >= rank("runique")) profile.runiquePity = 0;
     const same = banner.filter((t) => t.rarity === rarity);
     gains.push(gain(catalog, profile, same[Math.floor(random(profile) * same.length)]!.id));
   }
@@ -224,7 +224,7 @@ export function parseProfile(catalog: Catalog, text: string | null): Profile | n
     // Une sauvegarde d'avant le tutoriel : ce joueur sait déjà jouer.
     const seen: unknown = raw.tutorial ?? (Object.keys(profile.cleared).length ? LESSONS.filter((id) => id !== "gardien" && id !== "socle") : []);
     profile.tutorial = LESSONS.filter((id) => Array.isArray(seen) && seen.includes(id));
-    return Object.assign(profile, { prismes: count(raw.prismes), colle: count(raw.colle), pity: count(raw.pity), guardianPity: count(raw.guardianPity), auto: raw.auto === true, endless: count(raw.endless) });
+    return Object.assign(profile, { prismes: count(raw.prismes), colle: count(raw.colle), pity: count(raw.pity), runiquePity: count(raw.runiquePity ?? (raw as { guardianPity?: unknown }).guardianPity), auto: raw.auto === true, endless: count(raw.endless) });
   } catch {
     return null;
   }

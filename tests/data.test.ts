@@ -11,7 +11,8 @@ describe("données", () => {
     for (const tower of Object.values(CATALOG.towers)) {
       expect(tower.base).toHaveLength(2);
       expect(tower.paths).toHaveLength(tower.power ? 1 : 2);
-      expect(tower.rarity === "runique").toBe(!!tower.power);
+      // Aujourd'hui, seuls des gardiens dépassent le Gravé.
+      if (["runique", "primordial"].includes(tower.rarity)) expect(tower.power).toBeDefined();
       if (tower.power) expect(tower.max).toBe(1);
       for (const path of tower.paths) expect(path.levels).toHaveLength(3);
       expect(tower.sources.length).toBeGreaterThan(0);

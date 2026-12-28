@@ -1,7 +1,7 @@
 import { nearestDistance, pathLength, pointAt } from "./path";
 import { nextRandom } from "./rng";
-import { natureMultiplier, type Nature } from "./rules";
-import type { AttackKind, Command, Content, Enemy, EnemyDef, GameState, PathIndex, Projectile, TeamMember, Tower, TowerDef, TowerLevel } from "./types";
+import { natureMultiplier, POWER, type Nature } from "./rules";
+import type { AttackKind, Command, Content, Enemy, EnemyDef, GameState, PathIndex, PowerDef, Projectile, TeamMember, Tower, TowerDef, TowerLevel } from "./types";
 
 export const TICKS_PER_SECOND = 30;
 const DT = 1 / TICKS_PER_SECOND;
@@ -23,8 +23,6 @@ export const BRANCH_LEVEL = 2;
 const ARMOR_FLOOR = 0.25;
 const BOUNCE_RANGE = 1.8;
 const BOUNCE_DAMAGE = 0.7;
-/** Vaincre des ennemis charge le pouvoir : 1 point, 5 pour une élite, 10 pour un boss. */
-export const POWER_COST = 30;
 const TIDE_SPEED = 9;
 /** Recul d'un boss pris dans la marée, en cases. */
 const BOSS_PUSH = 1;
@@ -55,9 +53,23 @@ export const upgradeCost = (content: Content, tower: Tower, path: PathIndex = to
 /** Un gardien ne se pose qu'une fois : il ne se revend pas. */
 export const isGuardian = (def: TowerDef): boolean => !!def.power;
 export const guardianOf = (content: Content, state: GameState): Tower | undefined => state.towers.find((t) => isGuardian(content.towers[t.type]!));
+/** Points nécessaires pour déclencher le pouvoir. */
+export const powerCost = (def: TowerDef): number => POWER[def.rarity].cost;
+/** Pouvoir réel du gardien, rareté comprise. La vitesse de crescendo ne change pas : c'est sa durée qui grandit. */
+export function powerOf(def: TowerDef): PowerDef {
+  const power = def.power!;
+  const { strength } = POWER[def.rarity];
+  const scale = (value: number, by: number) => Math.round(value * strength * by) / by;
+  return {
+    ...power, ...(power.time && { time: scale(power.time, 10) }), ...(power.mark && { mark: scale(power.mark, 100) }),
+    ...(power.damage && { damage: scale(power.damage, 10) }), ...(power.push && { push: scale(power.push, 10) }),
+  };
+}
 /** Le pouvoir est chargé et servirait à quelque chose. */
-export const canUsePower = (content: Content, state: GameState): boolean =>
-  state.phase === "vague" && state.gauge >= POWER_COST && state.enemies.length > 0 && !!guardianOf(content, state);
+export const canUsePower = (content: Content, state: GameState): boolean => {
+  const tower = guardianOf(content, state);
+  return !!tower && state.phase === "vague" && state.enemies.length > 0 && state.gauge >= powerCost(content.towers[tower.type]!);
+};
 export const sellValue = (content: Content, tower: Tower): number => Math.floor(tower.invested * content.map.sellRatio);
 export const isOver = (state: GameState): boolean => state.phase === "victoire" || state.phase === "defaite";
 
@@ -306,8 +318,8 @@ function runBoss(content: Content, state: GameState, enemy: Enemy) {
 function unleash(content: Content, state: GameState) {
   const tower = guardianOf(content, state)!;
   const def = content.towers[tower.type]!;
-  const power = def.power!;
-  state.gauge -= POWER_COST;
+  const power = powerOf(def);
+  state.gauge = 0;
   state.events.push({ type: "pouvoir", tower: tower.id, kind: power.kind });
   if (power.kind === "crescendo") {
     state.frenzy = power.haste!;
@@ -559,7 +571,8 @@ function collectDefeated(content: Content, state: GameState) {
     const { x, y } = enemyPosition(content, enemy);
     state.events.push({ type: "releve", x, y });
   }
-  const charging = !!guardianOf(content, state);
+  const guardian = guardianOf(content, state);
+  const full = guardian ? powerCost(content.towers[guardian.type]!) : 0;
   const fallen = state.enemies.filter((enemy) => enemy.hp <= 0);
   state.enemies = state.enemies.filter((enemy) => {
     if (enemy.hp > 0) return true;
@@ -567,10 +580,10 @@ function collectDefeated(content: Content, state: GameState) {
     const { x, y } = enemyPosition(content, enemy);
     state.gravats += gain;
     state.kills++;
-    if (charging && state.gauge < POWER_COST) {
+    if (state.gauge < full) {
       const { boss, coreDamage } = content.enemies[enemy.type]!;
-      state.gauge = Math.min(POWER_COST, state.gauge + (boss ? 10 : coreDamage > 1 ? 5 : 1));
-      if (state.gauge === POWER_COST) state.events.push({ type: "pret" });
+      state.gauge = Math.min(full, state.gauge + (boss ? 10 : coreDamage > 1 ? 5 : 1));
+      if (state.gauge === full) state.events.push({ type: "pret" });
     }
     state.events.push({ type: "vaincu", x, y, enemy: enemy.type, gain });
     return false;
