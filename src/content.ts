@@ -1,6 +1,7 @@
 import enemies from "../data/enemies.json";
 import levels from "../data/levels.json";
 import themes from "../data/themes.json";
+import trials from "../data/trials.json";
 import towers from "../data/towers.json";
 import units from "../data/units.json";
 import { withFactions } from "./core/factions";
@@ -14,6 +15,7 @@ export const CATALOG: Catalog = {
   towers: byId(units.map((unit) => ({ ...unit, ...towers.find((t) => t.id === unit.id)! }) as TowerDef)),
   enemies: byId(enemies as EnemyDef[]),
   levels: levels as unknown as LevelDef[],
+  trials: trials as unknown as LevelDef[],
   themes: themes as ThemeDef[],
 };
 

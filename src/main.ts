@@ -4,8 +4,8 @@ import { refreshIfOutdated, startApp } from "./app";
 import { playEvents, sfx, startAudio } from "./audio";
 import { CATALOG, contentOf } from "./content";
 import { chooseTheme, createEndless, ENDLESS } from "./core/endless";
-import { isUnlocked, settle, settleEndless, teamOf, type Profile, type Reward } from "./core/profile";
-import { baseId, findLevel, isHard, nextLevelId } from "./core/levels";
+import { isUnlocked, LESSONS, settle, settleEndless, teamOf, type Profile, type Reward } from "./core/profile";
+import { baseId, findLevel, isHard, isTrial, nextLevelId } from "./core/levels";
 import { applyCommands, createGame, isOver, linkedTo, rangeOf, step, TICKS_PER_SECOND } from "./core/sim";
 import type { Command, Content, GameEvent, GameState } from "./core/types";
 import { View } from "./render/view";
@@ -21,7 +21,7 @@ const app = document.querySelector<HTMLElement>("#app")!;
 const stage = document.querySelector<HTMLElement>("#stage")!;
 const floats = document.querySelector<HTMLElement>("#floats")!;
 const view = new View(canvas);
-const faces = view.portraits([...Object.keys(CATALOG.towers), ...Object.keys(CATALOG.towers).map((id) => `${id}-2`), ...Object.values(CATALOG.enemies).filter((e) => e.boss).map((e) => e.model), "noyau"]);
+const faces = view.portraits([...Object.keys(CATALOG.towers), ...Object.keys(CATALOG.towers).filter((id) => !CATALOG.towers[id]!.power).map((id) => `${id}-2`), ...Object.values(CATALOG.enemies).filter((e) => e.boss).map((e) => e.model), "noyau"]);
 
 /** Tout ce qui n'existe que pendant une partie. */
 interface Match {
@@ -47,6 +47,7 @@ const hud = new Hud(faces, {
   toggleSpeed: () => { speed = (speed % MAX_SPEED) + 1; },
   preview: (range) => { previewRange = range; },
   choose: offer,
+  resized: () => reframe(),
 });
 const menu = new Menu(CATALOG, faces, { play, change: remember, tutorial: () => { remember({ ...profile, tutorial: [] }); openMenu("histoire"); } });
 const coach = new Coach({
@@ -74,7 +75,7 @@ function play(id: string) {
   const level = findLevel(CATALOG, id)!;
   const content = contentOf(id, team);
   start({ id, content, state: createGame(content, team, newSeed(), profile.auto) }, [level.theme],
-    `${baseId(id)}  ${level.name}${isHard(id) ? " (Indigeste)" : ""}`);
+    `${isTrial(level) ? "Épreuve :" : baseId(id)}  ${level.name}${isHard(id) ? " (Indigeste)" : ""}`);
 }
 
 /** Affiche la carte. Le dernier thème donne le ciel et la lumière. */
@@ -91,7 +92,9 @@ function start(game: Pick<Match, "id" | "content" | "state">, themes: string[], 
   show(game.content, themes);
   // Lancer un niveau termine l'accueil ; quitter les menus n'interrompt pas leur leçon, elle reprendra.
   if (!profile.tutorial.includes("debut")) remember({ ...profile, tutorial: [...profile.tutorial, "debut"] });
-  coach.start(profile, game.id);
+  // Le premier gardien s'explique sur la carte, sauf si le niveau a déjà sa propre leçon.
+  const own = LESSONS.some((id) => id === game.id && !profile.tutorial.includes(id));
+  coach.start(profile, own || !profile.guardian ? game.id : "socle");
   hovered = null;
   paused = false;
   closeSheet();
@@ -108,7 +111,8 @@ function openMenu(tab?: "histoire" | "tours" | "invocation") {
   app.hidden = true;
   floats.replaceChildren();
   menu.show(profile, tab);
-  coach.start(profile, profile.tutorial.includes("debut") && "1-1" in profile.cleared ? "menu" : "debut");
+  const known = (id: (typeof LESSONS)[number]) => profile.tutorial.includes(id);
+  coach.start(profile, !known("debut") || !("1-1" in profile.cleared) ? "debut" : known("menu") && profile.guardian ? "gardien" : "menu");
 }
 
 function select(slot: number | null) {
@@ -142,7 +146,9 @@ function react({ state, content }: Match, events: GameEvent[]) {
     } else if (event.type === "recolte") {
       const tower = state.towers.find((t) => t.id === event.tower);
       if (tower) float(...content.map.slots[tower.slot]!, `+${event.gain}`);
-    } else if (event.type === "fuite") hud.hurt();
+    } else if (event.type === "maree") hud.toast("La marée monte ! Elle assomme les tours au bord du chemin.", 2600);
+    else if (event.type === "pouvoir") hud.toast(`${content.towers[state.towers.find((t) => t.id === event.tower)!.type]!.power!.name} !`, 1500);
+    else if (event.type === "fuite") hud.hurt();
     else if (event.type === "vague") {
       const boss = content.waves[event.wave - 1]!.groups.map((g) => content.enemies[g.enemy]!).find((e) => e.boss);
       const bonus = event.bonus ? ` (+${event.bonus} Gravats)` : "";
@@ -247,10 +253,16 @@ addEventListener("keydown", (event) => {
   if (!match || isOver(match.state)) return;
   if (event.key === "Escape" && selected !== null) select(null);
   else if (event.key === "Escape" || event.key.toLowerCase() === "p") pause(!paused);
+  else if (event.key.toLowerCase() === "e" && !paused) send({ type: "pouvoir" });
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden && match && !paused) pause(true); });
 
-const reframe = () => { if (match) view.frame(stage.getBoundingClientRect()); };
+const powerButton = document.querySelector<HTMLElement>("#power")!;
+function reframe() {
+  if (!match) return;
+  const { left, top, width, height } = stage.getBoundingClientRect();
+  view.frame({ left, top, width, height: height - (powerButton.hidden ? 0 : 60) });
+}
 new ResizeObserver(reframe).observe(stage);
 addEventListener("resize", reframe);
 

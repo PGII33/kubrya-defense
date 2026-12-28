@@ -10,16 +10,16 @@ describe("données", () => {
     expect(towers.map((t) => t.id).sort()).toEqual(units.map((u) => u.id).sort());
     for (const tower of Object.values(CATALOG.towers)) {
       expect(tower.base).toHaveLength(2);
-      expect(tower.paths).toHaveLength(2);
+      expect(tower.paths).toHaveLength(tower.power ? 1 : 2);
+      expect(tower.rarity === "runique").toBe(!!tower.power);
+      if (tower.power) expect(tower.max).toBe(1);
       for (const path of tower.paths) expect(path.levels).toHaveLength(3);
       expect(tower.sources.length).toBeGreaterThan(0);
-      // Pas encore de Runique ni de Primordial.
-      expect(["brut", "taille", "poli", "grave"]).toContain(tower.rarity);
       expect(tower.sources.includes("gacha") && tower.rarity === "brut").toBe(false);
-      expect(MODELS[tower.id] && MODELS[`${tower.id}-2`], tower.id).toBeDefined();
+      expect(MODELS[tower.id] && (tower.power || MODELS[`${tower.id}-2`]), tower.id).toBeDefined();
     }
   });
-  it.each(CATALOG.levels.map((l) => [l.id, l] as const))("niveau %s : chemin, dalles, vagues et butin valides", (_, level) => {
+  it.each([...CATALOG.levels, ...CATALOG.trials].map((l) => [l.id, l] as const))("niveau %s : chemin, dalles, vagues et butin valides", (_, level) => {
     const { path, slots, width, height } = level.map;
     const cells = new Set<string>();
     for (let d = 0; d <= pathLength(path); d++) {
@@ -33,8 +33,9 @@ describe("données", () => {
       expect(x >= 0 && x < width && y >= 0 && y < height).toBe(true);
     }
     expect(new Set(slots.map(String)).size).toBe(slots.length);
+    expect(slots[level.map.pedestal]).toBeDefined();
     for (const wave of level.waves) for (const group of wave.groups) expect(CATALOG.enemies[group.enemy]).toBeDefined();
-    for (const drop of level.drops) expect(drop.id === "colle" || CATALOG.towers[drop.id]?.sources.includes("histoire"), drop.id).toBe(true);
+    for (const drop of level.drops) expect(drop.id === "colle" || CATALOG.towers[drop.id]?.sources.includes(level.after ? "epreuve" : "histoire"), drop.id).toBe(true);
     expect(CATALOG.themes.some((t) => t.id === level.theme)).toBe(true);
   });
   it("l'élite d'un monstre est l'évolution du personnage capturable", () => {
@@ -58,7 +59,7 @@ describe("données", () => {
   });
   it("une évolution coûte bien plus cher que la branche d'origine", () => {
     for (const tower of Object.values(CATALOG.towers))
-      tower.paths[1]!.levels.forEach((level, i) => expect(level.cost).toBeGreaterThanOrEqual(tower.paths[0]!.levels[i]!.cost * 2.4));
+      tower.paths[1]?.levels.forEach((level, i) => expect(level.cost).toBeGreaterThanOrEqual(tower.paths[0]!.levels[i]!.cost * 2.4));
   });
   it("les niveaux en Indigeste restent valides et ne modifient pas l'original", () => {
     for (const level of CATALOG.levels) {
@@ -84,7 +85,7 @@ describe("données", () => {
       return found.at(-1)![0];
     });
     expect(new Set(bosses).size).toBe(bosses.length);
-    const drops = new Set(CATALOG.levels.flatMap((l) => l.drops.map((d) => d.id)));
+    const drops = new Set(CATALOG.levels.flatMap((l) => [...l.drops.map((d) => d.id), ...(l.gift ? [l.gift] : [])]));
     for (const t of Object.values(CATALOG.towers)) expect(drops.has(t.id)).toBe(t.sources.includes("histoire"));
   });
 });

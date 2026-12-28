@@ -7,7 +7,7 @@
     "prismes": 60,
     "drops": [ { "id": "pip", "weight": 45 }, { "id": "theiere", "weight": 45 }, { "id": "colle", "weight": 10 } ],
     "emblem": "theiere",
-    "map": { "width": 10, "height": 6, "coreHp": 20, "startGravats": 150, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 7, 1 ], [ 7, 4 ], [ 2, 4 ] ], "slots": [ [ 2, 0 ], [ 5, 0 ], [ 1, 2 ], [ 3, 2 ], [ 5, 3 ], [ 6, 2 ], [ 8, 2 ], [ 4, 5 ], [ 6, 5 ] ] },
+    "map": { "width": 10, "height": 6, "coreHp": 20, "startGravats": 150, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 7, 1 ], [ 7, 4 ], [ 2, 4 ] ], "slots": [ [ 2, 0 ], [ 5, 0 ], [ 1, 2 ], [ 3, 2 ], [ 5, 3 ], [ 6, 2 ], [ 8, 2 ], [ 4, 5 ], [ 6, 5 ], [ 5, 2 ] ], "pedestal": 9 },
     "waves": [
       { "hp": 1, "groups": [ { "enemy": "theiere", "count": 5, "interval": 2, "delay": 0 } ] },
       { "hp": 1.1, "groups": [ { "enemy": "theiere", "count": 7, "interval": 1.6, "delay": 0 } ] },
@@ -25,7 +25,7 @@
     "prismes": 70,
     "drops": [ { "id": "pip", "weight": 35 }, { "id": "chaussette", "weight": 50 }, { "id": "colle", "weight": 15 } ],
     "emblem": "chaussette",
-    "map": { "width": 11, "height": 7, "coreHp": 20, "startGravats": 160, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 3 ], [ 3, 3 ], [ 3, 1 ], [ 8, 1 ], [ 8, 5 ], [ 1, 5 ] ], "slots": [ [ 2, 1 ], [ 4, 3 ], [ 5, 2 ], [ 7, 2 ], [ 7, 4 ], [ 5, 4 ], [ 2, 4 ], [ 9, 3 ], [ 6, 0 ], [ 4, 6 ] ] },
+    "map": { "width": 11, "height": 7, "coreHp": 20, "startGravats": 160, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 3 ], [ 3, 3 ], [ 3, 1 ], [ 8, 1 ], [ 8, 5 ], [ 1, 5 ] ], "slots": [ [ 2, 1 ], [ 4, 3 ], [ 5, 2 ], [ 7, 2 ], [ 7, 4 ], [ 5, 4 ], [ 2, 4 ], [ 9, 3 ], [ 6, 0 ], [ 4, 6 ], [ 6, 3 ] ], "pedestal": 10 },
     "waves": [
       { "hp": 1, "groups": [ { "enemy": "chaussette", "count": 8, "interval": 0.9, "delay": 0 } ] },
       { "hp": 1.2, "groups": [ { "enemy": "theiere", "count": 7, "interval": 1.6, "delay": 0 } ] },
@@ -45,7 +45,7 @@
     "prismes": 85,
     "drops": [ { "id": "pip", "weight": 30 }, { "id": "theiere", "weight": 30 }, { "id": "chaussette", "weight": 25 }, { "id": "colle", "weight": 15 } ],
     "emblem": "ebouillanteuse",
-    "map": { "width": 12, "height": 7, "coreHp": 20, "startGravats": 165, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 5 ], [ 2, 5 ], [ 2, 1 ], [ 6, 1 ], [ 6, 5 ], [ 10, 5 ], [ 10, 1 ] ], "slots": [ [ 1, 3 ], [ 3, 3 ], [ 4, 2 ], [ 5, 4 ], [ 7, 2 ], [ 7, 4 ], [ 8, 3 ], [ 9, 4 ], [ 9, 2 ], [ 11, 3 ], [ 4, 0 ], [ 8, 6 ] ] },
+    "map": { "width": 12, "height": 7, "coreHp": 20, "startGravats": 165, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 5 ], [ 2, 5 ], [ 2, 1 ], [ 6, 1 ], [ 6, 5 ], [ 10, 5 ], [ 10, 1 ] ], "slots": [ [ 1, 3 ], [ 3, 3 ], [ 4, 2 ], [ 5, 4 ], [ 7, 2 ], [ 7, 4 ], [ 8, 3 ], [ 9, 4 ], [ 9, 2 ], [ 11, 3 ], [ 4, 0 ], [ 8, 6 ], [ 4, 3 ] ], "pedestal": 12 },
     "waves": [
       { "hp": 1, "groups": [ { "enemy": "theiere", "count": 6, "interval": 1.8, "delay": 0 } ] },
       { "hp": 1.2, "groups": [ { "enemy": "chaussette", "count": 12, "interval": 0.7, "delay": 0 } ] },
@@ -68,7 +68,7 @@
     "drops": [ { "id": "pip", "weight": 25 }, { "id": "theiere", "weight": 25 }, { "id": "chaussette", "weight": 25 }, { "id": "coucou", "weight": 10 }, { "id": "colle", "weight": 15 }, { "id": "mini-machoire", "weight": 18 } ],
     "emblem": "machoire",
     "trophy": "mini-machoire",
-    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 170, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 9, 1 ], [ 9, 4 ], [ 2, 4 ], [ 2, 6 ], [ 11, 6 ] ], "slots": [ [ 3, 0 ], [ 7, 0 ], [ 2, 2 ], [ 4, 3 ], [ 6, 2 ], [ 8, 3 ], [ 10, 2 ], [ 1, 5 ], [ 4, 5 ], [ 6, 5 ], [ 8, 5 ], [ 10, 4 ], [ 5, 7 ], [ 8, 7 ] ] },
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 170, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 9, 1 ], [ 9, 4 ], [ 2, 4 ], [ 2, 6 ], [ 11, 6 ] ], "slots": [ [ 3, 0 ], [ 7, 0 ], [ 2, 2 ], [ 4, 3 ], [ 6, 2 ], [ 8, 3 ], [ 10, 2 ], [ 1, 5 ], [ 4, 5 ], [ 6, 5 ], [ 8, 5 ], [ 10, 4 ], [ 5, 7 ], [ 8, 7 ], [ 5, 5 ] ], "pedestal": 14 },
     "waves": [
       { "hp": 1, "groups": [ { "enemy": "theiere", "count": 5, "interval": 2, "delay": 0 } ] },
       { "hp": 1.25, "groups": [ { "enemy": "theiere", "count": 7, "interval": 1.7, "delay": 0 } ] },
@@ -95,7 +95,7 @@
     "prismes": 100,
     "drops": [ { "id": "pip", "weight": 15 }, { "id": "parapluie", "weight": 65 }, { "id": "colle", "weight": 20 } ],
     "emblem": "parapluie",
-    "map": { "width": 11, "height": 7, "coreHp": 20, "startGravats": 175, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 9, 1 ], [ 9, 3 ], [ 1, 3 ], [ 1, 5 ], [ 10, 5 ] ], "slots": [ [ 2, 2 ], [ 4, 2 ], [ 6, 2 ], [ 8, 2 ], [ 3, 4 ], [ 5, 4 ], [ 7, 4 ], [ 9, 4 ], [ 3, 0 ], [ 10, 2 ], [ 5, 6 ], [ 0, 4 ] ] },
+    "map": { "width": 11, "height": 7, "coreHp": 20, "startGravats": 175, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 9, 1 ], [ 9, 3 ], [ 1, 3 ], [ 1, 5 ], [ 10, 5 ] ], "slots": [ [ 2, 2 ], [ 4, 2 ], [ 6, 2 ], [ 8, 2 ], [ 3, 4 ], [ 5, 4 ], [ 7, 4 ], [ 9, 4 ], [ 3, 0 ], [ 10, 2 ], [ 5, 6 ], [ 0, 4 ], [ 7, 2 ] ], "pedestal": 12 },
     "waves": [
       { "hp": 1.2, "groups": [ { "enemy": "parapluie", "count": 6, "interval": 1.6, "delay": 0 } ] },
       { "hp": 1.4, "groups": [ { "enemy": "theiere", "count": 8, "interval": 1.4, "delay": 0 } ] },
@@ -115,7 +115,7 @@
     "prismes": 115,
     "drops": [ { "id": "parapluie", "weight": 20 }, { "id": "chandelle", "weight": 60 }, { "id": "colle", "weight": 20 } ],
     "emblem": "chandelle",
-    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 180, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 6 ], [ 4, 6 ], [ 4, 1 ], [ 8, 1 ], [ 8, 6 ], [ 11, 6 ] ], "slots": [ [ 2, 5 ], [ 3, 4 ], [ 3, 2 ], [ 5, 3 ], [ 5, 5 ], [ 6, 2 ], [ 6, 4 ], [ 7, 3 ], [ 7, 5 ], [ 9, 2 ], [ 9, 4 ], [ 10, 5 ], [ 2, 7 ], [ 6, 0 ] ] },
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 180, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 6 ], [ 4, 6 ], [ 4, 1 ], [ 8, 1 ], [ 8, 6 ], [ 11, 6 ] ], "slots": [ [ 2, 5 ], [ 3, 4 ], [ 3, 2 ], [ 5, 3 ], [ 5, 5 ], [ 6, 2 ], [ 6, 4 ], [ 7, 3 ], [ 7, 5 ], [ 9, 2 ], [ 9, 4 ], [ 10, 5 ], [ 2, 7 ], [ 6, 0 ], [ 6, 3 ] ], "pedestal": 14 },
     "waves": [
       { "hp": 1.1, "groups": [ { "enemy": "chandelle", "count": 5, "interval": 1.8, "delay": 0 } ] },
       { "hp": 1.4, "groups": [ { "enemy": "theiere", "count": 8, "interval": 1.3, "delay": 0 }, { "enemy": "chandelle", "count": 2, "interval": 3, "delay": 3 } ] },
@@ -137,7 +137,7 @@
     "prismes": 130,
     "drops": [ { "id": "pip", "weight": 15 }, { "id": "parapluie", "weight": 35 }, { "id": "chandelle", "weight": 30 }, { "id": "colle", "weight": 20 } ],
     "emblem": "ouragan",
-    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 185, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 5, 1 ], [ 5, 4 ], [ 2, 4 ], [ 2, 6 ], [ 9, 6 ], [ 9, 2 ], [ 11, 2 ] ], "slots": [ [ 3, 0 ], [ 3, 2 ], [ 4, 3 ], [ 6, 2 ], [ 6, 4 ], [ 3, 5 ], [ 4, 5 ], [ 6, 5 ], [ 8, 5 ], [ 8, 3 ], [ 10, 3 ], [ 10, 5 ], [ 1, 5 ], [ 7, 7 ] ] },
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 185, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 5, 1 ], [ 5, 4 ], [ 2, 4 ], [ 2, 6 ], [ 9, 6 ], [ 9, 2 ], [ 11, 2 ] ], "slots": [ [ 3, 0 ], [ 3, 2 ], [ 4, 3 ], [ 6, 2 ], [ 6, 4 ], [ 3, 5 ], [ 4, 5 ], [ 6, 5 ], [ 8, 5 ], [ 8, 3 ], [ 10, 3 ], [ 10, 5 ], [ 1, 5 ], [ 7, 7 ], [ 3, 3 ] ], "pedestal": 14 },
     "waves": [
       { "hp": 1.1, "groups": [ { "enemy": "parapluie", "count": 7, "interval": 1.4, "delay": 0 } ] },
       { "hp": 1.5, "groups": [ { "enemy": "chaussette", "count": 14, "interval": 0.6, "delay": 0 }, { "enemy": "parapluie", "count": 4, "interval": 1.5, "delay": 3 } ] },
@@ -162,7 +162,8 @@
     "drops": [ { "id": "pip", "weight": 15 }, { "id": "parapluie", "weight": 25 }, { "id": "chandelle", "weight": 30 }, { "id": "coucou", "weight": 12 }, { "id": "colle", "weight": 18 }, { "id": "mini-oeil", "weight": 18 } ],
     "emblem": "oeil",
     "trophy": "mini-oeil",
-    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 190, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 3 ], [ 2, 3 ], [ 2, 1 ], [ 9, 1 ], [ 9, 6 ], [ 4, 6 ], [ 4, 3 ], [ 7, 3 ] ], "slots": [ [ 1, 2 ], [ 3, 2 ], [ 5, 2 ], [ 7, 2 ], [ 3, 4 ], [ 5, 4 ], [ 7, 5 ], [ 8, 3 ], [ 10, 3 ], [ 10, 5 ], [ 6, 4 ], [ 3, 6 ], [ 5, 0 ], [ 6, 7 ] ] },
+    "gift": "souche",
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 190, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 3 ], [ 2, 3 ], [ 2, 1 ], [ 9, 1 ], [ 9, 6 ], [ 4, 6 ], [ 4, 3 ], [ 7, 3 ] ], "slots": [ [ 1, 2 ], [ 3, 2 ], [ 5, 2 ], [ 7, 2 ], [ 3, 4 ], [ 5, 4 ], [ 7, 5 ], [ 8, 3 ], [ 10, 3 ], [ 10, 5 ], [ 6, 4 ], [ 3, 6 ], [ 5, 0 ], [ 6, 7 ], [ 4, 2 ] ], "pedestal": 14 },
     "waves": [
       { "hp": 1.1, "groups": [ { "enemy": "parapluie", "count": 6, "interval": 1.5, "delay": 0 } ] },
       { "hp": 1.4, "groups": [ { "enemy": "theiere", "count": 9, "interval": 1.3, "delay": 0 } ] },
@@ -189,7 +190,7 @@
     "prismes": 140,
     "drops": [ { "id": "botte", "weight": 60 }, { "id": "theiere", "weight": 10 }, { "id": "chaussette", "weight": 10 }, { "id": "colle", "weight": 20 } ],
     "emblem": "botte",
-    "map": { "width": 11, "height": 7, "coreHp": 20, "startGravats": 195, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 5 ], [ 3, 5 ], [ 3, 1 ], [ 7, 1 ], [ 7, 5 ], [ 10, 5 ] ], "slots": [ [ 2, 4 ], [ 1, 6 ], [ 4, 2 ], [ 4, 4 ], [ 5, 2 ], [ 5, 0 ], [ 6, 3 ], [ 6, 4 ], [ 8, 2 ], [ 8, 4 ], [ 9, 4 ], [ 2, 2 ], [ 5, 5 ] ] },
+    "map": { "width": 11, "height": 7, "coreHp": 20, "startGravats": 195, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 5 ], [ 3, 5 ], [ 3, 1 ], [ 7, 1 ], [ 7, 5 ], [ 10, 5 ] ], "slots": [ [ 2, 4 ], [ 1, 6 ], [ 4, 2 ], [ 4, 4 ], [ 5, 2 ], [ 5, 0 ], [ 6, 3 ], [ 6, 4 ], [ 8, 2 ], [ 8, 4 ], [ 9, 4 ], [ 2, 2 ], [ 5, 5 ], [ 5, 3 ] ], "pedestal": 13 },
     "waves": [
       { "hp": 0.81, "groups": [ { "enemy": "botte", "count": 5, "interval": 1.8, "delay": 0 } ] },
       { "hp": 1.05, "groups": [ { "enemy": "theiere", "count": 9, "interval": 1.2, "delay": 0 } ] },
@@ -210,7 +211,7 @@
     "prismes": 155,
     "drops": [ { "id": "bocal", "weight": 60 }, { "id": "botte", "weight": 20 }, { "id": "colle", "weight": 20 } ],
     "emblem": "bocal",
-    "map": { "width": 12, "height": 7, "coreHp": 20, "startGravats": 200, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 10, 1 ], [ 10, 5 ], [ 2, 5 ], [ 2, 3 ], [ 7, 3 ] ], "slots": [ [ 1, 2 ], [ 3, 2 ], [ 5, 2 ], [ 7, 2 ], [ 9, 2 ], [ 3, 4 ], [ 5, 4 ], [ 7, 4 ], [ 9, 4 ], [ 8, 3 ], [ 4, 0 ], [ 8, 0 ], [ 11, 3 ], [ 4, 6 ] ] },
+    "map": { "width": 12, "height": 7, "coreHp": 20, "startGravats": 200, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 10, 1 ], [ 10, 5 ], [ 2, 5 ], [ 2, 3 ], [ 7, 3 ] ], "slots": [ [ 1, 2 ], [ 3, 2 ], [ 5, 2 ], [ 7, 2 ], [ 9, 2 ], [ 3, 4 ], [ 5, 4 ], [ 7, 4 ], [ 9, 4 ], [ 8, 3 ], [ 4, 0 ], [ 8, 0 ], [ 11, 3 ], [ 4, 6 ], [ 4, 4 ] ], "pedestal": 14 },
     "waves": [
       { "hp": 1.11, "groups": [ { "enemy": "bocal", "count": 4, "interval": 2, "delay": 0 } ] },
       { "hp": 1.44, "groups": [ { "enemy": "chaussette", "count": 14, "interval": 0.6, "delay": 0 }, { "enemy": "bocal", "count": 2, "interval": 3, "delay": 2 } ] },
@@ -232,7 +233,7 @@
     "prismes": 170,
     "drops": [ { "id": "bocal", "weight": 35 }, { "id": "botte", "weight": 35 }, { "id": "chandelle", "weight": 10 }, { "id": "colle", "weight": 20 } ],
     "emblem": "cuissarde",
-    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 205, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 6 ], [ 4, 6 ], [ 4, 3 ], [ 1, 3 ], [ 1, 1 ], [ 10, 1 ], [ 10, 4 ], [ 7, 4 ], [ 7, 6 ], [ 11, 6 ] ], "slots": [ [ 2, 5 ], [ 3, 4 ], [ 2, 2 ], [ 4, 2 ], [ 6, 2 ], [ 8, 2 ], [ 5, 4 ], [ 5, 5 ], [ 6, 5 ], [ 8, 3 ], [ 9, 3 ], [ 8, 5 ], [ 10, 5 ], [ 3, 0 ], [ 7, 0 ], [ 0, 2 ] ] },
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 205, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 6 ], [ 4, 6 ], [ 4, 3 ], [ 1, 3 ], [ 1, 1 ], [ 10, 1 ], [ 10, 4 ], [ 7, 4 ], [ 7, 6 ], [ 11, 6 ] ], "slots": [ [ 2, 5 ], [ 3, 4 ], [ 2, 2 ], [ 4, 2 ], [ 6, 2 ], [ 8, 2 ], [ 5, 4 ], [ 5, 5 ], [ 6, 5 ], [ 8, 3 ], [ 9, 3 ], [ 8, 5 ], [ 10, 5 ], [ 3, 0 ], [ 7, 0 ], [ 0, 2 ], [ 3, 2 ] ], "pedestal": 16 },
     "waves": [
       { "hp": 1.01, "groups": [ { "enemy": "botte", "count": 6, "interval": 1.6, "delay": 0 } ] },
       { "hp": 1.33, "groups": [ { "enemy": "bocal", "count": 6, "interval": 1.6, "delay": 0 } ] },
@@ -257,7 +258,7 @@
     "drops": [ { "id": "botte", "weight": 25 }, { "id": "bocal", "weight": 25 }, { "id": "parapluie", "weight": 12 }, { "id": "colle", "weight": 18 }, { "id": "mini-main", "weight": 18 } ],
     "trophy": "mini-main",
     "emblem": "main",
-    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 210, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 3, 1 ], [ 3, 6 ], [ 6, 6 ], [ 6, 1 ], [ 9, 1 ], [ 9, 6 ], [ 11, 6 ] ], "slots": [ [ 2, 2 ], [ 2, 4 ], [ 4, 2 ], [ 4, 4 ], [ 4, 5 ], [ 5, 3 ], [ 5, 5 ], [ 7, 2 ], [ 7, 4 ], [ 8, 3 ], [ 8, 5 ], [ 10, 2 ], [ 10, 4 ], [ 1, 0 ], [ 5, 0 ], [ 10, 5 ] ] },
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 210, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 3, 1 ], [ 3, 6 ], [ 6, 6 ], [ 6, 1 ], [ 9, 1 ], [ 9, 6 ], [ 11, 6 ] ], "slots": [ [ 2, 2 ], [ 2, 4 ], [ 4, 2 ], [ 4, 4 ], [ 4, 5 ], [ 5, 3 ], [ 5, 5 ], [ 7, 2 ], [ 7, 4 ], [ 8, 3 ], [ 8, 5 ], [ 10, 2 ], [ 10, 4 ], [ 1, 0 ], [ 5, 0 ], [ 10, 5 ], [ 5, 4 ] ], "pedestal": 16 },
     "waves": [
       { "hp": 0.81, "groups": [ { "enemy": "botte", "count": 6, "interval": 1.6, "delay": 0 } ] },
       { "hp": 1.05, "groups": [ { "enemy": "theiere", "count": 10, "interval": 1.1, "delay": 0 } ] },
@@ -284,7 +285,7 @@
     "prismes": 185,
     "drops": [ { "id": "grillepain", "weight": 60 }, { "id": "theiere", "weight": 20 }, { "id": "colle", "weight": 20 } ],
     "emblem": "grillepain",
-    "map": { "width": 11, "height": 7, "coreHp": 20, "startGravats": 200, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 3 ], [ 2, 3 ], [ 2, 1 ], [ 5, 1 ], [ 5, 5 ], [ 8, 5 ], [ 8, 2 ], [ 10, 2 ] ], "slots": [ [ 3, 2 ], [ 6, 4 ], [ 1, 2 ], [ 4, 3 ], [ 7, 3 ], [ 9, 3 ], [ 6, 2 ], [ 1, 4 ], [ 2, 0 ], [ 4, 0 ], [ 4, 5 ], [ 1, 1 ], [ 9, 4 ] ] },
+    "map": { "width": 11, "height": 7, "coreHp": 20, "startGravats": 200, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 3 ], [ 2, 3 ], [ 2, 1 ], [ 5, 1 ], [ 5, 5 ], [ 8, 5 ], [ 8, 2 ], [ 10, 2 ] ], "slots": [ [ 3, 2 ], [ 6, 4 ], [ 1, 2 ], [ 4, 3 ], [ 7, 3 ], [ 9, 3 ], [ 6, 2 ], [ 1, 4 ], [ 2, 0 ], [ 4, 0 ], [ 4, 5 ], [ 1, 1 ], [ 9, 4 ], [ 6, 3 ] ], "pedestal": 13 },
     "waves": [
       { "hp": 0.9, "groups": [ { "enemy": "grillepain", "count": 5, "interval": 1.8, "delay": 0 } ] },
       { "hp": 1.15, "groups": [ { "enemy": "theiere", "count": 9, "interval": 1.2, "delay": 0 } ] },
@@ -305,7 +306,7 @@
     "prismes": 200,
     "drops": [ { "id": "cocotte", "weight": 60 }, { "id": "grillepain", "weight": 20 }, { "id": "colle", "weight": 20 } ],
     "emblem": "cocotte",
-    "map": { "width": 12, "height": 7, "coreHp": 20, "startGravats": 205, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 5 ], [ 8, 5 ], [ 8, 3 ], [ 2, 3 ], [ 2, 1 ], [ 11, 1 ] ], "slots": [ [ 3, 2 ], [ 6, 4 ], [ 2, 4 ], [ 4, 4 ], [ 5, 2 ], [ 7, 2 ], [ 1, 3 ], [ 9, 2 ], [ 1, 1 ], [ 1, 6 ], [ 2, 0 ], [ 3, 6 ], [ 7, 4 ], [ 9, 3 ] ] },
+    "map": { "width": 12, "height": 7, "coreHp": 20, "startGravats": 205, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 5 ], [ 8, 5 ], [ 8, 3 ], [ 2, 3 ], [ 2, 1 ], [ 11, 1 ] ], "slots": [ [ 3, 2 ], [ 6, 4 ], [ 2, 4 ], [ 4, 4 ], [ 5, 2 ], [ 7, 2 ], [ 1, 3 ], [ 9, 2 ], [ 1, 1 ], [ 1, 6 ], [ 2, 0 ], [ 3, 6 ], [ 7, 4 ], [ 9, 3 ], [ 4, 2 ] ], "pedestal": 14 },
     "waves": [
       { "hp": 0.99, "groups": [ { "enemy": "cocotte", "count": 4, "interval": 2, "delay": 0 } ] },
       { "hp": 1.32, "groups": [ { "enemy": "grillepain", "count": 8, "interval": 1.2, "delay": 0 } ] },
@@ -327,7 +328,7 @@
     "prismes": 215,
     "drops": [ { "id": "grillepain", "weight": 35 }, { "id": "cocotte", "weight": 35 }, { "id": "botte", "weight": 10 }, { "id": "colle", "weight": 20 } ],
     "emblem": "carbonisateur",
-    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 210, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 2, 1 ], [ 2, 6 ], [ 5, 6 ], [ 5, 2 ], [ 8, 2 ], [ 8, 6 ], [ 10, 6 ], [ 10, 1 ] ], "slots": [ [ 9, 4 ], [ 3, 5 ], [ 6, 3 ], [ 9, 2 ], [ 1, 2 ], [ 4, 4 ], [ 7, 4 ], [ 3, 2 ], [ 6, 5 ], [ 7, 6 ], [ 8, 1 ], [ 1, 0 ], [ 1, 4 ], [ 9, 5 ], [ 3, 3 ], [ 4, 2 ] ] },
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 210, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 2, 1 ], [ 2, 6 ], [ 5, 6 ], [ 5, 2 ], [ 8, 2 ], [ 8, 6 ], [ 10, 6 ], [ 10, 1 ] ], "slots": [ [ 9, 4 ], [ 3, 5 ], [ 6, 3 ], [ 9, 2 ], [ 1, 2 ], [ 4, 4 ], [ 7, 4 ], [ 3, 2 ], [ 6, 5 ], [ 7, 6 ], [ 8, 1 ], [ 1, 0 ], [ 1, 4 ], [ 9, 5 ], [ 3, 3 ], [ 4, 2 ], [ 6, 4 ] ], "pedestal": 16 },
     "waves": [
       { "hp": 1, "groups": [ { "enemy": "grillepain", "count": 7, "interval": 1.4, "delay": 0 } ] },
       { "hp": 1.3, "groups": [ { "enemy": "cocotte", "count": 6, "interval": 1.5, "delay": 0 } ] },
@@ -352,7 +353,7 @@
     "drops": [ { "id": "grillepain", "weight": 25 }, { "id": "cocotte", "weight": 25 }, { "id": "chandelle", "weight": 14 }, { "id": "colle", "weight": 18 }, { "id": "mini-langue", "weight": 18 } ],
     "emblem": "langue",
     "trophy": "mini-langue",
-    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 215, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 6 ], [ 10, 6 ], [ 10, 1 ], [ 1, 1 ], [ 1, 4 ], [ 7, 4 ] ], "slots": [ [ 1, 5 ], [ 2, 2 ], [ 3, 5 ], [ 5, 5 ], [ 3, 3 ], [ 7, 5 ], [ 9, 2 ], [ 9, 4 ], [ 0, 4 ], [ 4, 2 ], [ 5, 3 ], [ 6, 2 ], [ 0, 1 ], [ 8, 5 ], [ 7, 2 ], [ 0, 2 ] ] },
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 215, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 6 ], [ 10, 6 ], [ 10, 1 ], [ 1, 1 ], [ 1, 4 ], [ 7, 4 ] ], "slots": [ [ 1, 5 ], [ 2, 2 ], [ 3, 5 ], [ 5, 5 ], [ 3, 3 ], [ 7, 5 ], [ 9, 2 ], [ 9, 4 ], [ 0, 4 ], [ 4, 2 ], [ 5, 3 ], [ 6, 2 ], [ 0, 1 ], [ 8, 5 ], [ 7, 2 ], [ 0, 2 ], [ 4, 5 ] ], "pedestal": 16 },
     "waves": [
       { "hp": 0.77, "groups": [ { "enemy": "grillepain", "count": 6, "interval": 1.6, "delay": 0 } ] },
       { "hp": 1.02, "groups": [ { "enemy": "theiere", "count": 10, "interval": 1.1, "delay": 0 } ] },
@@ -379,7 +380,7 @@
     "prismes": 230,
     "drops": [ { "id": "ourson", "weight": 60 }, { "id": "chaussette", "weight": 20 }, { "id": "colle", "weight": 20 } ],
     "emblem": "ourson",
-    "map": { "width": 11, "height": 7, "coreHp": 20, "startGravats": 205, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 4, 1 ], [ 4, 3 ], [ 1, 3 ], [ 1, 5 ], [ 9, 5 ], [ 9, 1 ], [ 7, 1 ] ], "slots": [ [ 2, 2 ], [ 2, 4 ], [ 4, 4 ], [ 8, 2 ], [ 8, 4 ], [ 0, 3 ], [ 5, 1 ], [ 5, 3 ], [ 0, 5 ], [ 1, 0 ], [ 1, 6 ], [ 3, 0 ], [ 3, 2 ], [ 1, 2 ] ] },
+    "map": { "width": 11, "height": 7, "coreHp": 20, "startGravats": 205, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 4, 1 ], [ 4, 3 ], [ 1, 3 ], [ 1, 5 ], [ 9, 5 ], [ 9, 1 ], [ 7, 1 ] ], "slots": [ [ 2, 2 ], [ 2, 4 ], [ 4, 4 ], [ 8, 2 ], [ 8, 4 ], [ 0, 3 ], [ 5, 1 ], [ 5, 3 ], [ 0, 5 ], [ 1, 0 ], [ 1, 6 ], [ 3, 0 ], [ 3, 2 ], [ 1, 2 ], [ 3, 4 ] ], "pedestal": 14 },
     "waves": [
       { "hp": 0.9, "groups": [ { "enemy": "ourson", "count": 5, "interval": 1.8, "delay": 0 } ] },
       { "hp": 1.15, "groups": [ { "enemy": "chaussette", "count": 16, "interval": 0.6, "delay": 0 } ] },
@@ -400,7 +401,7 @@
     "prismes": 245,
     "drops": [ { "id": "boule", "weight": 60 }, { "id": "ourson", "weight": 20 }, { "id": "colle", "weight": 20 } ],
     "emblem": "boule",
-    "map": { "width": 12, "height": 7, "coreHp": 20, "startGravats": 210, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 3 ], [ 4, 3 ], [ 4, 1 ], [ 10, 1 ], [ 10, 5 ], [ 6, 5 ], [ 6, 3 ], [ 8, 3 ] ], "slots": [ [ 5, 3 ], [ 6, 2 ], [ 7, 4 ], [ 9, 3 ], [ 8, 2 ], [ 3, 2 ], [ 4, 4 ], [ 1, 2 ], [ 1, 4 ], [ 4, 0 ], [ 5, 5 ], [ 6, 0 ], [ 8, 4 ], [ 3, 1 ], [ 2, 4 ] ] },
+    "map": { "width": 12, "height": 7, "coreHp": 20, "startGravats": 210, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 3 ], [ 4, 3 ], [ 4, 1 ], [ 10, 1 ], [ 10, 5 ], [ 6, 5 ], [ 6, 3 ], [ 8, 3 ] ], "slots": [ [ 5, 3 ], [ 6, 2 ], [ 7, 4 ], [ 9, 3 ], [ 8, 2 ], [ 3, 2 ], [ 4, 4 ], [ 1, 2 ], [ 1, 4 ], [ 4, 0 ], [ 5, 5 ], [ 6, 0 ], [ 8, 4 ], [ 3, 1 ], [ 2, 4 ], [ 5, 2 ] ], "pedestal": 15 },
     "waves": [
       { "hp": 1.05, "groups": [ { "enemy": "boule", "count": 5, "interval": 1.7, "delay": 0 } ] },
       { "hp": 1.39, "groups": [ { "enemy": "ourson", "count": 8, "interval": 1.2, "delay": 0 } ] },
@@ -422,7 +423,7 @@
     "prismes": 260,
     "drops": [ { "id": "ourson", "weight": 35 }, { "id": "boule", "weight": 35 }, { "id": "bocal", "weight": 10 }, { "id": "colle", "weight": 20 } ],
     "emblem": "ours-foire",
-    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 215, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 6 ], [ 2, 6 ], [ 2, 1 ], [ 5, 1 ], [ 5, 4 ], [ 8, 4 ], [ 8, 6 ], [ 11, 6 ], [ 11, 2 ] ], "slots": [ [ 3, 2 ], [ 9, 5 ], [ 1, 5 ], [ 4, 3 ], [ 6, 3 ], [ 7, 5 ], [ 10, 4 ], [ 3, 4 ], [ 1, 1 ], [ 1, 3 ], [ 1, 7 ], [ 2, 0 ], [ 3, 6 ], [ 6, 2 ], [ 6, 5 ], [ 7, 3 ] ] },
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 215, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 6 ], [ 2, 6 ], [ 2, 1 ], [ 5, 1 ], [ 5, 4 ], [ 8, 4 ], [ 8, 6 ], [ 11, 6 ], [ 11, 2 ] ], "slots": [ [ 3, 2 ], [ 9, 5 ], [ 1, 5 ], [ 4, 3 ], [ 6, 3 ], [ 7, 5 ], [ 10, 4 ], [ 3, 4 ], [ 1, 1 ], [ 1, 3 ], [ 1, 7 ], [ 2, 0 ], [ 3, 6 ], [ 6, 2 ], [ 6, 5 ], [ 7, 3 ], [ 3, 3 ] ], "pedestal": 16 },
     "waves": [
       { "hp": 1, "groups": [ { "enemy": "ourson", "count": 7, "interval": 1.4, "delay": 0 } ] },
       { "hp": 1.3, "groups": [ { "enemy": "boule", "count": 7, "interval": 1.4, "delay": 0 } ] },
@@ -447,7 +448,7 @@
     "drops": [ { "id": "ourson", "weight": 25 }, { "id": "boule", "weight": 25 }, { "id": "parapluie", "weight": 14 }, { "id": "colle", "weight": 18 }, { "id": "mini-nez", "weight": 18 } ],
     "emblem": "nez",
     "trophy": "mini-nez",
-    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 220, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 3 ], [ 3, 3 ], [ 3, 1 ], [ 10, 1 ], [ 10, 6 ], [ 5, 6 ], [ 5, 4 ], [ 8, 4 ] ], "slots": [ [ 6, 5 ], [ 8, 5 ], [ 9, 4 ], [ 2, 2 ], [ 4, 2 ], [ 5, 3 ], [ 8, 2 ], [ 3, 4 ], [ 6, 2 ], [ 7, 3 ], [ 1, 4 ], [ 3, 0 ], [ 4, 5 ], [ 9, 2 ], [ 1, 2 ], [ 2, 1 ] ] },
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 220, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 3 ], [ 3, 3 ], [ 3, 1 ], [ 10, 1 ], [ 10, 6 ], [ 5, 6 ], [ 5, 4 ], [ 8, 4 ] ], "slots": [ [ 6, 5 ], [ 8, 5 ], [ 9, 4 ], [ 2, 2 ], [ 4, 2 ], [ 5, 3 ], [ 8, 2 ], [ 3, 4 ], [ 6, 2 ], [ 7, 3 ], [ 1, 4 ], [ 3, 0 ], [ 4, 5 ], [ 9, 2 ], [ 1, 2 ], [ 2, 1 ], [ 7, 5 ] ], "pedestal": 16 },
     "waves": [
       { "hp": 0.99, "groups": [ { "enemy": "ourson", "count": 6, "interval": 1.6, "delay": 0 } ] },
       { "hp": 1.29, "groups": [ { "enemy": "boule", "count": 7, "interval": 1.4, "delay": 0 } ] },

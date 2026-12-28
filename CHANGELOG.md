@@ -7,6 +7,14 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
+## 0.6.0 (28 décembre 2026)
+- Gardiens : les Runiques se posent sur un socle doré, un seul par partie, avec un pouvoir qui se charge avec les ennemis vaincus.
+- Papi Souche, offert au niveau 2-4 (aussi à ceux qui l'ont déjà gagné) : fige tous les ennemis au sol.
+- Capitaine Scaphandre, gagné dans son épreuve, ouverte après le 3-4 : sa marée blesse et repousse tout le monde.
+- Maître Bourdon, dans les bannières : toutes les tours attaquent deux fois plus vite. Gardien garanti en 120 tirages.
+- Sixième place dans l'équipe, réservée au gardien.
+- La rareté Primordial est supprimée : le Runique est le sommet.
+
 ## 0.5.0 (28 décembre 2026)
 - Bannières : l'Invocation propose 5 personnages (1 Gravé, 2 Polis, 2 Taillés), qui changent toutes les heures pour tout le monde. La garantie du Gravé se garde.
 - Les personnages de la bannière se consultent avant d'être obtenus.

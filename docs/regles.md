@@ -51,6 +51,23 @@ Calculés sur l'équipe avant la partie (`src/core/factions.ts`). Pip compte dan
 | Bibelots | Dégâts +8 % | +18 % |
 | Morceaux | Tours 8 % moins chères | 16 % |
 
+## Gardiens
+Les Runiques. Un seul par partie, sur le socle doré (`pedestal` dans la carte), en plus des 5 tours de l'équipe.
+- Il ne se pose qu'une fois et ne se revend pas. Il n'évolue pas : un doublon rend 150 Prismes.
+- Il profite des bonus de faction, mais ne compte pas pour les obtenir.
+- **Jauge** : 30 points, seulement quand il est posé. Un ennemi vaincu vaut 1, une élite 5, un boss 10. Elle s'arrête une fois pleine.
+- Le pouvoir se lance à la main, pendant une vague, même si le gardien est assommé.
+
+| Gardien | Obtention | Pouvoir |
+|---|---|---|
+| Papi Souche | Offert au 2-4 | Ennemis au sol figés 4 s et +25 % de dégâts reçus. Élites figées 2,8 s, boss ralentis, volants épargnés |
+| Capitaine Scaphandre | Épreuve, ouverte après le 3-4 | Vague depuis le Noyau : 1,5 fois ses dégâts, recul de 3 cases, 1 pour un boss |
+| Maître Bourdon | Bannières | Tours deux fois plus rapides pendant 8 s, sans effet sur la production |
+
+- Une **épreuve** (`data/trials.json`) est un niveau à part, sans Indigeste, où le gardien est le boss. Celle du Capitaine lance des marées depuis l'entrée :
+  elles assomment les tours au bord du chemin, pas celles en retrait.
+- Les boules à neige ne sont ni figées ni repoussées par un pouvoir.
+
 ## Évolution (permanente)
 - 5 exemplaires d'un personnage + de la **Colle** (3 pour un Brut, 4 Taillé, 5 Poli, 6 Gravé).
 - Elle ne crée pas de second personnage : elle **débloque une seconde branche d'améliorations**.
@@ -64,17 +81,16 @@ Calculés sur l'équipe avant la partie (`src/core/factions.ts`). Pip compte dan
 | Rang | Couleur | Gacha prévu | Aujourd'hui |
 |---|---|---|---|
 | Brut | Gris | Absent : obtenu en jouant | Absent |
-| Taillé | Vert | 60 % | 61,2 % |
-| Poli | Bleu | 28 % | 28,6 % |
-| Gravé | Violet | 10 % | 10,2 % |
-| Runique | Or | 1,8 % | Aucun personnage |
-| Primordial | Rouge | 0,2 % | Aucun personnage |
+| Taillé | Vert | 60 % | 60,1 % |
+| Poli | Bleu | 28 % | 28,1 % |
+| Gravé | Violet | 10 % | 10 % |
+| Runique | Or | 1,8 % | 1,8 % (gardiens) |
 
 - Une rareté sans personnage est retirée et les taux sont ramenés à 100 %. Le jeu affiche les taux réels.
-- 100 Prismes par tirage. Gravé garanti en 40 tirages au plus ; au moins un Poli par tirage de 10.
-- **Bannière** (`src/core/banner.ts`) : 1 Gravé, 2 Polis et 2 Taillés, seuls à pouvoir sortir. Elle change à chaque heure pleine et se déduit
+- 100 Prismes par tirage. Gravé garanti en 40 tirages au plus, gardien en 120 ; au moins un Poli par tirage de 10.
+- **Bannière** (`src/core/banner.ts`) : 1 gardien, 1 Gravé, 2 Polis et 2 Taillés, seuls à pouvoir sortir. Elle change à chaque heure pleine et se déduit
   de l'heure : tout le monde a la même, sans serveur. Le Gravé change toujours, et chaque personnage revient en 5 heures au plus.
-- La garantie du Gravé se garde d'une bannière à l'autre : on peut attendre celui que l'on veut.
+- Les garanties se gardent d'une bannière à l'autre : on peut attendre celui que l'on veut.
 - Aucun achat en argent réel.
 
 ## Personnages

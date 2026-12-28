@@ -1,7 +1,7 @@
 import { CATALOG, contentOf } from "../src/content";
 import { chooseTheme, createEndless, offerOf } from "../src/core/endless";
 import { pathLength, pointAt } from "../src/core/path";
-import { BRANCH_LEVEL, canPlace, createGame, isOver, step, upgradeCost } from "../src/core/sim";
+import { BRANCH_LEVEL, canPlace, canUsePower, createGame, isOver, step, upgradeCost } from "../src/core/sim";
 import type { Command, Content, GameState, PathIndex } from "../src/core/types";
 
 export interface Plan {
@@ -11,6 +11,8 @@ export interface Plan {
   towers: number;
   /** Branche prise au niveau 3 (suppose les personnages évolués si 1). */
   path?: PathIndex;
+  /** Gardien à poser dès la troisième vague ; son pouvoir part dès qu'il touche assez de monde. */
+  guardian?: string;
 }
 
 /** Emplacements triés du plus utile au moins utile : longueur de chemin à portée. */
@@ -23,32 +25,38 @@ function rankSlots({ map }: Content): number[] {
     }
     return n;
   });
-  return map.slots.map((_, i) => i).sort((a, b) => cover[b]! - cover[a]! || a - b);
+  return map.slots.map((_, i) => i).filter((i) => i !== map.pedestal).sort((a, b) => cover[b]! - cover[a]! || a - b);
 }
 
 /** Joueur automatique simple : pose dans l'ordre, puis améliore la tour la moins chère à améliorer. */
 export function decide(content: Content, state: GameState, plan: Plan, slots = rankSlots(content)): Command[] {
   const commands: Command[] = [];
   if (state.tick % 15 === 0) {
-    const count = state.towers.length;
+    const count = state.towers.filter((t) => t.slot !== content.map.pedestal).length;
+    const socle = content.map.pedestal;
+    if (plan.guardian && state.wave >= 3 && canPlace(content, state, socle, plan.guardian)) commands.push({ type: "poser", slot: socle, tower: plan.guardian });
+    if (canUsePower(content, state) && state.enemies.length >= 4) commands.push({ type: "pouvoir" });
     const type = plan.order[Math.min(count, plan.order.length - 1)]!;
     const path = plan.path ?? 0;
     const cheapest = state.towers
-      .map((t) => ({ id: t.id, cost: upgradeCost(content, t, t.level + 1 === BRANCH_LEVEL ? path : t.path) }))
-      .filter((t): t is { id: number; cost: number } => t.cost !== null)
+      .map((t) => ({ id: t.id, guard: t.slot === content.map.pedestal, cost: upgradeCost(content, t, t.level + 1 === BRANCH_LEVEL && t.slot !== content.map.pedestal ? path : t.path) }))
+      .filter((t): t is { id: number; guard: boolean; cost: number } => t.cost !== null)
       .sort((a, b) => a.cost - b.cost)[0];
     const price = content.towers[type]!.base[0]!.cost;
     const free = (type === "boulon" ? [...slots].reverse() : slots).filter((s) => !state.towers.some((t) => t.slot === s));
     if (count < plan.towers && free.length && (!cheapest || price <= cheapest.cost + 20)) {
       if (canPlace(content, state, free[0]!, type)) commands.push({ type: "poser", slot: free[0]!, tower: type });
-    } else if (cheapest && state.gravats >= cheapest.cost) commands.push({ type: "ameliorer", id: cheapest.id, path });
+    } else if (cheapest && state.gravats >= cheapest.cost) commands.push({ type: "ameliorer", id: cheapest.id, path: cheapest.guard ? 0 : path });
   }
   if (state.wave === 0 && state.tick > 90) commands.push({ type: "lancerVague" });
   return commands;
 }
 
+const teamOf = (plan: Plan) => [
+  ...[...new Set(plan.order)].map((id) => ({ id, evolved: plan.path === 1 })), ...(plan.guardian ? [{ id: plan.guardian, evolved: false }] : []),
+];
 export function play(levelId: string, plan: Plan, seed = 1): GameState {
-  const team = [...new Set(plan.order)].map((id) => ({ id, evolved: plan.path === 1 }));
+  const team = teamOf(plan);
   const content = contentOf(levelId, team);
   const slots = rankSlots(content);
   let state = createGame(content, team, seed);
@@ -57,7 +65,7 @@ export function play(levelId: string, plan: Plan, seed = 1): GameState {
 }
 /** Partie infinie : prend toujours le premier thème proposé et occupe les nouvelles zones. */
 export function playEndless(plan: Plan, seed = 1): GameState {
-  const team = [...new Set(plan.order)].map((id) => ({ id, evolved: plan.path === 1 }));
+  const team = teamOf(plan);
   let { content, state } = createEndless(CATALOG, team, seed);
   let slots = rankSlots(content);
   let towers = plan.towers;

@@ -23,6 +23,13 @@ export const BRANCH_LEVEL = 2;
 const ARMOR_FLOOR = 0.25;
 const BOUNCE_RANGE = 1.8;
 const BOUNCE_DAMAGE = 0.7;
+/** Vaincre des ennemis charge le pouvoir : 1 point, 5 pour une élite, 10 pour un boss. */
+export const POWER_COST = 30;
+const TIDE_SPEED = 9;
+/** Recul d'un boss pris dans la marée, en cases. */
+const BOSS_PUSH = 1;
+/** Un boss n'est jamais figé par un pouvoir : il ralentit de cette part, avant sa résistance. */
+const BOSS_SLOW = 0.9;
 const ticks = (seconds: number) => Math.round(seconds * TICKS_PER_SECOND);
 
 export function createGame(content: Content, team: TeamMember[], seed: number, auto = false): GameState {
@@ -30,7 +37,7 @@ export function createGame(content: Content, team: TeamMember[], seed: number, a
     auto, run: null,
     tick: 0, rng: seed | 0, phase: "preparation", team, wave: 0, prepTicks: -1,
     gravats: content.map.startGravats, coreHp: content.map.coreHp, kills: 0, nextId: 1,
-    towers: [], enemies: [], projectiles: [], allies: [], spawnQueue: [], events: [],
+    towers: [], enemies: [], projectiles: [], allies: [], tides: [], gauge: 0, frenzyTicks: 0, frenzy: 0, spawnQueue: [], events: [],
   };
 }
 
@@ -45,6 +52,12 @@ export const canBranch = (state: GameState, type: string, path: PathIndex): bool
 /** Prix du niveau suivant. Au niveau 2, il dépend de la branche choisie. */
 export const upgradeCost = (content: Content, tower: Tower, path: PathIndex = tower.path): number | null =>
   levelsOf(content.towers[tower.type]!, tower.level + 1 === BRANCH_LEVEL ? path : tower.path)[tower.level + 1]?.cost ?? null;
+/** Un gardien ne se pose qu'une fois : il ne se revend pas. */
+export const isGuardian = (def: TowerDef): boolean => !!def.power;
+export const guardianOf = (content: Content, state: GameState): Tower | undefined => state.towers.find((t) => isGuardian(content.towers[t.type]!));
+/** Le pouvoir est chargé et servirait à quelque chose. */
+export const canUsePower = (content: Content, state: GameState): boolean =>
+  state.phase === "vague" && state.gauge >= POWER_COST && state.enemies.length > 0 && !!guardianOf(content, state);
 export const sellValue = (content: Content, tower: Tower): number => Math.floor(tower.invested * content.map.sellRatio);
 export const isOver = (state: GameState): boolean => state.phase === "victoire" || state.phase === "defaite";
 
@@ -54,7 +67,7 @@ export function enemyPosition(content: Content, enemy: Pick<Enemy, "dist" | "lan
 }
 export function canPlace(content: Content, state: GameState, slot: number, type: string): boolean {
   const def = content.towers[type];
-  return !!def && state.team.some((member) => member.id === type) && !isOver(state) && slot in content.map.slots && !state.towers.some((t) => t.slot === slot)
+  return !!def && isGuardian(def) === (slot === content.map.pedestal) && state.team.some((member) => member.id === type) && !isOver(state) && slot in content.map.slots && !state.towers.some((t) => t.slot === slot)
     && state.gravats >= def.base[0]!.cost
     && (def.max === null || state.towers.filter((t) => t.type === type).length < def.max);
 }
@@ -88,6 +101,7 @@ export function step(content: Content, previous: GameState, commands: Command[] 
   }
   spawn(content, state);
   moveEnemies(content, state);
+  moveTides(content, state);
   if (isOver(state)) return state;
   healEnemies(content, state);
   runTowers(content, state);
@@ -97,6 +111,8 @@ export function step(content: Content, previous: GameState, commands: Command[] 
   if (state.phase === "vague" && !state.enemies.length && !state.spawnQueue.length) {
     state.projectiles = [];
     state.allies = [];
+    state.tides = [];
+    state.frenzyTicks = 0;
     state.phase = state.wave < content.waves.length ? "preparation" : state.run ? "choix" : "victoire";
     state.prepTicks = ticks(content.map.prepTime);
   }
@@ -110,6 +126,7 @@ function copy(state: GameState): GameState {
     enemies: state.enemies.map((e) => ({ ...e })),
     projectiles: state.projectiles.map((p) => ({ ...p, hit: [...p.hit] })),
     allies: state.allies.map((a) => ({ ...a, hit: [...a.hit] })),
+    tides: state.tides.map((t) => ({ ...t, hit: [...t.hit] })),
     spawnQueue: [...state.spawnQueue],
     events: [],
   };
@@ -131,6 +148,10 @@ function run(content: Content, state: GameState, command: Command) {
     state.auto = command.on;
     return;
   }
+  if (command.type === "pouvoir") {
+    if (canUsePower(content, state)) unleash(content, state);
+    return;
+  }
   if (command.type === "poser") {
     if (!canPlace(content, state, command.slot, command.tower)) return;
     const cost = content.towers[command.tower]!.base[0]!.cost;
@@ -144,6 +165,7 @@ function run(content: Content, state: GameState, command: Command) {
   if (!tower) return;
   if (command.type === "cibler") tower.target = command.target;
   else if (command.type === "revendre") {
+    if (isGuardian(content.towers[tower.type]!)) return;
     state.gravats += sellValue(content, tower);
     state.towers = state.towers.filter((t) => t !== tower);
   } else {
@@ -183,6 +205,7 @@ function addEnemy(content: Content, state: GameState, type: string, hpScale: num
     stunIn: def.boss ? ticks(def.boss.stunEvery) : 0,
     spitIn: def.spit ? ticks(def.spit.every) : 0,
     shieldIn: def.boss ? ticks(def.boss.shieldEvery) : 0,
+    tideIn: def.boss?.tide ? ticks(def.boss.tide.every) : 0,
   });
 }
 
@@ -267,11 +290,69 @@ function runBoss(content: Content, state: GameState, enemy: Enemy) {
       if (gain) state.events.push({ type: "vol", x: from.x, y: from.y, gain });
     }
   }
+  if (boss.tide && --enemy.tideIn <= 0) {
+    enemy.tideIn = ticks(boss.tide.every);
+    state.tides.push({ id: state.nextId++, dist: 0, foe: true, hit: [], damage: 0, nature: "vif", push: 0, stunTime: boss.tide.stunTime, reach: boss.tide.reach });
+    state.events.push({ type: "maree" });
+  }
   if (enemy.shieldTicks > 0) enemy.shieldTicks--;
   if (boss.shieldEvery && --enemy.shieldIn <= 0) {
     enemy.shieldIn = ticks(boss.shieldEvery);
     enemy.shieldTicks = ticks(boss.shieldTime);
   }
+}
+
+/** Pouvoir du gardien : il passe outre la résistance laissée par un gel ou un recul récent. */
+function unleash(content: Content, state: GameState) {
+  const tower = guardianOf(content, state)!;
+  const def = content.towers[tower.type]!;
+  const power = def.power!;
+  state.gauge -= POWER_COST;
+  state.events.push({ type: "pouvoir", tower: tower.id, kind: power.kind });
+  if (power.kind === "crescendo") {
+    state.frenzy = power.haste!;
+    state.frenzyTicks = ticks(power.time!);
+  } else if (power.kind === "maree") {
+    const damage = (levelOf(content, tower).damage ?? 0) * power.damage!;
+    state.tides.push({ id: state.nextId++, dist: pathLength(content.map.path), foe: false, hit: [], damage, nature: def.nature, push: power.push!, stunTime: 0, reach: 0 });
+  } else
+    for (const enemy of state.enemies) {
+      const foe = content.enemies[enemy.type]!;
+      if (enemy.hp <= 0 || foe.flying) continue;
+      afflict(foe, enemy, { cost: 0, range: 0, cooldown: 0, mark: power.mark!, markTime: power.time!, ...(foe.boss && { slow: BOSS_SLOW, slowTime: power.time! }) });
+      if (foe.boss) continue;
+      enemy.freezeTicks = Math.max(enemy.freezeTicks, ticks(power.time! * (1 - foe.slowResist)));
+      enemy.immuneTicks = enemy.freezeTicks + ticks(IMMUNITY);
+    }
+}
+
+function moveTides(content: Content, state: GameState) {
+  const end = pathLength(content.map.path);
+  state.tides = state.tides.filter((tide) => {
+    const before = tide.dist;
+    tide.dist += (tide.foe ? 1 : -1) * TIDE_SPEED * DT;
+    if (tide.foe) {
+      const at = pointAt(content.map.path, tide.dist);
+      for (const tower of state.towers) {
+        if (tide.hit.includes(tower.id) || distance2(at, slotPoint(content, tower)) > tide.reach ** 2) continue;
+        tide.hit.push(tower.id);
+        tower.stun = Math.max(tower.stun, ticks(tide.stunTime));
+        state.events.push({ type: "trempee", tower: tower.id });
+      }
+      return tide.dist < end;
+    }
+    for (const enemy of state.enemies) {
+      // La marge couvre le pas que l'ennemi vient de faire à sa rencontre.
+      if (enemy.hp <= 0 || enemy.dist < tide.dist || enemy.dist > before + 0.25 || tide.hit.includes(enemy.id)) continue;
+      const foe = content.enemies[enemy.type]!;
+      tide.hit.push(enemy.id);
+      hurt(content, state, enemy, tide.damage, tide.nature);
+      const push = foe.slowResist >= 1 ? 0 : foe.boss ? BOSS_PUSH : tide.push;
+      enemy.dist = Math.max(0, enemy.dist - push);
+      if (push) enemy.immuneTicks = Math.max(enemy.immuneTicks, ticks(IMMUNITY));
+    }
+    return tide.dist > 0;
+  });
 }
 
 /** Fait apparaître des ennemis là où se trouve celui-ci. */
@@ -357,6 +438,8 @@ export function linkedTo(content: Content, state: GameState, tower: Tower): Towe
 
 function runTowers(content: Content, state: GameState) {
   const positions = new Map(state.enemies.map((e) => [e.id, enemyPosition(content, e)]));
+  if (state.frenzyTicks > 0) state.frenzyTicks--;
+  else state.frenzy = 0;
   for (const tower of state.towers) {
     if (tower.stun > 0) {
       tower.stun--;
@@ -374,7 +457,7 @@ function runTowers(content: Content, state: GameState) {
     if (attack === "aucune" || attack === "aura") continue;
     const { haste, boost, reach } = auraOn(content, state, tower);
     if (tower.cooldown > 0) {
-      tower.cooldown -= 1 + haste;
+      tower.cooldown -= (1 + haste) * (1 + state.frenzy);
       continue;
     }
     const from = slotPoint(content, tower);
@@ -476,6 +559,7 @@ function collectDefeated(content: Content, state: GameState) {
     const { x, y } = enemyPosition(content, enemy);
     state.events.push({ type: "releve", x, y });
   }
+  const charging = !!guardianOf(content, state);
   const fallen = state.enemies.filter((enemy) => enemy.hp <= 0);
   state.enemies = state.enemies.filter((enemy) => {
     if (enemy.hp > 0) return true;
@@ -483,6 +567,11 @@ function collectDefeated(content: Content, state: GameState) {
     const { x, y } = enemyPosition(content, enemy);
     state.gravats += gain;
     state.kills++;
+    if (charging && state.gauge < POWER_COST) {
+      const { boss, coreDamage } = content.enemies[enemy.type]!;
+      state.gauge = Math.min(POWER_COST, state.gauge + (boss ? 10 : coreDamage > 1 ? 5 : 1));
+      if (state.gauge === POWER_COST) state.events.push({ type: "pret" });
+    }
     state.events.push({ type: "vaincu", x, y, enemy: enemy.type, gain });
     return false;
   });

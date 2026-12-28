@@ -369,6 +369,49 @@ const PETIT_NEZ_2 = evolved(PETIT_NEZ, { "#7a55a0": "#b5473f", "#9a74bd": "#e260
   [-4, 4, 9, 10, -4, -3, "#ffd24d"], [-4, -4, 9, 10, -3, 3, "#ffd24d"], [4, 4, 9, 10, -3, 3, "#ffd24d"], [-7, -6, 1, 3, 3, 4, "#7ffbe6"], [-4, -3, 1, 2, 4, 4, "#7ffbe6"], [-2, 2, 19, 19, -3, 0, "#fff6df"], [-1, 1, 20, 21, -2, -1, "#8fd8ea"],
 ]);
 
+// Gardiens : un seul modèle chacun, plus grand que les autres personnages.
+const disc = (y: number, radius: number, color: string, z = 0): VoxelBox[] => ball(0, y, z, radius, 0.6, radius, color);
+const SOUCHE: VoxelBox[] = [
+  ...[[-7, 2], [7, 3], [-4, 7], [5, 7], [0, -7]].flatMap(([x, z]): VoxelBox[] => [[x! - 1, x! + 1, 0, 1, z! - 1, z! + 1, "#6b4a32"], [Math.round(x! * 0.7) - 1, Math.round(x! * 0.7) + 1, 0, 3, Math.round(z! * 0.7) - 1, Math.round(z! * 0.7) + 1, "#7a5638"]]),
+  ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].flatMap((y) => disc(y, y < 2 ? 6.6 : y > 11 ? 6.2 : 5.8, y % 4 === 1 ? "#77523a" : "#8a6243")),
+  ...disc(14, 5.6, "#e0bd86"), ...disc(14, 3.6, "#c99a5f"), ...disc(14, 1.8, "#e0bd86"),
+  // Yeux fermés, gros sourcils et barbe de mousse.
+  [-4, -2, 9, 9, 6, 6, "#2f2119"], [2, 4, 9, 9, 6, 6, "#2f2119"], [-5, -2, 11, 11, 6, 7, "#8fc25a"], [2, 5, 11, 11, 6, 7, "#8fc25a"],
+  [-1, 1, 7, 8, 6, 8, "#a87850"], [-4, 4, 4, 6, 6, 7, "#7fb54d"], [-3, 3, 2, 3, 6, 7, "#8fc25a"], [-1, 1, 0, 1, 7, 7, "#7fb54d"], [-1, 1, 5, 5, 8, 8, "#5b3024"],
+  // Bonnet de nuit.
+  ...disc(15, 5, "#fff6df"), ...disc(16, 4.4, "#4f78c4"), ...disc(17, 4, "#5f8ad6"), ...disc(18, 3.2, "#4f78c4"), [0, 4, 19, 20, -1, 1, "#5f8ad6"], [4, 7, 18, 20, -1, 1, "#4f78c4"], ...ball(8, 17, 0, 1.8, 1.8, 1.8, "#fff6df"),
+  [-6, -6, 12, 15, 0, 0, "#6b4a32"], ...ball(-7, 16, 0, 1.8, 1.4, 1.8, "#58a34d"),
+];
+const SCAPHANDRE: VoxelBox[] = [
+  [-4, -1, 0, 2, -2, 3, "#4b4f5c"], [1, 4, 0, 2, -2, 3, "#4b4f5c"], [-4, -1, 3, 4, -2, 2, "#b98a4a"], [1, 4, 3, 4, -2, 2, "#b98a4a"],
+  [-5, 5, 5, 11, -3, 3, "#c79a5a"], [-5, 5, 5, 5, -4, 4, "#5a3f2a"], [-1, 1, 5, 6, 4, 4, "#ffd24d"], [-3, 3, 8, 10, 4, 4, "#5f6b7c"], [-2, 2, 9, 9, 5, 5, "#8f9bab"],
+  [-7, -6, 6, 11, -1, 2, "#b98a4a"], [-7, -6, 4, 5, -1, 2, "#4b4f5c"], [6, 7, 7, 11, -1, 2, "#b98a4a"], [6, 7, 7, 8, 3, 6, "#b98a4a"], [6, 7, 7, 8, 7, 8, "#4b4f5c"],
+  ...disc(12, 5.4, "#8a5f2c"), ...ball(0, 17, 0, 6.2, 5.4, 6, "#d9a441"),
+  // Hublots.
+  ...ball(0, 17, 5, 4.2, 4.2, 1.6, "#8a5f2c"), ...ball(0, 17, 6.2, 3.1, 3.1, 1.2, "#1c4a5c"), [-1, -1, 17, 18, 7, 7, "#7ffbe6"], [1, 1, 17, 18, 7, 7, "#7ffbe6"], [-2, -2, 19, 19, 7, 7, "#dff6fb"],
+  [-7, -6, 16, 18, -1, 1, "#8a5f2c"], [6, 7, 16, 18, -1, 1, "#8a5f2c"], [-1, 1, 22, 24, -1, 1, "#8a5f2c"], [0, 0, 25, 25, 0, 0, "#ff8268"],
+  // L'ancre.
+  [7, 7, 1, 15, 8, 8, "#5f6b7c"], [5, 9, 13, 13, 8, 8, "#5f6b7c"], [6, 8, 16, 17, 8, 8, "#8f9bab"], [3, 11, 1, 2, 8, 8, "#5f6b7c"], [3, 3, 3, 5, 8, 8, "#5f6b7c"], [11, 11, 3, 5, 8, 8, "#5f6b7c"],
+];
+const BOURDON: VoxelBox[] = [
+  [-3, -1, 0, 2, 0, 2, "#2b2230"], [1, 3, 0, 2, 0, 2, "#2b2230"],
+  ...ball(0, 7.5, -1, 7, 6, 6, "#f3bd2e").map(([a, b, c, d, e, f, color]): VoxelBox => [a, b, c, d, e, f, c % 5 < 2 ? "#33283a" : color]),
+  ...ball(0, 15, 1, 5, 4, 4.4, "#ffd24d"),
+  [-3, -2, 15, 16, 5, 5, "#1c1624"], [2, 3, 15, 16, 5, 5, "#1c1624"], [-3, -3, 16, 16, 6, 6, "#ffffff"], [2, 2, 16, 16, 6, 6, "#ffffff"], [-3, 3, 13, 13, 5, 5, "#33283a"], [-4, -3, 12, 12, 5, 5, "#33283a"], [3, 4, 12, 12, 5, 5, "#33283a"],
+  // Shako de chef de fanfare.
+  ...disc(18, 4.8, "#1c1624", 1), ...[19, 20, 21, 22].flatMap((y) => disc(y, 3.6, "#c8402f", 1)), ...disc(23, 4, "#ffd24d", 1), [-1, 1, 20, 21, 5, 5, "#ffd24d"], [0, 0, 24, 27, 1, 1, "#fff6df"], [-1, 1, 25, 26, 1, 1, "#fff6df"],
+  // Ailes.
+  ...ball(-8, 13, -4, 3.4, 5.4, 0.8, "#d8f3ee"), ...ball(8, 13, -4, 3.4, 5.4, 0.8, "#d8f3ee"),
+  // Grosse caisse et baguettes.
+  ...ball(0, 5, 8, 5.2, 5.2, 0.6, "#fff6df"), ...ball(0, 5, 7, 5.6, 5.6, 0.6, "#ffd24d"), ...ball(0, 5, 6, 5.2, 5.2, 1.4, "#c8402f"),
+  [-8, -7, 8, 9, 1, 6, "#33283a"], [7, 8, 8, 9, 1, 6, "#33283a"], [-7, -7, 9, 9, 7, 10, "#b9783a"], [7, 7, 9, 9, 7, 10, "#b9783a"], ...ball(-7, 9, 11, 1.2, 1.2, 1.2, "#fff6df"), ...ball(7, 9, 11, 1.2, 1.2, 1.2, "#fff6df"),
+];
+/** Vague qui parcourt le chemin. */
+const VAGUE: VoxelBox[] = [
+  [-7, 7, 0, 2, -4, 2, "#2f8fb8"], [-7, 7, 3, 5, -3, 1, "#3fa9d0"], [-6, 6, 6, 8, -1, 2, "#5fc4e4"], [-6, 6, 9, 10, 1, 4, "#8fe0f2"], [-5, 5, 10, 11, 3, 5, "#ffffff"], [-4, 4, 8, 9, 5, 6, "#ffffff"],
+  [-7, -5, 1, 1, 3, 3, "#ffffff"], [-1, 2, 1, 1, 3, 3, "#ffffff"], [5, 6, 1, 1, 3, 3, "#ffffff"],
+];
+
 const SIZES: [string, VoxelBox[], VoxelBox[], number][] = [
   ["pip", PIP, PIP_2, 0.055], ["mousso", MOUSSO, MOUSSO_2, 0.056], ["boulon", BOULON, BOULON_2, 0.052], ["theiere", THEIERE, THEIERE_2, 0.055],
   ["chaussette", CHAUSSETTE, CHAUSSETTE_2, 0.05], ["parapluie", PARAPLUIE, PARAPLUIE_2, 0.052], ["chandelle", CHANDELLE, CHANDELLE_2, 0.05],
@@ -389,6 +432,11 @@ export const MODELS: Record<string, VoxelModel> = {
   main: bakeModel(MAIN, 0.05),
   langue: bakeModel(LANGUE, 0.056),
   nez: bakeModel(NEZ, 0.052),
+  souche: bakeModel(SOUCHE, 0.054),
+  scaphandre: bakeModel(SCAPHANDRE, 0.052),
+  bourdon: bakeModel(BOURDON, 0.05),
+  capitaine: bakeModel(SCAPHANDRE, 0.078),
+  vague: bakeModel(VAGUE, 0.06),
   noyau: bakeModel(NOYAU, 0.07),
 };
 /** Modèles faits de plusieurs morceaux animés. */

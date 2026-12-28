@@ -3,9 +3,12 @@ import { RARITIES, type Rarity } from "./rules";
 import type { Catalog, TowerDef } from "./types";
 
 /** Places d'une bannière par rareté. Une rareté qui n'a pas assez de personnages les montre tous. */
-export const BANNER_SIZE: Record<Rarity, number> = { brut: 0, taille: 2, poli: 2, grave: 1, runique: 1, primordial: 1 };
+export const BANNER_SIZE: Record<Rarity, number> = { brut: 0, taille: 2, poli: 2, grave: 1, runique: 1 };
 
 export const gachaPool = (catalog: Catalog): TowerDef[] => Object.values(catalog.towers).filter((t) => t.sources.includes("gacha"));
+
+/** Personnage mis en avant : le Gravé de l'heure. Les gardiens ont leur propre place. */
+export const starOf = (banner: TowerDef[]): TowerDef => banner.filter((t) => !t.power).at(-1)!;
 
 /** Ordre de passage d'une rareté pendant un tour complet : chacun est mélangé différemment. */
 function lap(ids: string[], rarity: number, number: number): string[] {
@@ -23,7 +26,7 @@ function lap(ids: string[], rarity: number, number: number): string[] {
 /**
  * Personnages à invoquer pendant une heure donnée (nombre d'heures depuis 1970), du plus courant au plus rare.
  * Tout se déduit de l'heure : tous les joueurs ont la même bannière, sans serveur.
- * Chaque personnage revient au moins une fois par tour, et le plus rare change à chaque heure.
+ * Chaque personnage revient au moins une fois par tour, et le Gravé change à chaque heure.
  */
 export function bannerAt(catalog: Catalog, hour: number): TowerDef[] {
   const pool = gachaPool(catalog);

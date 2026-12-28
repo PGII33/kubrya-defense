@@ -23,11 +23,14 @@ function harder(catalog: Catalog, level: LevelDef): LevelDef {
 }
 
 export function findLevel(catalog: Catalog, id: string): LevelDef | undefined {
-  const level = catalog.levels.find((l) => l.id === baseId(id));
+  const level = [...catalog.levels, ...catalog.trials].find((l) => l.id === baseId(id));
   return level && isHard(id) ? harder(catalog, level) : level;
 }
+/** Une épreuve n'a ni version difficile, ni niveau suivant. */
+export const isTrial = (level: LevelDef): boolean => !!level.after;
 /** Le niveau suivant, dans la même difficulté. */
 export function nextLevelId(catalog: Catalog, id: string): string | null {
-  const next = catalog.levels[catalog.levels.findIndex((l) => l.id === baseId(id)) + 1];
+  const index = catalog.levels.findIndex((l) => l.id === baseId(id));
+  const next = index < 0 ? undefined : catalog.levels[index + 1];
   return next ? next.id + (isHard(id) ? HARD : "") : null;
 }

@@ -25,6 +25,8 @@ export function bakeIsland(map: MapDef, main: ThemeDef, themes: ThemeDef[]): Vox
   }
   const slots = new Set(map.slots.map(([x, y]) => key(x, y)));
 
+  const pedestal = key(...map.slots[map.pedestal]!);
+
   for (let x = -1; x <= map.width; x++)
     for (let y = -1; y <= map.height; y++) {
       const nearest = zones.reduce((a, b) => (gap(b, x, y) < gap(a, x, y) ? b : a));
@@ -39,7 +41,11 @@ export function bakeIsland(map: MapDef, main: ThemeDef, themes: ThemeDef[]): Vox
       if (edge && noise(x, y) < 0.42) continue;
       boxes.push(cell(x, y, -3, -1, theme.ground[(x + y) & 1]!));
       const roll = noise(x + 31, y + 17);
-      if (slots.has(key(x, y))) {
+      if (key(x, y) === pedestal) {
+        // Socle du gardien : doré, pour qu'on le repère au premier regard.
+        boxes.push(cell(x, y, 0, 0, "#c98f24"), [x * N, x * N + 1, 0, 0, y * N, y * N + 1, "#fff0b0"]);
+        for (const [a, b] of [[-1, -1], [2, -1], [-1, 2], [2, 2]] as const) boxes.push([x * N + a, x * N + a, 0, 1, y * N + b, y * N + b, "#ffd24d"]);
+      } else if (slots.has(key(x, y))) {
         boxes.push(cell(x, y, 0, 0, theme.slot[0]!));
         boxes.push([x * N, x * N + 1, 0, 0, y * N, y * N + 1, theme.slot[1]!]);
       } else if (theme.decor !== "foret") {

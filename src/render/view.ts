@@ -4,7 +4,7 @@ import {
 } from "three";
 import { pathLength, pointAt } from "../core/path";
 import { attackOf, AURAS, auraOn, BRANCH_LEVEL, enemyPosition, rangeOf, type AuraKind } from "../core/sim";
-import type { Content, Enemy, GameEvent, GameState, ThemeDef } from "../core/types";
+import type { Content, Enemy, GameEvent, GameState, PowerDef, ThemeDef } from "../core/types";
 import { Effects } from "./effects";
 import { bakeIsland } from "./island";
 import { MODELS, PARTS } from "./models";
@@ -43,6 +43,7 @@ const COLORS: Record<string, string[]> = {
   theiere: ["#4c9a90", "#efbf46", "#3a7d75"],
   chaussette: ["#f5f2ea", "#ec5b4c"],
   machoire: ["#563873", "#fff3d2", "#a63d5e", "#ff9b3d"],
+  capitaine: ["#d9a441", "#7ffbe6", "#8a5f2c", "#5fc4e4"],
 };
 
 /** Couleurs des projectiles et de leurs effets, par personnage. */
@@ -52,6 +53,7 @@ const SHOTS: Record<string, string[]> = {
   maestro: ["#ffe58a", "#a9f0d0"], minuit: ["#c9b8ff", "#fff3d2"], nilo: ["#7ffbe6", "#ffffff"],
   bocal: ["#8fd8ea", "#c8f0fa", "#ffffff"], botte: ["#8a5a3c", "#f5f2ea"], loupiote: ["#ffe27a", "#7ffbe6"], ronce: ["#d9f0a8", "#e24d6b"], cigale: ["#ff9db0", "#ffd24d"],
   grillepain: ["#e0a85a", "#ff7a3d", "#ffd24d"], cocotte: ["#ffffff", "#dfe5ec", "#ff9b3d"], ourson: ["#e24d6b", "#ffd9c9"], boule: ["#ffffff", "#bfe6f5"],
+  souche: ["#8fc25a", "#b98a5a", "#e0bd86"], scaphandre: ["#5f6b7c", "#8f9bab", "#7ffbe6"], bourdon: ["#ffd24d", "#c8402f", "#fff6df"],
   "mini-langue": ["#f59bb0", "#e0708a"], "mini-nez": ["#9be38a", "#d8f7cf"],
   "mini-machoire": ["#fff3d2", "#a63d5e"], "mini-oeil": ["#c98cff", "#ff6a55"], "mini-main": ["#ffd24d", "#8b62ad"],
 };
@@ -59,6 +61,7 @@ const SHOTS: Record<string, string[]> = {
 /** Une couleur par genre de bonus, la même que dans le panneau (style.css). */
 const AURA_COLORS: Record<AuraKind, string> = { boost: "#ff7a66", haste: "#ffd24d", reach: "#6ff0e4" };
 const MAX_ARROWS = 150;
+const TIDE = ["#5fc4e4", "#8fe0f2", "#ffffff"];
 
 interface Actor { group: Group; parts: Mesh<BoxGeometry, MeshLambertMaterial>[]; flash: number; action: number; level: number; type: string }
 export interface StageRect { left: number; top: number; width: number; height: number }
@@ -76,6 +79,7 @@ export class View {
   private towers = new Map<number, Actor>();
   private allies = new Map<number, Actor>();
   private enemies = new Map<number, Actor>();
+  private tides = new Map<number, Actor>();
   private core = meshOf(MODELS.noyau!);
   private sun = new DirectionalLight("#fff0d0", 2.6);
   private bars = new InstancedMesh(new BoxGeometry(1, 1, 0.01), new MeshBasicMaterial({ depthTest: false }), MAX_BARS);
@@ -137,7 +141,7 @@ export class View {
       this.island.material.dispose();
       this.island.dispose();
     }
-    this.follow({ towers: [], enemies: [], allies: [] });
+    this.follow({ towers: [], enemies: [], allies: [], tides: [] });
     this.island = meshOf(bakeIsland(content.map, theme, themes));
     const origin = this.world(0, 0);
     this.island.position.set(origin.x - 0.125, 0, origin.z - 0.125);
@@ -279,6 +283,14 @@ export class View {
       } else if (event.type === "explosion") {
         const p = this.world(event.x, event.y, 0.15);
         this.effects.ring(p.x, p.y, p.z, event.radius, SHOTS[event.from]!.slice(1), 0.28);
+      } else if (event.type === "pouvoir") {
+        this.unleash(state, event.tower, event.kind);
+      } else if (event.type === "trempee") {
+        const tower = state.towers.find((t) => t.id === event.tower);
+        if (!tower) continue;
+        const [x, y] = this.content.map.slots[tower.slot]!;
+        const p = this.world(x, y, PAD_Y);
+        this.effects.burst(p.x, p.y + 0.4, p.z, TIDE, 16, 2.2, 0.12);
       } else if (event.type === "releve") {
         const p = this.world(event.x, event.y, 0.3);
         this.effects.burst(p.x, p.y, p.z, ["#ffffff", "#ffd24d", "#e24d6b"], 16, 1.8);
@@ -303,6 +315,35 @@ export class View {
           this.shake = 0.3;
           for (const enemy of state.enemies) if (this.content.enemies[enemy.type]!.boss) this.enemies.get(enemy.id)!.action = 1;
         }
+      }
+    }
+  }
+
+  /** Éclat d'un pouvoir, là où il agit. */
+  private unleash(state: GameState, id: number, kind: PowerDef["kind"]) {
+    const tower = state.towers.find((t) => t.id === id);
+    const actor = this.towers.get(id);
+    if (!tower) return;
+    if (actor) actor.action = 1;
+    this.shake = 0.45;
+    const [x, y] = this.content.map.slots[tower.slot]!;
+    const p = this.world(x, y, PAD_Y);
+    const colors = SHOTS[tower.type]!;
+    for (const radius of [2.5, 5]) this.effects.ring(p.x, 0.15, p.z, radius, colors, 0.6);
+    this.effects.burst(p.x, p.y + 0.7, p.z, colors, 40, 3.6, 0.14);
+    if (kind === "fige") {
+      // Des racines jaillissent sous chaque ennemi au sol.
+      for (const enemy of state.enemies.slice(0, 30)) {
+        if (this.content.enemies[enemy.type]!.flying) continue;
+        const at = enemyPosition(this.content, enemy);
+        const q = this.world(at.x, at.y, ROAD_Y);
+        this.effects.burst(q.x, q.y, q.z, ["#8a6243", "#8fc25a"], 7, 1.6, 0.12);
+      }
+    } else if (kind === "crescendo") {
+      for (const other of state.towers) {
+        const [a, b] = this.content.map.slots[other.slot]!;
+        const q = this.world(a, b, PAD_Y);
+        this.effects.burst(q.x, q.y + 0.6, q.z, colors, 8, 2, 0.1);
       }
     }
   }
@@ -340,10 +381,11 @@ export class View {
   }
 
   /** Crée ou retire les modèles pour correspondre à l'état. */
-  follow(state: Pick<GameState, "towers" | "enemies" | "allies">) {
+  follow(state: Pick<GameState, "towers" | "enemies" | "allies" | "tides">) {
     this.sync(this.towers, state.towers.map((t) => ({ id: t.id, type: t.path === 1 && t.level >= BRANCH_LEVEL ? `${t.type}-2` : t.type })));
     this.sync(this.enemies, state.enemies.map((e) => ({ id: e.id, type: this.content.enemies[e.type]!.model })));
     this.sync(this.allies, state.allies.map((a) => ({ id: a.id, type: "orpheline" })));
+    this.sync(this.tides, state.tides.map((t) => ({ id: t.id, type: "vague" })));
   }
 
   /** alpha : avancement entre l'avant-dernier et le dernier pas de simulation. */
@@ -383,7 +425,8 @@ export class View {
       actor.group.position.copy(position);
       const hop = kind === "tir" ? 0.06 : 0.16;
       const squash = actor.action * hop;
-      const scale = 1 + tower.level * 0.07;
+      const guardian = tower.slot === this.content.map.pedestal;
+      const scale = (guardian ? 1.15 : 1) + tower.level * 0.07;
       actor.group.scale.set(scale * (1 + squash), scale * (1 - squash + Math.sin(this.time * 2.4 + tower.id) * 0.012), scale * (1 + squash));
       if (kind === "tir") {
         const shot = state.projectiles.filter((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < 0.2).at(-1);
@@ -401,7 +444,7 @@ export class View {
         this.pips.setMatrixAt(pip++, this.matrix);
       }
       const aura = auraOn(this.content, state, tower);
-      const kinds = attackOf(this.content, tower) === "aucune" ? [] : AURAS.filter((kind) => aura[kind] > 0);
+      const kinds = attackOf(this.content, tower) === "aucune" ? [] : AURAS.filter((kind) => aura[kind] > 0 || (kind === "haste" && state.frenzyTicks > 0));
       kinds.forEach((kind, i) => {
         if (arrow >= MAX_ARROWS) return;
         const angle = this.cameraAngle();
@@ -426,6 +469,20 @@ export class View {
       const at = enemyPosition(this.content, { dist, lane: 0 });
       actor.group.position.copy(this.world(at.x, at.y, ROAD_Y + Math.abs(Math.sin(dist * 6)) * 0.25));
       actor.group.rotation.y = Math.atan2(-at.dx, -at.dy);
+    }
+
+    const oldTides = new Map(previous.tides.map((t) => [t.id, t]));
+    for (const tide of state.tides) {
+      const actor = this.tides.get(tide.id)!;
+      const old = oldTides.get(tide.id) ?? tide;
+      const at = pointAt(this.content.map.path, old.dist + (tide.dist - old.dist) * alpha);
+      const way = tide.foe ? 1 : -1;
+      actor.group.position.copy(this.world(at.x, at.y, ROAD_Y));
+      actor.group.rotation.y = Math.atan2(at.dx * way, at.dy * way);
+      actor.group.scale.set(1.15, 1.1 + Math.sin(this.time * 18) * 0.12, 1.15);
+      // La marée d'un boss est plus sombre que la nôtre.
+      actor.parts[0]!.material.color.set(tide.foe ? "#9a86d8" : "#ffffff");
+      if (moving && Math.random() < dt * 40) this.effects.burst(actor.group.position.x, 0.35, actor.group.position.z, TIDE, 3, 1.5, 0.11);
     }
 
     const oldShots = new Map(previous.projectiles.map((p) => [p.id, p]));
@@ -485,6 +542,11 @@ export class View {
       const wave = Math.sin(dist * 6) * 0.07;
       actor.group.scale.set(1 - wave, 1 + wave, 1 + lick * 0.35);
       actor.group.rotation.x = lick * 0.7;
+    } else if (enemy.type === "capitaine") {
+      // Pas lourds, puis l'ancre qui s'abat.
+      actor.group.position.y += Math.abs(Math.sin(dist * 5)) * 0.08;
+      actor.group.rotation.z = Math.sin(dist * 5) * 0.08;
+      actor.group.rotation.x = Math.sin(actor.action * Math.PI) * 0.6;
     } else if (enemy.type === "nez") {
       // Il inspire en gonflant, puis éternue.
       const swell = enemy.stunIn < 30 ? (30 - Math.max(0, enemy.stunIn)) / 30 : 0;
