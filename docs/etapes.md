@@ -8,9 +8,12 @@
    Complétée en 0.6.0 : gardiens, leurs pouvoirs et une première épreuve.
    Complétée en 0.7.0 : reliques, entrées et chutes de boss, pouvoirs de gardien en grand.
    Complétée en 0.8.0 : défi du jour, attaques reconnaissables, musique.
-3. **Coop** de 2 à 4 joueurs : serveur Node.js avec Colyseus, reconnexion.
+   Complétée en 0.8.1 : copie de la sauvegarde, reprise du mode infini.
+3. **Coop** de 2 à 4 joueurs : serveur Node.js, reconnexion. Colyseus ou simple envoi des commandes : à décider avant de commencer.
 4. **Comptes** : PostgreSQL, progression et tirages vérifiés par le serveur, reprise de la sauvegarde locale.
-5. **Contenu** : autres thèmes et boss, autres gardiens, équilibrage.
+5. **Contenu** : trois thèmes jusqu'à la fin de l'Histoire, autres personnages et gardiens, équilibrage.
+
+L'ordre réel, version par version, est dans le planning plus bas : une partie du contenu passe avant la coop.
 
 Les versions sont décrites dans `CHANGELOG.md`. Équilibrage : des robots jouent chaque niveau dans `tests/balance.test.ts` (équipes dans `tests/bot.ts`).
 
@@ -33,3 +36,69 @@ Les versions sont décrites dans `CHANGELOG.md`. Équilibrage : des robots jouen
    - Entrées et chutes de boss, pouvoirs de gardien en grand, attaques reconnaissables, musique par thème.
    - Gardées pour plus tard : cartes à mécanisme et vagues spéciales.
 3. **À plusieurs** : même carte ensemble, duel, et classement entre amis. Pas d'échanges de personnages.
+   Réparti dans le planning ci-dessous.
+
+## Planning jusqu'à la 1.0
+
+Ordre validé par Micky le 28 décembre 2026, coop après la fin de l'Histoire. Noms, effets et raretés sont des propositions : ils se valident au début de chaque version, puis passent dans `univers.md` et `regles.md`.
+
+| Version | Contenu |
+|---|---|
+| 0.8.1 | Fait. **Sauvegarde** : export et import, alerte si l'enregistrement échoue, reprise d'une partie infinie |
+| 0.9.0 | **Équilibre** : revenu de base par vague et Boulon moins indispensable, menaces visibles avant la partie, vagues spéciales |
+| 0.10.0 | **Factions complètes** : 3 personnages au gacha, épreuve de Mémé Armoire |
+| — | Essai avec 3 ou 4 amis, puis corrections |
+| 0.11.0 | **Classement** du défi du jour entre amis, puis **duel** |
+| 0.12.0 | **Thème 6**, 2 personnages au gacha |
+| 0.13.0 | **Thème 7**, 2 personnages au gacha, épreuve du Chef de gare |
+| 0.14.0 | **Thème 8 et fin de l'Histoire**, 2 personnages au gacha, épreuve de Petit Gloutombre |
+| 0.15.0 | **Coop** de 2 à 4 joueurs |
+| 1.0.0 | **Comptes** : progression et tirages vérifiés par le serveur, équilibrage final |
+
+### Thèmes de l'Histoire
+Quatre niveaux chacun, plus leur version Indigeste. Chaque thème apporte aussi 2 monstres capturables, leurs 2 élites, sa musique et sa place dans le mode infini et le défi du jour.
+L'Histoire passe de 20 à 32 niveaux.
+
+| Thème | Monstres | Mécanisme de carte | Boss |
+|---|---|---|---|
+| 6. La Bibliothèque qui chuchote | Encyclopédie (blindée, perd des pages volantes), Marque-page (très rapide) | Les rayonnages coulissent : le chemin alterne entre deux tracés, annoncés une vague avant | L'Oreille : assomme la tour qui attaque le plus |
+| 7. La Gare des heures perdues | Valise (libère son contenu), Réveil (accélère ses voisins) | Deux entrées. Le tableau des départs annonce laquelle sert | Le Pied : saute un morceau du chemin et écrase les tours proches |
+| 8. Le Ventre de Gloutombre | Fourchette tordue (assomme une tour), Couvercle (protège ceux qui le suivent) | Le suc monte : certaines dalles sont noyées pendant une vague, annoncées à l'avance | **Gloutombre**, en trois phases qui reprennent les attaques de ses morceaux |
+
+L'Oreille et le Pied deviennent jouables, comme les autres boss. Le 8-4 se termine par une vraie fin : le monde est recollé.
+
+### Personnages du gacha
+Aujourd'hui, le bonus de faction à 4 est **impossible** pour Sylvemousse, Abyssaires et Orphéons : 2 membres chacune, 3 avec Pip.
+La 0.10.0 le rend possible avec Pip, les versions suivantes sans lui. Neuf personnages en tout, chacun avec un effet qui n'existe pas encore et une seconde branche.
+
+| Version | Personnage | Faction | Rang | Effet |
+|---|---|---|---|---|
+| 0.10.0 | Sporette | Sylvemousse | Taillé | Laisse un nuage de spores sur le chemin |
+| 0.10.0 | Bernique | Abyssaires | Taillé | Frappe de plus en plus fort la même cible |
+| 0.10.0 | Tam Scarabée | Orphéons | Poli | Tambour : un coup sur quatre est énorme |
+| 0.12.0 | Barbe-Lierre | Sylvemousse | Gravé | Lie des ennemis : ils partagent les dégâts reçus |
+| 0.12.0 | Voilette, la méduse | Abyssaires | Poli | Éclair plus fort sur les volants, qu'il cloue au sol |
+| 0.13.0 | Monsieur Rouille | Rouagiers | Poli | Ronge les blindages, réveille les tours assommées |
+| 0.13.0 | L'Aiguilleur | Rouagiers | Runique | Renvoie un ennemi ordinaire à l'entrée |
+| 0.14.0 | Le Chœur des moucherons | Orphéons | Gravé | Essaim qui passe d'un ennemi vaincu au suivant |
+| 0.14.0 | La Recolleuse | Sans-Monde | Runique | Copie l'attaque de la tour voisine la plus forte |
+
+- La bannière gagne une place Runique hors gardien : revoir les taux et la fréquence de retour des personnages.
+- La Recolleuse serait le deuxième Sans-Monde : vérifier les bonus de faction avec elle et Pip ensemble.
+
+### Épreuves de gardiens
+Même principe que celle du Capitaine : carte à part, gardien en boss, première victoire qui le fait rejoindre l'équipe.
+Elles donnent un gardien aux trois factions qui n'en ont pas. Chaque épreuve fait subir au joueur une version du pouvoir qu'il va gagner.
+
+| Version | Gardien | Faction | Rang | Ouverte après | Épreuve | Pouvoir |
+|---|---|---|---|---|---|---|
+| 0.10.0 | Mémé Armoire | Bibelots | Gravé | 5-4 | Ses portes s'ouvrent au milieu du chemin et lâchent des monstres | Grand déballage : une troupe de Bibelots remonte le chemin |
+| 0.13.0 | Le Chef de gare | Rouagiers | Runique | 7-4 | Des trains passent à heure fixe et assomment les tours près des rails | Train de marchandises : gros dégâts sur tout le chemin, Gravats par ennemi touché |
+| 0.14.0 | Petit Gloutombre | Morceaux | Primordial | 8-4 | Il avale ses propres monstres pour se soigner | Grand goûter : avale les ennemis ordinaires affaiblis, croque les boss |
+
+Petit Gloutombre serait le premier Primordial, gagné en jouant. Le gacha reste sans Primordial.
+
+### Pour chaque version de contenu
+- Les robots gagnent chaque niveau et chaque épreuve sans gardien, avec au moins deux équipes différentes, dont une sans Boulon.
+- Les sauvegardes existantes restent lisibles.
+- Essai réel sur téléphone et PC.

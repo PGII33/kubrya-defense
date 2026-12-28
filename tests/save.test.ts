@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import { CATALOG } from "../src/content";
+import { decodeProfile, encodeProfile } from "../src/core/backup";
+import { chooseRelic, chooseTheme, createEndless, offerOf, relicOffer } from "../src/core/endless";
+import { newProfile, type Profile } from "../src/core/profile";
+import { parseRun, serializeRun } from "../src/core/resume";
+import { isOver, step } from "../src/core/sim";
+import type { Content, GameState } from "../src/core/types";
+import { decide, PLANS } from "./bot";
+
+const profile: Profile = {
+  ...newProfile(CATALOG, 7), prismes: 1234, colle: 5, endless: 22, cleared: { "1-1": 20, "1-2": 17 },
+  units: { pip: { copies: 1, evolved: true }, theiere: { copies: 4, evolved: false }, souche: { copies: 1, evolved: false } }, team: ["pip", "theiere"], guardian: "souche",
+};
+
+describe("code de sauvegarde", () => {
+  it("redonne toute la progression, même recopié avec des retours à la ligne", () => {
+    const code = encodeProfile(profile);
+    const next = decodeProfile(CATALOG, ` ${code.replace(/(.{40})/g, "$1\n")} `)!;
+    // Les personnages de départ manquants sont rendus par parseProfile.
+    expect({ ...next, units: { ...next.units, ...profile.units } }).toEqual({ ...profile, units: { ...next.units, ...profile.units } });
+    expect(next.units).toMatchObject(profile.units);
+  });
+  it("refuse un code vide, coupé, modifié ou étranger", () => {
+    const code = encodeProfile(profile);
+    const middle = Math.floor(code.length / 2);
+    for (const bad of ["", "bonjour", code.slice(0, -1), code.slice(0, middle), code.slice(1), code.slice(0, middle) + (code[middle] === "A" ? "B" : "A") + code.slice(middle + 1)])
+      expect(decodeProfile(CATALOG, bad)).toBeNull();
+  });
+});
+
+/** Un robot joue jusqu'à la condition voulue, en choisissant toujours la première proposition. */
+function playUntil(done: (state: GameState) => boolean, from?: { content: Content; state: GameState }) {
+  let { content, state } = from ?? createEndless(CATALOG, [{ id: "pip", evolved: true }, { id: "mousso", evolved: false }, { id: "boulon", evolved: false }, { id: "souche", evolved: false }], 5);
+  for (let i = 0; i < 100_000 && !done(state) && !isOver(state); i++) {
+    if (state.phase === "choix") {
+      const relic = relicOffer(CATALOG, state)[0];
+      if (relic) ({ content, state } = chooseRelic(CATALOG, state, relic.id)!);
+      ({ content, state } = chooseTheme(CATALOG, state, offerOf(CATALOG, state.run!)[0]!.id)!);
+    }
+    const commands = decide(content, state, { ...PLANS.depart, guardian: "souche" });
+    if (state.phase === "preparation" && state.prepTicks < 0) commands.push({ type: "lancerVague" });
+    state = step(content, state, commands);
+  }
+  return { content, state };
+}
+
+describe("reprise d'une partie infinie", () => {
+  it("rien à garder avant la première vague, ni après la défaite", () => {
+    const { state } = createEndless(CATALOG, [{ id: "pip", evolved: false }], 1);
+    expect(serializeRun(state)).toBeNull();
+    expect(serializeRun({ ...state, wave: 3, phase: "defaite" })).toBeNull();
+  });
+  it("redonne la même carte et le même état, en pleine vague comme au moment d'un choix", () => {
+    for (const done of [(s: GameState) => s.wave === 7 && s.enemies.length > 3, (s: GameState) => s.phase === "choix"]) {
+      const { content, state } = playUntil(done);
+      expect(done(state)).toBe(true);
+      const again = parseRun(CATALOG, serializeRun(state))!;
+      expect(again.state).toEqual({ ...state, projectiles: [], events: [] });
+      expect(again.content).toEqual(content);
+    }
+  });
+  it("la suite de la partie est identique à celle d'une partie jamais quittée", () => {
+    const pausedAt = playUntil((s) => s.wave === 7 && s.enemies.length > 3 && !s.projectiles.length);
+    const end = (from: { content: Content; state: GameState }) => playUntil((s) => s.wave === 11, from).state;
+    expect(end(parseRun(CATALOG, serializeRun(pausedAt.state))!)).toEqual(end(pausedAt));
+  });
+  it("un champ inconnu de l'ancienne version prend une valeur neutre", () => {
+    const { state } = playUntil((s) => s.wave === 7 && s.enemies.length > 3);
+    const saved = JSON.parse(serializeRun(state)!);
+    delete saved.state.gauge;
+    delete saved.state.towers[0].strikes;
+    const again = parseRun(CATALOG, JSON.stringify(saved))!;
+    expect(again.state.gauge).toBe(0);
+    expect(again.state.towers[0]!.strikes).toBe(0);
+  });
+  it("refuse une partie illisible ou incohérente", () => {
+    const { state } = playUntil((s) => s.wave === 7 && s.enemies.length > 3);
+    const spoiled = (change: (s: any) => void) => {
+      const saved = JSON.parse(serializeRun(state)!);
+      change(saved.state);
+      return parseRun(CATALOG, JSON.stringify(saved));
+    };
+    expect(spoiled(() => {})).not.toBeNull();
+    for (const text of [null, "", "{", "null", "[]", '{"version":1}', '{"version":2,"state":{}}']) expect(parseRun(CATALOG, text)).toBeNull();
+    expect(spoiled((s) => { s.run = null; })).toBeNull();
+    expect(spoiled((s) => { s.run.themes[0] = "lune"; })).toBeNull();
+    expect(spoiled((s) => { s.wave = 99; })).toBeNull();
+    expect(spoiled((s) => { s.coreHp = 0; })).toBeNull();
+    expect(spoiled((s) => { s.towers[0].slot = 999; })).toBeNull();
+    expect(spoiled((s) => { s.towers[1].slot = s.towers[0].slot; })).toBeNull();
+    expect(spoiled((s) => { s.towers[0].type = "toString"; })).toBeNull();
+    expect(spoiled((s) => { s.enemies[0].type = "licorne"; })).toBeNull();
+  });
+});

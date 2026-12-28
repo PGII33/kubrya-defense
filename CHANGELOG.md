@@ -7,6 +7,11 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
+## 0.8.1 (28 décembre 2026)
+- Sauvegarde : un code à copier ou un fichier, dans les réglages, pour changer d'appareil. Un aperçu s'affiche avant de remplacer sa progression.
+- Mode infini : une partie quittée se reprend où elle en était, même si le téléphone a fermé le jeu. Bouton « Continuer plus tard » dans la pause.
+- Un bandeau prévient si le navigateur refuse d'enregistrer la progression.
+
 ## 0.8.0 (28 décembre 2026)
 - Défi du jour : une carte, dix vagues et une règle par jour, les mêmes pour tous. Sept règles. Première victoire du jour : 290 Prismes et 2 Colle.
 - Attaques reconnaissables : rayons, projectiles en cloche, traînées, vapeur, neige, notes, racines, cadran au sol. Les évolutions ont les leurs.
