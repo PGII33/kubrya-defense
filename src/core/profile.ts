@@ -135,16 +135,15 @@ export function settleEndless(catalog: Catalog, previous: Profile, state: GameSt
   return { profile, reward: { waves, record: waves > previous.endless, prismes, colle, steps, drops } };
 }
 
-export const gachaPool = (catalog: Catalog): TowerDef[] => Object.values(catalog.towers).filter((t) => t.sources.includes("gacha"));
-export const gachaRates = (catalog: Catalog) => activeRates(gachaPool(catalog).map((t) => t.rarity));
+/** Taux réels des personnages d'une bannière. */
+export const gachaRates = (banner: TowerDef[]) => activeRates(banner.map((t) => t.rarity));
 
-/** Invoque 1 ou 10 personnages. Un tirage de 10 contient au moins un Poli. Renvoie null s'il manque des Prismes. */
-export function pull(catalog: Catalog, previous: Profile, count: 1 | 10): { profile: Profile; gains: Gain[] } | null {
+/** Invoque 1 ou 10 personnages de la bannière. La garantie du Gravé se garde d'une bannière à l'autre. Un tirage de 10 contient au moins un Poli. Renvoie null s'il manque des Prismes. */
+export function pull(catalog: Catalog, previous: Profile, count: 1 | 10, banner: TowerDef[]): { profile: Profile; gains: Gain[] } | null {
   if (previous.prismes < count * PULL_COST) return null;
   const profile = copy(previous);
   profile.prismes -= count * PULL_COST;
-  const pool = gachaPool(catalog);
-  const rates = gachaRates(catalog);
+  const rates = gachaRates(banner);
   const rank = (rarity: Rarity) => RARITIES.indexOf(rarity);
   const gains: Gain[] = [];
   let best = 0;
@@ -155,7 +154,7 @@ export function pull(catalog: Catalog, previous: Profile, count: 1 | 10): { prof
     const { rarity } = pickWeighted(allowed, (r) => r.rate, random(profile));
     best = Math.max(best, rank(rarity));
     if (rank(rarity) >= rank("grave")) profile.pity = 0;
-    const same = pool.filter((t) => t.rarity === rarity);
+    const same = banner.filter((t) => t.rarity === rarity);
     gains.push(gain(catalog, profile, same[Math.floor(random(profile) * same.length)]!.id));
   }
   return { profile, gains };

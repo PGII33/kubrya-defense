@@ -33,8 +33,12 @@ export function startApp(changed: () => void, idle: () => boolean) {
     changed();
   });
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
-  const known = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { outdated = known; });
+  let known = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    // La toute première prise en main n'est pas une mise à jour ; les suivantes, si.
+    outdated = known;
+    known = true;
+  });
   navigator.serviceWorker.register("./sw.js").then((registration) => {
     const check = () => { registration.update().catch(() => { /* hors ligne : on réessaiera */ }); };
     setInterval(check, HOUR);

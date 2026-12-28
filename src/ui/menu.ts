@@ -1,7 +1,8 @@
 import {
-  canEvolve, COPIES_TO_EVOLVE, ENDLESS_PAY, evolve, EVOLVE_COLLE, gachaPool, gachaRates, isUnlocked, PITY, pull, PULL_COST, TEAM_SIZE, toggleTeam, type Gain, type Profile,
+  canEvolve, COPIES_TO_EVOLVE, ENDLESS_PAY, evolve, EVOLVE_COLLE, gachaRates, isUnlocked, PITY, pull, PULL_COST, TEAM_SIZE, toggleTeam, type Gain, type Profile,
 } from "../core/profile";
 import { install, installMode } from "../app";
+import { bannerAt } from "../core/banner";
 import { BLOCK, ENDLESS, ENDLESS_AFTER } from "../core/endless";
 import { factionsOf, FACTION_STEPS } from "../core/factions";
 import { baseId, findLevel, HARD, isHard } from "../core/levels";
@@ -9,10 +10,19 @@ import { levelsOf } from "../core/sim";
 import type { Catalog, LevelDef, PathIndex, TowerDef } from "../core/types";
 import { bonusText, FACTION, hint, RARITY, ROLE, statsOf, strongAgainst } from "./labels";
 import { playEvolution, playSummon } from "./ceremony";
+import { showSettings } from "./screens";
 import { closeSheet, openSheet } from "./sheet";
 
 type Tab = "histoire" | "tours" | "invocation";
 const TABS: [Tab, string][] = [["histoire", "Histoire"], ["tours", "Tours"], ["invocation", "Invocation"]];
+
+const HOUR = 3_600_000;
+const hourNow = () => Math.floor(Date.now() / HOUR);
+const timeLeft = () => {
+  const seconds = Math.ceil((HOUR - (Date.now() % HOUR)) / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
+const GEAR = '<svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M9 1h4v3h2V3h3v3h-1v2h4v5h-4v2h1v3h-3v-1h-2v4H9v-4H7v1H4v-3h1v-2H1V8h4V6H4V3h3v1h2zM8 8v6h6V8z"/></svg>';
 
 export interface MenuActions {
   play(levelId: string): void;
@@ -28,6 +38,8 @@ export class Menu {
   private profile!: Profile;
   /** Une animation est en cours. */
   private busy = false;
+  /** Heure de la bannière affichée. */
+  private hour = hourNow();
 
   constructor(private catalog: Catalog, private faces: Record<string, string>, private actions: MenuActions) {
     this.root.addEventListener("click", (event) => {
@@ -41,7 +53,13 @@ export class Menu {
       else if (go === "endless") this.endlessSheet();
       else if (go === "unit") this.unitSheet(this.catalog.towers[arg!]!);
       else if (go === "pull") this.pull(Number(arg) as 1 | 10);
+      else if (go === "settings") showSettings(closeSheet);
     });
+    setInterval(() => {
+      if (this.root.hidden || this.busy || this.tab !== "invocation") return;
+      if (this.hour !== hourNow()) this.refresh();
+      else this.root.querySelector(".timer b")!.textContent = timeLeft();
+    }, 1000);
   }
 
   show(profile: Profile, tab: Tab = this.tab) {
@@ -67,9 +85,10 @@ export class Menu {
     const same = tab === this.tab;
     const scroll = this.root.querySelector("main")?.scrollTop ?? 0;
     this.tab = tab;
+    this.hour = hourNow();
     const body = { histoire: () => this.story(), tours: () => this.units(), invocation: () => this.gacha() }[tab]();
     const ready = Object.keys(this.profile.units).some((id) => canEvolve(this.catalog, this.profile, id));
-    this.root.innerHTML = `<header><h1>Kubrya Defense</h1><div class="purse"><span class="gem" aria-label="${this.profile.prismes} Prismes">${this.profile.prismes}</span><span class="glue" aria-label="${this.profile.colle} pots de Colle">${this.profile.colle}</span></div></header>
+    this.root.innerHTML = `<header><h1>Kubrya Defense</h1><div class="purse"><span class="gem" aria-label="${this.profile.prismes} Prismes">${this.profile.prismes}</span><span class="glue" aria-label="${this.profile.colle} pots de Colle">${this.profile.colle}</span><button class="btn gear" data-go="settings" aria-label="Réglages">${GEAR}</button></div></header>
       <nav aria-label="Menus">${TABS.map(([id, label]) => `<button data-go="tab" data-arg="${id}"${id === tab ? ' aria-current="page"' : ""}>${label}${id === "tours" && ready ? '<i class="dot" title="Évolution disponible"></i>' : ""}</button>`).join("")}</nav>
       <main tabindex="-1">${body}</main>`;
     this.root.querySelector("main")!.scrollTop = same ? scroll : 0;
@@ -173,13 +192,14 @@ export class Menu {
   private units(): string {
     const { team, units } = this.profile;
     const all = Object.values(this.catalog.towers);
+    const featured = new Set(this.banner().map((t) => t.id));
     const slots = Array.from({ length: TEAM_SIZE }, (_, i) => {
       const id = team[i];
       return id ? `<button class="slot r-${this.catalog.towers[id]!.rarity}" data-go="unit" data-arg="${id}"><img src="${this.face(id)}" alt="" /><b>${this.catalog.towers[id]!.short}</b></button>` : `<div class="slot empty">Libre</div>`;
     }).join("");
     const cards = all.map((unit) => {
       const owned = units[unit.id];
-      if (!owned) return `<button class="unit missing" data-go="unit" data-arg="${unit.id}"><img src="${this.faces[unit.id]}" alt="" class="shadow" /><b>???</b><small>${hint(unit.sources)}</small></button>`;
+      if (!owned) return `<button class="unit missing" data-go="unit" data-arg="${unit.id}"><img src="${this.faces[unit.id]}" alt="" class="shadow" /><b>???</b><small>${featured.has(unit.id) ? "En bannière" : hint(unit.sources)}</small></button>`;
       const state = owned.evolved ? "Évolué" : canEvolve(this.catalog, this.profile, unit.id) ? "Évolution prête" : `${owned.copies} / ${COPIES_TO_EVOLVE}`;
       return `<button class="unit r-${unit.rarity}" data-go="unit" data-arg="${unit.id}"><img src="${this.face(unit.id)}" alt="" /><b>${unit.short}</b><small>${state}</small>${team.includes(unit.id) ? '<em>Équipe</em>' : ""}</button>`;
     }).join("");
@@ -197,7 +217,9 @@ export class Menu {
   }
   private unitSheet(unit: TowerDef, path: PathIndex = this.profile.units[unit.id]?.evolved ? 1 : 0) {
     const owned = this.profile.units[unit.id];
-    if (!owned) {
+    // Un personnage de la bannière se montre avant d'être obtenu.
+    const featured = this.banner().includes(unit);
+    if (!owned && !featured) {
       openSheet(`<div class="cast"><img src="${this.faces[unit.id]}" alt="" class="shadow" /></div><h1 id="screen-title">???</h1>
         <p>Personne ne se souvient de lui. Pas encore.</p><dl><dt>Où le trouver</dt><dd>${hint(unit.sources)}</dd><dt>Rareté</dt><dd>${RARITY[unit.rarity]}</dd></dl>
         <button class="btn" data-id="close">Fermer</button>`, { close: closeSheet });
@@ -213,17 +235,17 @@ export class Menu {
     const table = `<div class="scroll"><table><thead><tr><th scope="col">Niveau</th>${levels.map((_, i) => `<th scope="col">${i + 1}</th>`).join("")}</tr></thead>
       <tbody><tr><th scope="row">Prix</th>${levels.map((l) => `<td>${l.cost}</td>`).join("")}</tr>${labels.map((label) =>
         `<tr><th scope="row">${label}</th>${rows.map((r) => `<td>${r.find(([l]) => l === label)?.[1] ?? "–"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-    const evolution = owned.evolved ? "" : `<div class="evolve"><p><b>Évolution</b> : débloque la branche « ${unit.paths[1]!.name} » au niveau 3.</p>
+    const evolution = !owned || owned.evolved ? "" : `<div class="evolve"><p><b>Évolution</b> : débloque la branche « ${unit.paths[1]!.name} » au niveau 3.</p>
       <div class="needs"><span class="${owned.copies >= COPIES_TO_EVOLVE ? "ok" : ""}">${owned.copies} / ${COPIES_TO_EVOLVE} exemplaires</span><span class="glue ${this.profile.colle >= glue ? "ok" : ""}">${this.profile.colle} / ${glue} Colle</span></div>
       <button class="btn up" data-id="evolve" aria-disabled="${!canEvolve(this.catalog, this.profile, unit.id)}">Faire évoluer</button></div>`;
-    openSheet(`<div class="cast r-${unit.rarity}"><img src="${this.faces[path === 1 ? `${unit.id}-2` : unit.id]}" alt="" class="${path === 1 && !owned.evolved ? "shadow" : ""}" /></div>
+    openSheet(`<div class="cast r-${unit.rarity}"><img src="${this.faces[path === 1 ? `${unit.id}-2` : unit.id]}" alt="" class="${path === 1 && !owned?.evolved ? "shadow" : ""}" /></div>
       <h1 id="screen-title">${unit.name}</h1><p class="tags"><b class="r-${unit.rarity}">${RARITY[unit.rarity]}</b> ${ROLE[unit.role]}, ${FACTION[unit.faction]}<br />${strongAgainst(unit.nature)}</p>
       <p class="lore">${unit.lore}</p><p>${unit.summary}${unit.max ? ` ${unit.max} au maximum par partie.` : ""}</p>
       <h2>À partir du niveau 3</h2>
-      <div class="segment" role="group" aria-label="Branche">${unit.paths.map((p, i) => `<button data-id="path${i}" aria-pressed="${i === path}">${p.name}${i === 1 && !owned.evolved ? " (évolution)" : ""}</button>`).join("")}</div>
+      <div class="segment" role="group" aria-label="Branche">${unit.paths.map((p, i) => `<button data-id="path${i}" aria-pressed="${i === path}">${p.name}${i === 1 && !owned?.evolved ? " (évolution)" : ""}</button>`).join("")}</div>
       <p class="branch">${branch.summary}</p>${unit.attack === "aura" ? `<p class="note">Elle aide les tours dans son cercle, jamais une autre tour de soutien. Deux bonus du même genre ne se cumulent pas : le meilleur compte. Deux genres différents, oui. La vitesse n'accélère pas la production de Gravats.</p>` : ""}${table}${evolution}
-      <div class="two"><button class="btn" data-id="close">Fermer</button>
-      <button class="btn go" data-id="team" aria-disabled="${inTeam ? this.profile.team.length === 1 : full}">${inTeam ? "Retirer de l'équipe" : full ? "Équipe pleine" : "Mettre dans l'équipe"}</button></div>`, {
+      ${owned ? `<div class="two"><button class="btn" data-id="close">Fermer</button>
+      <button class="btn go" data-id="team" aria-disabled="${inTeam ? this.profile.team.length === 1 : full}">${inTeam ? "Retirer de l'équipe" : full ? "Équipe pleine" : "Mettre dans l'équipe"}</button></div>` : `<p class="note">Pas encore à toi. À invoquer tant que la bannière dure.</p><button class="btn" data-id="close">Fermer</button>`}`, {
       close: closeSheet,
       path0: () => this.unitSheet(unit, 0),
       path1: () => this.unitSheet(unit, 1),
@@ -241,26 +263,42 @@ export class Menu {
   }
 
   // Invocation
+  private banner(): TowerDef[] {
+    return bannerAt(this.catalog, this.hour);
+  }
   private gacha(): string {
     const { prismes, pity } = this.profile;
-    const pool = gachaPool(this.catalog);
+    const banner = this.banner();
+    const star = banner.at(-1)!;
+    const state = ({ id }: TowerDef) => {
+      const owned = this.profile.units[id];
+      return !owned ? "À obtenir" : owned.evolved ? "Évolué" : `${owned.copies} / ${COPIES_TO_EVOLVE}`;
+    };
     const nb = (n: number) => n.toFixed(1).replace(".", ",");
-    const rates = gachaRates(this.catalog).map(({ rarity, rate }) => `<tr class="r-${rarity}"><th scope="row">${RARITY[rarity]}</th><td>${nb(rate)} %</td><td class="who">${
-      pool.filter((t) => t.rarity === rarity).map((t) => `<img src="${this.faces[t.id]}" alt="${t.id in this.profile.units ? t.short : "Inconnu"}" class="${t.id in this.profile.units ? "" : "shadow"}" />`).join("")}</td></tr>`).join("");
+    const rates = gachaRates(banner).map(({ rarity, rate }) => `<tr class="r-${rarity}"><th scope="row">${RARITY[rarity]}</th><td>${nb(rate)} %</td><td class="who">${
+      banner.filter((t) => t.rarity === rarity).map((t) => `<img src="${this.faces[t.id]}" alt="${t.short}" />`).join("")}</td></tr>`).join("");
     const button = (count: 1 | 10) => {
       const cost = count * PULL_COST;
       return `<button class="btn go" data-go="pull" data-arg="${count}" aria-disabled="${prismes < cost}">Invoquer ${count}<small>${prismes < cost ? `Il manque ${cost - prismes} Prismes` : `${cost} Prismes`}</small></button>`;
     };
-    return `<section class="summon"><div class="altar"><img src="${this.faces.noyau}" alt="" /></div>
-      <h2>Reconstruire un noyau</h2><p>Des fragments flottent autour de l'île. En les assemblant, quelqu'un finit toujours par se réveiller.</p>
+    return `<section class="summon"><div class="banner r-${star.rarity}"><p class="timer">Bannière suivante dans <b>${timeLeft()}</b></p>
+      <button class="star" data-go="unit" data-arg="${star.id}"><img src="${this.faces[star.id]}" alt="" /><b>${star.name}</b><small class="rank">${RARITY[star.rarity]}</small><small>${state(star)}</small></button>
+      <ul class="others">${banner.slice(0, -1).reverse().map((t) => `<li><button class="r-${t.rarity}" data-go="unit" data-arg="${t.id}"><img src="${this.faces[t.id]}" alt="" /><b>${t.short}</b><small class="rank">${RARITY[t.rarity]}</small><small>${state(t)}</small></button></li>`).join("")}</ul></div>
       <div class="two">${button(1)}${button(10)}</div>
-      <p class="note">Gravé garanti dans ${PITY - pity} tirage${PITY - pity > 1 ? "s" : ""} au plus. Un tirage de 10 contient au moins un Poli.</p>
+      <p class="note">Seuls ces personnages peuvent sortir. Ils changent toutes les heures, pour tout le monde en même temps.<br />Gravé garanti dans ${PITY - pity} tirage${PITY - pity > 1 ? "s" : ""} au plus : ce compteur se garde d'une bannière à l'autre. Un tirage de 10 contient au moins un Poli.</p>
       <h2>Taux</h2><table class="rates"><tbody>${rates}</tbody></table>
       <p class="note">Les Bruts ne s'invoquent pas : ils se gagnent dans l'Histoire. Un exemplaire en trop rend des Prismes. Aucun achat en argent réel.</p></section>`;
   }
   private async pull(count: 1 | 10) {
-    const result = pull(this.catalog, this.profile, count);
-    if (!result || this.busy) return;
+    if (this.busy) return;
+    // L'heure vient de tourner : on montre la nouvelle bannière au lieu de tirer dans une autre que celle affichée.
+    if (this.hour !== hourNow()) {
+      closeSheet();
+      this.open("invocation");
+      return;
+    }
+    const result = pull(this.catalog, this.profile, count, this.banner());
+    if (!result) return;
     // Enregistré avant l'animation : la passer ou fermer l'onglet ne change rien.
     this.update(result.profile);
     this.busy = true;
