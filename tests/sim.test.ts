@@ -264,6 +264,52 @@ describe("boss", () => {
   });
 });
 
+describe("effets des nouveaux personnages", () => {
+  const still = (state: GameState, seconds: number, dist = 1) => {
+    for (let i = 0; i < seconds * TICKS_PER_SECOND; i++) state = step(CONTENT, { ...state, enemies: state.enemies.map((e) => ({ ...e, dist })) });
+    return state;
+  };
+  const huge = (id: number, type: string) => ({ ...enemy(id, type, 1, 1e6), maxHp: 1e6 });
+  it("le nuage de Sporette blesse à travers la cuirasse, pas les volants, et disparaît", () => {
+    const cloud = { id: 90, ...enemyPosition(CONTENT, { dist: 1, lane: 0 }), radius: 1, ticks: 30, damage: 60, nature: "vif" as const, slow: 0 };
+    const start: GameState = { ...rich(), phase: "vague", wave: 1, clouds: [cloud], enemies: [huge(1, "bocal"), huge(2, "parapluie"), { ...huge(3, "theiere"), dist: 9 }], nextId: 100 };
+    const after = advance(start, 1);
+    expect(1e6 - after.enemies[0]!.hp).toBeCloseTo(75);
+    expect(after.enemies.slice(1).map((e) => e.hp)).toEqual([1e6, 1e6]);
+    expect(after.clouds).toHaveLength(0);
+    expect(start.clouds[0]!.ticks).toBe(30);
+  });
+  it("Sporette pose ses nuages sous sa cible, et ignore les volants", () => {
+    expect(still(duel("sporette", 0, 0, [huge(1, "theiere")]), 0.1).clouds).toHaveLength(1);
+    expect(still(duel("sporette", 0, 0, [huge(1, "parapluie")]), 1).clouds).toHaveLength(0);
+    expect(still(duel("sporette", 2, 1, [huge(1, "theiere")]), 1).enemies[0]!.slow).toBeGreaterThan(0);
+  });
+  it("Bernique frappe de plus en plus fort, garde sa cible, et recommence sur une autre", () => {
+    const start = duel("bernique", 0, 0, [huge(1, "theiere"), huge(2, "theiere")]);
+    const after = still(start, 8);
+    expect(after.towers[0]).toMatchObject({ prey: 1, grip: 6 });
+    expect(after.enemies[1]!.hp).toBe(1e6);
+    const other = still({ ...after, enemies: after.enemies.slice(1) }, 1);
+    expect(other.towers[0]!.prey).toBe(2);
+    expect(other.towers[0]!.grip).toBeLessThan(3);
+    const evolved = still(duel("bernique", 2, 1, [huge(1, "theiere"), huge(2, "theiere")]), 12);
+    expect(still({ ...evolved, enemies: evolved.enemies.slice(1) }, 1).towers[0]!.grip).toBeGreaterThanOrEqual(5);
+  });
+  it("un coup de Tam sur quatre est énorme, et lui seul fige", () => {
+    let state = duel("tam", 2, 1, [huge(1, "chaussette")]);
+    const kinds: string[] = [];
+    for (let i = 0; i < 9 * TICKS_PER_SECOND; i++) {
+      state = still(state, 1 / TICKS_PER_SECOND);
+      for (const e of state.events) if (e.type === "onde" || e.type === "roulement") {
+        kinds.push(e.type);
+        if (kinds.length < 4) expect(state.enemies[0]!.freezeTicks).toBe(0);
+        if (kinds.length === 4) expect(state.enemies[0]!.freezeTicks).toBeGreaterThan(0);
+      }
+    }
+    expect(kinds.slice(0, 8)).toEqual(["onde", "onde", "onde", "roulement", "onde", "onde", "onde", "roulement"]);
+  });
+});
+
 describe("déroulé", () => {
   it("la première vague attend le joueur, les suivantes partent seules", () => {
     expect(advance(game(), 60).wave).toBe(0);
@@ -325,7 +371,7 @@ describe("gardiens", () => {
     expect(applyCommands(CONTENT, guard("souche", target), [power]).gauge).toBe(0);
   });
   it("plus un gardien est rare, plus son pouvoir est fort et plus il coûte", () => {
-    for (const id of ["souche", "scaphandre", "bourdon"]) {
+    for (const id of ["souche", "scaphandre", "bourdon", "armoire"]) {
       const ranks = RARITIES.map((rarity) => ({ ...CATALOG.towers[id]!, rarity }));
       const force = (def: (typeof ranks)[number]) => { const p = powerOf(def); return (p.time ?? 1) * (p.damage ?? 1) * (p.push ?? 1); };
       for (let i = 1; i < ranks.length; i++) {
@@ -368,6 +414,23 @@ describe("gardiens", () => {
     expect(Object.fromEntries(hits)).toEqual({ 1: 1, 2: 1, 3: 1 });
     expect(Object.fromEntries(moved)).toEqual({ 1: 3, 2: 3, 3: 1 });
     for (const e of state.enemies) expect(e.hp).toBeLessThan(1000);
+  });
+  it("Mémé Armoire envoie sa troupe du Noyau : chacun frappe ce qu'il croise au sol", () => {
+    let state = applyCommands(CONTENT, guard("armoire", [enemy(1, "theiere", 20, 1e5), enemy(2, "parapluie", 20, 1e5)]), [power]);
+    const { count, damage } = powerOf(CATALOG.towers.armoire!);
+    expect(state.allies).toHaveLength(count!);
+    expect(new Set(state.allies.map((a) => a.id)).size).toBe(count);
+    for (let i = 0; i < 700 && state.allies.length; i++) state = step(CONTENT, { ...state, towers: [], enemies: state.enemies.map((e) => ({ ...e, dist: 20 })) });
+    expect(state.allies).toHaveLength(0);
+    expect(1e5 - state.enemies[0]!.hp).toBeCloseTo(count! * damage! * CATALOG.towers.armoire!.base[0]!.damage!);
+    expect(state.enemies[1]!.hp).toBe(1e5);
+  });
+  it("Mémé Armoire, en boss, ouvre ses portes au milieu du chemin", () => {
+    const start: GameState = { ...rich(), phase: "vague", wave: 1, nextId: 50, enemies: [{ ...enemy(1, "meme", 1), spitIn: 1 }] };
+    const state = step(CONTENT, start);
+    expect(state.events.some((e) => e.type === "porte")).toBe(true);
+    expect(state.enemies).toHaveLength(4);
+    for (const e of state.enemies.slice(1)) expect(e.dist).toBeGreaterThan(8);
   });
   it("Maître Bourdon double la cadence pendant 9 s, sans produire plus de Gravats", () => {
     const shots = (on: boolean) => {

@@ -83,6 +83,11 @@ Loupiote et Maestro aident les tours dans leur cercle, jamais une autre tour de 
 - La vitesse n'accélère pas la production de Gravats. Elle accélère les coups, donc aussi les vols de la Petite Main.
 - Une tour de soutien assommée n'aide plus personne.
 
+## Effets particuliers
+- **Nuage** (Sporette) : reste au sol à l'endroit visé et blesse chaque seconde. Il ignore les cuirasses et les volants. Deux nuages se cumulent.
+- **Élan** (Bernique) : +15 % de dégâts par coup de suite sur la même cible, jusqu'à un maximum. Elle garde sa cible tant qu'elle est à portée, quel que soit le réglage de visée. Son évolution garde une part de l'élan en changeant de cible.
+- **Grand coup** (Tam) : un coup sur quatre fait quatre fois ses dégâts. Chez son évolution, lui seul fige.
+
 ## Bonus de faction
 Calculés sur l'équipe avant la partie (`src/core/factions.ts`). Pip compte dans toute faction déjà présente.
 
@@ -114,10 +119,11 @@ Une vague de l'Histoire rapporte 70 points au plus : à partir de Poli, il en fa
 |---|---|---|
 | Papi Souche (Poli) | Offert au 2-4 | Ennemis au sol figés 4 s et +25 % de dégâts reçus. Élites figées 2,8 s, boss ralentis, volants épargnés |
 | Capitaine Scaphandre (Gravé) | Épreuve, ouverte après le 3-4 | Vague depuis le Noyau : 2 fois ses dégâts, recul de 3 cases, 1 pour un boss |
+| Mémé Armoire (Gravé) | Épreuve, ouverte après le 5-4 | Dix Bibelots partent du Noyau. Chacun frappe 6 ennemis au sol, avec 1,5 fois ses dégâts. Volants épargnés |
 | Maître Bourdon (Runique) | Bannières | Tours deux fois plus rapides pendant 9 s, sans effet sur la production |
 
 - Une **épreuve** (`data/trials.json`) est un niveau à part, sans Indigeste, où le gardien est le boss. Celle du Capitaine lance des marées depuis l'entrée :
-  elles assomment les tours au bord du chemin, pas celles en retrait.
+  elles assomment les tours au bord du chemin, pas celles en retrait. Celle de Mémé Armoire ouvre des portes au tiers et aux trois cinquièmes du chemin : garder des tours près du Noyau.
 - Les boules à neige ne sont ni figées ni repoussées par un pouvoir.
 
 ## Évolution (permanente)
@@ -142,7 +148,7 @@ Une vague de l'Histoire rapporte 70 points au plus : à partir de Poli, il en fa
 - Une rareté sans personnage est retirée et les taux sont ramenés à 100 %. Le jeu affiche les taux réels.
 - 100 Prismes par tirage. Gravé garanti en 40 tirages au plus, Runique en 120 ; au moins un Poli par tirage de 10.
 - **Bannière** (`src/core/banner.ts`) : 1 gardien, 1 Gravé, 2 Polis et 2 Taillés, seuls à pouvoir sortir. Elle change à chaque heure pleine et se déduit
-  de l'heure : tout le monde a la même, sans serveur. Le Gravé change toujours, et chaque personnage revient en 5 heures au plus.
+  de l'heure : tout le monde a la même, sans serveur. Le Gravé change toujours, et chaque personnage revient en 7 heures au plus.
 - Les garanties se gardent d'une bannière à l'autre : on peut attendre celui que l'on veut.
 - Aucun achat en argent réel.
 

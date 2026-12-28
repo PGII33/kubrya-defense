@@ -1,5 +1,5 @@
 import {
-  Box3, BoxGeometry, Color, ConeGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
+  Box3, BoxGeometry, CircleGeometry, Color, ConeGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
   MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, RingGeometry, Scene, Vector3, WebGLRenderer,
 } from "three";
 import { CATALOG } from "../content";
@@ -48,6 +48,7 @@ const COLORS: Record<string, string[]> = {
   chaussette: ["#f5f2ea", "#ec5b4c"],
   machoire: ["#563873", "#fff3d2", "#a63d5e", "#ff9b3d"],
   capitaine: ["#d9a441", "#7ffbe6", "#8a5f2c", "#5fc4e4"],
+  "grande-armoire": ["#a86c45", "#7a57ad", "#ffd24d", "#f5f2ea"],
 };
 
 /** Couleurs des projectiles et de leurs effets, par personnage. */
@@ -58,6 +59,7 @@ const SHOTS: Record<string, string[]> = {
   bocal: ["#8fd8ea", "#c8f0fa", "#ffffff"], botte: ["#8a5a3c", "#f5f2ea"], loupiote: ["#ffe27a", "#7ffbe6"], ronce: ["#d9f0a8", "#e24d6b"], cigale: ["#ff9db0", "#ffd24d"],
   grillepain: ["#e0a85a", "#ff7a3d", "#ffd24d"], cocotte: ["#ffffff", "#dfe5ec", "#ff9b3d"], ourson: ["#e24d6b", "#ffd9c9"], boule: ["#ffffff", "#bfe6f5"],
   souche: ["#8fc25a", "#b98a5a", "#e0bd86"], scaphandre: ["#5f6b7c", "#8f9bab", "#7ffbe6"], bourdon: ["#ffd24d", "#c8402f", "#fff6df"],
+  sporette: ["#c8e08a", "#e4f2b0", "#efb64a"], bernique: ["#e9e2cf", "#4f8f9c"], tam: ["#ffd24d", "#c43c5e", "#fff6df"], armoire: ["#a86c45", "#ffd24d", "#f5f2ea"],
   "mini-langue": ["#f59bb0", "#e0708a"], "mini-nez": ["#9be38a", "#d8f7cf"],
   "mini-machoire": ["#fff3d2", "#a63d5e"], "mini-oeil": ["#c98cff", "#ff6a55"], "mini-main": ["#ffd24d", "#8b62ad"],
 };
@@ -66,6 +68,9 @@ const SHOTS: Record<string, string[]> = {
 const AURA_COLORS: Record<AuraKind, string> = { boost: "#ff7a66", haste: "#ffd24d", reach: "#6ff0e4" };
 const MAX_ARROWS = 150;
 const MAX_HALOS = 160;
+/** Anneau sous la troupe de Mémé Armoire : on la distingue des ennemis. */
+const FRIEND = "#7ed957";
+const MAX_CLOUDS = 80;
 const HALO_COLORS = Object.fromEntries(CATALOG.specials.map((s) => [s.id, s.color]));
 /** Une déferlante : la crête, puis deux vagues qui la suivent. Recul en cases et taille. */
 const CRESTS = [[0, 1], [0.75, 0.8], [1.4, 0.6]] as const;
@@ -114,6 +119,7 @@ export class View {
   private arrows = new InstancedMesh(new ConeGeometry(0.13, 0.22, 4), new MeshBasicMaterial({ depthTest: false, transparent: true }), MAX_ARROWS);
   /** Anneau au sol sous les ennemis d'une vague spéciale, de la couleur de la vague. */
   private halos = new InstancedMesh(new RingGeometry(0.27, 0.38, 4, 1).rotateX(-Math.PI / 2), new MeshBasicMaterial({ side: DoubleSide }), MAX_HALOS);
+  private clouds = new InstancedMesh(new CircleGeometry(1, 24).rotateX(-Math.PI / 2), new MeshBasicMaterial({ transparent: true, opacity: 0.3, depthWrite: false }), MAX_CLOUDS);
   private links = Array.from({ length: 12 }, () => new Mesh(new RingGeometry(0.56, 0.66, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: "#7ed957", side: DoubleSide, depthTest: false })));
   private range = new Mesh(new RingGeometry(0.965, 1, 72), new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.9, side: DoubleSide, depthTest: false }));
   private marker = new Mesh(new RingGeometry(0.62, 0.74, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: "#ffd24d", side: DoubleSide, depthTest: false }));
@@ -140,7 +146,7 @@ export class View {
 
     this.scene.add(this.core);
 
-    for (const mesh of [this.bars, this.shots, this.beams, this.pips, this.arrows, this.halos]) {
+    for (const mesh of [this.bars, this.shots, this.beams, this.pips, this.arrows, this.halos, this.clouds]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false;
       mesh.count = 0;
@@ -151,6 +157,7 @@ export class View {
     for (let i = 0; i < MAX_BARS; i++) this.bars.setColorAt(i, new Color("#ffffff"));
     for (let i = 0; i < MAX_ARROWS; i++) this.arrows.setColorAt(i, new Color("#ffffff"));
     for (let i = 0; i < MAX_HALOS; i++) this.halos.setColorAt(i, new Color("#ffffff"));
+    for (let i = 0; i < MAX_CLOUDS; i++) this.clouds.setColorAt(i, new Color("#ffffff"));
     this.bars.renderOrder = this.arrows.renderOrder = 5;
     for (const mesh of [this.range, this.marker, ...this.links]) {
       mesh.rotation.x = -Math.PI / 2;
@@ -332,6 +339,11 @@ export class View {
             this.shake = 1;
           }
         }
+      } else if (event.type === "porte") {
+        const p = this.world(event.x, event.y, ROAD_Y);
+        this.prop("porte", p, 2.2, 0, 0);
+        this.effects.burst(p.x, 0.4, p.z, ["#a86c45", "#ffd24d", "#c9b8a8"], 22, 2.4, 0.12);
+        this.shake = 0.25;
       } else if (event.type === "explosion") {
         const p = this.world(event.x, event.y, 0.15);
         this.effects.ring(p.x, p.y, p.z, event.radius, SHOTS[event.from]!.slice(1), 0.28);
@@ -364,6 +376,11 @@ export class View {
           const style = WAVE_STYLES[this.keyOf(tower)];
           if (style) style(this.brush, p, radius, colors);
           else this.effects.ring(p.x, 0.05, p.z, radius, colors);
+        } else if (event.type === "roulement") {
+          const [radius, colors] = [rangeOf(this.content, state, tower), SHOTS[tower.type]!];
+          for (const share of [1, 0.75, 0.5]) this.effects.ring(p.x, 0.05 + (1 - share) * 0.4, p.z, radius * share, colors, 0.4);
+          this.effects.burst(p.x, p.y + 0.6, p.z, colors, 18, 3, 0.13);
+          if (this.keyOf(tower) === "tam-2") for (const wait of [0, 0.1, 0.2]) this.prop("note", p.clone().add(new Vector3((wait - 0.1) * 6, 0.8, 0)), 0.8, 1.1, wait);
         } else if (event.type === "tir") this.fire(state, tower, p);
         else if (event.type === "pose") this.effects.burst(p.x, p.y, p.z, ["#a9afc0", "#ffffff"], 12);
         else if (event.type === "amelioration") this.effects.burst(p.x, p.y + 0.5, p.z, ["#ffd24d", "#fff6df"], 22, 2.4);
@@ -431,6 +448,11 @@ export class View {
         const at = pointAt(this.content.map.path, d);
         this.prop("racine", this.world(at.x, at.y, ROAD_Y), 1.1, 0, (d / length) * 0.5);
       }
+    } else if (kind === "troupe") {
+      const at = this.core.position;
+      this.effects.ring(at.x, 0.1, at.z, 1.8, colors, 0.5);
+      this.effects.burst(at.x, 0.6, at.z, colors, 40, 3.4, 0.13);
+      this.prop("porte", at.clone().setY(ROAD_Y), 1.8, 0, 0);
     } else if (kind === "crescendo") {
       for (const other of state.towers) {
         const [a, b] = this.content.map.slots[other.slot]!;
@@ -446,7 +468,7 @@ export class View {
     if (this.props.length >= 90) return;
     const actor = this.actor(type);
     actor.group.position.copy(at);
-    actor.group.rotation.y = type === "note" ? this.cameraAngle() : at.x * 7 + at.z * 3;
+    actor.group.rotation.y = type === "note" || type === "porte" ? this.cameraAngle() : at.x * 7 + at.z * 3;
     actor.group.scale.setScalar(0.001);
     this.world3d.add(actor.group);
     this.props.push({ actor, at, age: -wait, life, rise });
@@ -504,7 +526,7 @@ export class View {
   follow(state: Pick<GameState, "towers" | "enemies" | "allies" | "tides">) {
     this.sync(this.towers, state.towers.map((t) => ({ id: t.id, type: t.path === 1 && t.level >= BRANCH_LEVEL ? `${t.type}-2` : t.type })));
     this.sync(this.enemies, state.enemies.map((e) => ({ id: e.id, type: this.content.enemies[e.type]!.model })));
-    this.sync(this.allies, state.allies.map((a) => ({ id: a.id, type: "orpheline" })));
+    this.sync(this.allies, state.allies.map((a) => ({ id: a.id, type: a.look })));
     this.sync(this.tides, state.tides.flatMap((t) => CRESTS.map((_, i) => ({ id: t.id * CRESTS.length + i, type: "vague" }))));
     this.sync(this.roots, state.enemies.filter((e) => this.rooted.has(e.id) && e.freezeTicks > 0).map((e) => ({ id: e.id, type: "racine" })));
   }
@@ -540,9 +562,7 @@ export class View {
         this.halos.setColorAt(halo++, TINT.set(HALO_COLORS[special]!));
       }
     }
-    this.halos.count = halo;
-    this.halos.instanceMatrix.needsUpdate = true;
-    this.halos.instanceColor!.needsUpdate = true;
+    this.drawClouds(state, dt);
     this.bars.count = bar;
     this.bars.instanceMatrix.needsUpdate = true;
     this.bars.instanceColor!.needsUpdate = true;
@@ -602,7 +622,15 @@ export class View {
       const at = enemyPosition(this.content, { dist, lane: 0 });
       actor.group.position.copy(this.world(at.x, at.y, ROAD_Y + Math.abs(Math.sin(dist * 6)) * 0.25));
       actor.group.rotation.y = Math.atan2(-at.dx, -at.dy);
+      if (ally.look !== "orpheline" && halo < MAX_HALOS) {
+        this.matrix.makeRotationY(this.time * 2).setPosition(actor.group.position.x, ROAD_Y + 0.03, actor.group.position.z);
+        this.halos.setMatrixAt(halo, this.matrix);
+        this.halos.setColorAt(halo++, TINT.set(FRIEND));
+      }
     }
+    this.halos.count = halo;
+    this.halos.instanceMatrix.needsUpdate = true;
+    this.halos.instanceColor!.needsUpdate = true;
 
     const oldTides = new Map(previous.tides.map((t) => [t.id, t]));
     for (const tide of state.tides) {
@@ -665,6 +693,23 @@ export class View {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /** Un voile au sol, à la taille exacte de la zone touchée, et des spores qui montent. */
+  private drawClouds(state: GameState, dt: number) {
+    const shown = state.clouds.slice(-MAX_CLOUDS);
+    shown.forEach((cloud, i) => {
+      const p = this.world(cloud.x, cloud.y, ROAD_Y + 0.02 + i * 0.001);
+      const size = cloud.radius * Math.min(1, cloud.ticks / 12);
+      this.matrix.makeScale(size, 1, size).setPosition(p);
+      this.clouds.setMatrixAt(i, this.matrix);
+      const colors = cloud.slow ? ["#b58cff", "#7ffbe6"] : ["#c8e08a", "#efd98a"];
+      this.clouds.setColorAt(i, TINT.set(colors[0]!));
+      if (Math.random() < dt * 9) this.effects.cloud(p.x, 0.3, p.z, cloud.radius, colors, 1, 0.9);
+    });
+    this.clouds.count = shown.length;
+    this.clouds.instanceMatrix.needsUpdate = true;
+    this.clouds.instanceColor!.needsUpdate = true;
+  }
+
   private cameraAngle = () => Math.atan2(this.cameraBase.x, this.cameraBase.z);
 
   private pose(actor: Actor, enemy: Enemy, dist: number, heading: number, dt: number, moving: boolean) {
@@ -694,6 +739,10 @@ export class View {
       const wave = Math.sin(dist * 6) * 0.07;
       actor.group.scale.set(1 - wave, 1 + wave, 1 + lick * 0.35);
       actor.group.rotation.x = lick * 0.7;
+    } else if (kind === "meme") {
+      // Elle clopine d'un pied sur l'autre, et se penche pour claquer ses portes.
+      actor.group.rotation.z = Math.sin(dist * 6) * 0.1;
+      actor.group.rotation.x = Math.sin(actor.action * Math.PI) * 0.45;
     } else if (kind === "capitaine") {
       // Pas lourds, puis l'ancre qui s'abat.
       actor.group.position.y += Math.abs(Math.sin(dist * 5)) * 0.08;

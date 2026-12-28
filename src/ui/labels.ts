@@ -31,9 +31,10 @@ const pc = (n: number) => `${Math.round(n * 100)}\u00a0%`;
 
 /** Ce que fait le pouvoir d'un gardien, avec les valeurs de sa rareté. */
 export function powerText(def: TowerDef): string {
-  const { kind, time, mark, damage, push } = powerOf(def);
+  const { kind, time, mark, damage, push, count, hits } = powerOf(def);
   if (kind === "fige") return `Fige ${nb(time!)} s tous les ennemis au sol, qui reçoivent ${pc(mark!)} de dégâts en plus. Un boss ralentit seulement ; les volants passent au-dessus.`;
   if (kind === "maree") return `Une vague part du Noyau et remonte le chemin : elle inflige ${nb(damage!)} fois ses dégâts à tout le monde et repousse de ${nb(push!)} cases, 1 pour un boss.`;
+  if (kind === "troupe") return `${count} Bibelots sortent du Noyau et remontent le chemin. Chacun frappe ${hits} ennemis au sol, avec ${nb(damage!)} fois ses dégâts. Les volants passent au-dessus.`;
   return `Toutes tes tours attaquent deux fois plus vite pendant ${nb(time!)} s. La production de Gravats ne change pas.`;
 }
 
@@ -51,7 +52,13 @@ export function bonusText(faction: BonusFaction, step: number): string {
 /** Caractéristiques d'un niveau, en paires libellé et valeur. */
 export function statsOf(level: TowerLevel, attack: AttackKind): [string, string][] {
   const rows: [string, string | false | undefined | 0][] = [
-    ["Dégâts", level.damage && nb(level.damage)],
+    [level.cloud ? "Dégâts/s" : "Dégâts", level.damage && nb(level.damage)],
+    ["Nuage", level.cloud && nb(level.cloud)],
+    ["Durée", level.cloudTime && `${nb(level.cloudTime)} s`],
+    ["Élan", level.grip && `+${pc(level.grip)}`],
+    ["Élan max", level.grip && `+${pc(level.grip * level.gripMax!)}`],
+    ["Élan gardé", level.gripKeep && pc(level.gripKeep)],
+    ["Grand coup", level.beat && `x${nb(level.beatPower!)}`],
     ["Cadence", attack !== "aura" && attack !== "aucune" && `${nb(level.cooldown)} s`],
     ["Portée", level.range && nb(level.range)],
     ["Cibles", level.targets && nb(level.targets)],

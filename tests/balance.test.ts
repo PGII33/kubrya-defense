@@ -37,7 +37,7 @@ it("l'épreuve se gagne avec une équipe complète, évoluée ou non, mais pas a
   }
 }, 60_000);
 it("chaque gardien aide, sans rendre l'Indigeste facile à lui seul", () => {
-  for (const guardian of ["souche", "scaphandre", "bourdon"]) {
+  for (const guardian of ["souche", "scaphandre", "bourdon", "armoire"]) {
     const won = LEVELS.filter((id) => play(`${id}+`, { ...PLANS.complete, guardian }).phase === "victoire").length;
     const without = LEVELS.filter((id) => play(`${id}+`, PLANS.complete).phase === "victoire").length;
     expect(won, guardian).toBeGreaterThanOrEqual(without);

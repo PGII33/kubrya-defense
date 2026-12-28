@@ -4,7 +4,7 @@ import {
   canEvolve, COPIES_TO_EVOLVE, defeatPrismes, evolve, gachaRates, RUNIQUE_PITY, isUnlocked, LESSONS, newProfile, parseProfile, PITY, pull, settle, teamOf, toggleTeam, type Profile,
 } from "../src/core/profile";
 import { BANNER_SIZE, bannerAt, gachaPool, starOf } from "../src/core/banner";
-import { factionsOf } from "../src/core/factions";
+import { FACTION_BONUS, factionsOf } from "../src/core/factions";
 import { nextLevelId } from "../src/core/levels";
 import { createGame } from "../src/core/sim";
 import type { GameState } from "../src/core/types";
@@ -113,7 +113,7 @@ describe("bannières", () => {
     for (const hour of hours) expect(starOf(bannerAt(CATALOG, hour))).not.toBe(starOf(bannerAt(CATALOG, hour + 1)));
     for (const { id } of gachaPool(CATALOG)) {
       const seen = hours.filter((hour) => ids(hour).includes(id));
-      for (let i = 1; i < seen.length; i++) expect(seen[i]! - seen[i - 1]!).toBeLessThanOrEqual(5);
+      for (let i = 1; i < seen.length; i++) expect(seen[i]! - seen[i - 1]!).toBeLessThanOrEqual(7);
     }
   });
   it("ne donne que ses propres personnages, même à la garantie", () => {
@@ -180,6 +180,12 @@ describe("factions", () => {
       { faction: "sylvemousse", count: 2, step: 1 }, { faction: "rouagiers", count: 2, step: 1 },
     ]);
     expect(factionsOf(CATALOG.towers, ["pip", "theiere", "bocal", "botte"])).toEqual([{ faction: "bibelots", count: 4, step: 2 }]);
+  });
+  it("le bonus à 4 est possible avec Pip dans chaque faction", () => {
+    for (const faction of Object.keys(FACTION_BONUS)) {
+      const members = Object.values(CATALOG.towers).filter((t) => !t.power && t.faction === faction).map((t) => t.id);
+      expect(factionsOf(CATALOG.towers, ["pip", ...members.slice(0, 4)]).find((f) => f.faction === faction)!.step, faction).toBe(2);
+    }
   });
   it("modifie les tours et la carte de la partie, jamais le catalogue", () => {
     const before = JSON.stringify(CATALOG);

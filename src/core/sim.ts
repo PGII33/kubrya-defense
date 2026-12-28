@@ -25,6 +25,8 @@ const ARMOR_FLOOR = 0.25;
 const BOUNCE_RANGE = 1.8;
 const BOUNCE_DAMAGE = 0.7;
 const TIDE_SPEED = 9;
+/** Bibelots de la troupe de Mémé Armoire, dans leur ordre de sortie. */
+const TROUPE = ["theiere", "chaussette", "botte", "chandelle"];
 /** Recul d'un boss pris dans la marée, en cases. */
 const BOSS_PUSH = 1;
 /** Un boss n'est jamais figé par un pouvoir : il ralentit de cette part, avant sa résistance. */
@@ -36,7 +38,7 @@ export function createGame(content: Content, team: TeamMember[], seed: number, a
     auto, run: null,
     tick: 0, rng: seed | 0, phase: "preparation", team, wave: 0, prepTicks: -1,
     gravats: content.map.startGravats, coreHp: content.map.coreHp, kills: 0, nextId: 1, purchases: 0,
-    towers: [], enemies: [], projectiles: [], allies: [], tides: [], gauge: 0, frenzyTicks: 0, frenzy: 0, spawnQueue: [], events: [],
+    towers: [], enemies: [], projectiles: [], allies: [], tides: [], clouds: [], gauge: 0, frenzyTicks: 0, frenzy: 0, spawnQueue: [], events: [],
   };
 }
 
@@ -123,6 +125,7 @@ export function step(content: Content, previous: GameState, commands: Command[] 
   if (isOver(state)) return state;
   healEnemies(content, state);
   runTowers(content, state);
+  moveClouds(content, state);
   moveProjectiles(content, state);
   moveAllies(content, state);
   collectDefeated(content, state);
@@ -130,6 +133,7 @@ export function step(content: Content, previous: GameState, commands: Command[] 
     state.projectiles = [];
     state.allies = [];
     state.tides = [];
+    state.clouds = [];
     state.frenzyTicks = 0;
     state.phase = state.wave < content.waves.length ? "preparation" : state.run ? "choix" : "victoire";
     state.prepTicks = ticks(content.map.prepTime);
@@ -151,6 +155,7 @@ function copy(state: GameState): GameState {
     projectiles: state.projectiles.map((p) => ({ ...p, hit: [...p.hit] })),
     allies: state.allies.map((a) => ({ ...a, hit: [...a.hit] })),
     tides: state.tides.map((t) => ({ ...t, hit: [...t.hit] })),
+    clouds: state.clouds.map((c) => ({ ...c })),
     spawnQueue: [...state.spawnQueue],
     events: [],
   };
@@ -182,7 +187,7 @@ function run(content: Content, state: GameState, command: Command) {
     const id = state.nextId++;
     state.gravats -= cost;
     state.purchases++;
-    state.towers.push({ id, type: command.tower, slot: command.slot, level: 0, path: 0, cooldown: 0, harvest: 0, stun: 0, target: "premier", invested: cost, strikes: 0 });
+    state.towers.push({ id, type: command.tower, slot: command.slot, level: 0, path: 0, cooldown: 0, harvest: 0, stun: 0, target: "premier", invested: cost, strikes: 0, prey: 0, grip: 0 });
     state.events.push({ type: "pose", tower: id });
     return;
   }
@@ -270,7 +275,13 @@ function moveEnemies(content: Content, state: GameState) {
     if (def.boss) runBoss(content, state, enemy);
     if (def.spit && --enemy.spitIn <= 0) {
       enemy.spitIn = ticks(def.spit.every);
-      release(content, state, enemy, def.spit);
+      const { doors } = def.spit;
+      if (doors) {
+        const dist = end * doors[Math.floor(random(state) * doors.length)]!;
+        const { x, y } = pointAt(content.map.path, dist);
+        release(content, state, { dist }, def.spit);
+        state.events.push({ type: "porte", x, y });
+      } else release(content, state, enemy, def.spit);
     }
     // Vaincu par une brûlure : il ne peut plus atteindre le Noyau.
     if (enemy.dist < end || enemy.hp <= 0) continue;
@@ -347,6 +358,11 @@ function unleash(content: Content, state: GameState) {
   } else if (power.kind === "maree") {
     const damage = (levelOf(content, tower).damage ?? 0) * power.damage!;
     state.tides.push({ id: state.nextId++, dist: pathLength(content.map.path), foe: false, hit: [], damage, nature: def.nature, push: power.push!, stunTime: 0, reach: 0 });
+  } else if (power.kind === "troupe") {
+    const damage = (levelOf(content, tower).damage ?? 0) * power.damage!;
+    // Ils partent en file du Noyau : le dernier est le plus près de lui.
+    for (let i = 0; i < power.count!; i++)
+      state.allies.push({ id: state.nextId++, look: TROUPE[i % TROUPE.length]!, dist: pathLength(content.map.path) - (power.count! - 1 - i) * 0.55, hits: power.hits!, damage, nature: def.nature, hit: [] });
   } else
     for (const enemy of state.enemies) {
       const foe = content.enemies[enemy.type]!;
@@ -388,7 +404,7 @@ function moveTides(content: Content, state: GameState) {
 }
 
 /** Fait apparaître des ennemis là où se trouve celui-ci. */
-function release(content: Content, state: GameState, from: Enemy, { enemy, count }: { enemy: string; count: number }) {
+function release(content: Content, state: GameState, from: Pick<Enemy, "dist">, { enemy, count }: { enemy: string; count: number }) {
   const last = pathLength(content.map.path) - 0.1;
   for (let i = 0; i < count; i++) addEnemy(content, state, enemy, content.waves[state.wave - 1]!.hp, Math.min(last, from.dist + i * 0.35));
 }
@@ -499,11 +515,13 @@ function runTowers(content: Content, state: GameState) {
       tower.cooldown = ticks(level.cooldown);
       if (++tower.strikes % RELIC.metronome === 0 && hasRelic(state, "metronome")) damage *= 2;
     };
+    const roll = level.beat ? (tower.strikes + 1) % level.beat === 0 : false;
+    if (roll) damage *= level.beatPower!;
     if (attack === "invocation") {
       const dist = nearestDistance(content.map.path, from);
       if (!state.enemies.some((e) => e.dist < dist && !content.enemies[e.type]!.flying)) continue;
       strike();
-      state.allies.push({ id: state.nextId++, dist, hits: level.hits!, damage, nature: def.nature, hit: [] });
+      state.allies.push({ id: state.nextId++, look: "orpheline", dist, hits: level.hits!, damage, nature: def.nature, hit: [] });
       state.events.push({ type: "invocation", tower: tower.id });
       continue;
     }
@@ -516,16 +534,31 @@ function runTowers(content: Content, state: GameState) {
       state.events.push({ type: "recolte", tower: tower.id, gain: level.loot });
     }
     if (attack === "onde") {
+      const effects = level.beat && !roll ? { ...level, freeze: 0 } : level;
       for (const enemy of inRange) {
         hurt(content, state, enemy, damage, def.nature);
-        afflict(content.enemies[enemy.type]!, enemy, level);
+        afflict(content.enemies[enemy.type]!, enemy, effects);
       }
-      state.events.push({ type: "onde", tower: tower.id });
+      state.events.push({ type: roll ? "roulement" : "onde", tower: tower.id });
       continue;
     }
     const score = (e: Enemy) =>
       tower.target === "premier" ? e.dist : tower.target === "solide" ? e.hp : -distance2(from, positions.get(e.id)!);
     inRange.sort((a, b) => score(b) - score(a) || a.id - b.id);
+    if (attack === "nuage") {
+      const { x, y } = positions.get(inRange[0]!.id)!;
+      state.clouds.push({ id: state.nextId++, x, y, radius: level.cloud!, ticks: ticks(level.cloudTime!), damage, nature: def.nature, slow: level.slow ?? 0 });
+      state.events.push({ type: "tir", tower: tower.id });
+      continue;
+    }
+    if (level.grip) {
+      // Elle garde sa cible tant qu'elle est à portée, quel que soit le réglage de visée.
+      const held = inRange.findIndex((e) => e.id === tower.prey);
+      if (held > 0) inRange.unshift(...inRange.splice(held, 1));
+      tower.grip = held >= 0 ? Math.min(level.gripMax!, tower.grip + 1) : Math.floor(tower.grip * (level.gripKeep ?? 0));
+      tower.prey = inRange[0]!.id;
+      damage *= 1 + level.grip * tower.grip;
+    }
     for (const target of inRange.slice(0, level.targets ?? 1))
       state.projectiles.push({ id: state.nextId++, from: tower.type, ...from, targetId: target.id, damage, nature: def.nature, level, bounces: (level.bounces ?? 0) + (hasRelic(state, "ressort") ? 1 : 0), hit: [] });
     state.events.push({ type: "tir", tower: tower.id });
@@ -572,6 +605,22 @@ function moveProjectiles(content: Content, state: GameState) {
     shot.damage *= BOUNCE_DAMAGE;
     return true;
   });
+}
+
+/** Les nuages passent sous les volants et à travers les cuirasses. Ils se cumulent. */
+function moveClouds(content: Content, state: GameState) {
+  if (!state.clouds.length) return;
+  for (const enemy of state.enemies) {
+    const def = content.enemies[enemy.type]!;
+    if (enemy.hp <= 0 || def.flying) continue;
+    const at = enemyPosition(content, enemy);
+    for (const cloud of state.clouds) {
+      if (distance2(at, cloud) > cloud.radius ** 2) continue;
+      enemy.hp -= cloud.damage * DT * natureMultiplier(cloud.nature, def.nature) * (1 + enemy.mark) * (enemy.shieldTicks > 0 ? SHIELD : 1);
+      if (cloud.slow) afflict(def, enemy, { cost: 0, range: 0, cooldown: 0, slow: cloud.slow, slowTime: 0.3 });
+    }
+  }
+  state.clouds = state.clouds.filter((cloud) => --cloud.ticks > 0);
 }
 
 function moveAllies(content: Content, state: GameState) {

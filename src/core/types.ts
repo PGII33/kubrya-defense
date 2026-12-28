@@ -1,8 +1,8 @@
 import type { Faction, Nature, Rarity, Role } from "./rules";
 
 export type TargetMode = "premier" | "solide" | "proche";
-/** aura : aide les tours voisines. invocation : envoie des alliés sur le chemin. aucune : ne fait que récolter. */
-export type AttackKind = "tir" | "onde" | "aura" | "invocation" | "aucune";
+/** aura : aide les tours voisines. invocation : envoie des alliés sur le chemin. aucune : ne fait que récolter. nuage : blesse ce qui le traverse. */
+export type AttackKind = "tir" | "onde" | "nuage" | "aura" | "invocation" | "aucune";
 /** depart : possédé d'office. histoire : butin des niveaux. gacha : Invocation. epreuve : combat contre un gardien. */
 export type Source = "depart" | "histoire" | "gacha" | "epreuve";
 /** Branche d'amélioration choisie au niveau 3 : 0 = d'origine, 1 = débloquée par l'évolution. */
@@ -39,14 +39,21 @@ export interface TowerLevel {
   haste?: number; boost?: number; reach?: number;
   /** Coups que porte chaque allié invoqué. */
   hits?: number;
+  /** Nuage laissé sur le chemin : rayon et durée. damage compte alors par seconde. */
+  cloud?: number; cloudTime?: number;
+  /** Dégâts en plus par coup déjà porté à la même cible, nombre de coups comptés, et part gardée en changeant de cible. */
+  grip?: number; gripMax?: number; gripKeep?: number;
+  /** Un coup sur beat fait beatPower fois ses dégâts. Lui seul fige, si le niveau fige. */
+  beat?: number; beatPower?: number;
 }
 /**
  * Effet actif d'un gardien, sur toute la carte.
  * Valeurs pour la force 1 : powerOf (sim.ts) les ajuste à la rareté.
  * fige : cloue les ennemis au sol. maree : une vague remonte le chemin. crescendo : toutes les tours accélèrent.
+ * troupe : des alliés sortent du Noyau et remontent le chemin.
  */
 export interface PowerDef {
-  kind: "fige" | "maree" | "crescendo"; name: string;
+  kind: "fige" | "maree" | "crescendo" | "troupe"; name: string;
   time?: number;
   mark?: number;
   /** Multiplie les dégâts actuels du gardien. */
@@ -54,6 +61,8 @@ export interface PowerDef {
   push?: number;
   /** Vitesse d'attaque ajoutée à toutes les tours. */
   haste?: number;
+  /** Alliés envoyés, et coups que porte chacun. */
+  count?: number; hits?: number;
   /** Part du coût retirée par une relique. */
   discount?: number;
 }
@@ -101,7 +110,7 @@ export interface EnemyDef {
   /** Part des points de vie retirée à chaque coup reçu, brûlures exclues. */
   armor: number;
   /** Ennemis recrachés régulièrement. */
-  spit: { every: number; enemy: string; count: number } | null;
+  spit: { every: number; enemy: string; count: number; /** Sortie ailleurs que devant lui : parts du chemin, tirées au sort. */ doors?: number[] } | null;
   /** Ennemis libérés à sa mort. */
   split: { enemy: string; count: number } | null;
   /** Les brûlures ne lui font rien. */
@@ -190,6 +199,8 @@ export interface Tower {
   cooldown: number; harvest: number; stun: number; target: TargetMode; invested: number;
   /** Attaques portées, pour le Métronome. */
   strikes: number;
+  /** Dernier ennemi visé, et coups portés de suite, pour une tour qui s'accroche. */
+  prey: number; grip: number;
 }
 export interface Enemy {
   id: number; type: string; hp: number; maxHp: number;
@@ -212,17 +223,23 @@ export interface Projectile {
   damage: number; nature: Nature; level: TowerLevel; bounces: number; hit: number[];
 }
 /** Allié invoqué : remonte le chemin et frappe ce qu'il croise. */
-export interface Ally { id: number; dist: number; hits: number; damage: number; nature: Nature; hit: number[] }
+export interface Ally { id: number; /** Modèle affiché. */ look: string; dist: number; hits: number; damage: number; nature: Nature; hit: number[] }
 /** Vague qui parcourt le chemin. foe : elle vient d'un boss et assomme les tours ; sinon elle repousse les ennemis. */
 export interface Tide {
   id: number; dist: number; foe: boolean; hit: number[];
   damage: number; nature: Nature; push: number; stunTime: number; reach: number;
 }
+/** Nuage posé sur le chemin : blesse chaque seconde les ennemis au sol qui le traversent. */
+export interface Cloud { id: number; x: number; y: number; radius: number; ticks: number; damage: number; nature: Nature; slow: number }
 export type GameEvent =
   | { type: "touche" | "vaincu"; x: number; y: number; enemy: string; gain: number }
   | { type: "explosion"; x: number; y: number; radius: number; from: string }
   | { type: "fuite"; damage: number }
   | { type: "tir" | "onde" | "pose" | "amelioration" | "morsure" | "invocation"; tower: number }
+  /** Un grand coup, un sur quatre. */
+  | { type: "roulement"; tower: number }
+  /** Des monstres sortent d'une porte, au milieu du chemin. */
+  | { type: "porte"; x: number; y: number }
   | { type: "recolte"; tower: number; gain: number }
   | { type: "releve"; x: number; y: number }
   /** Un boss entre sur la carte. */
@@ -256,7 +273,7 @@ export interface GameState {
   gravats: number; coreHp: number; kills: number; nextId: number;
   /** Poses et améliorations, pour le Carnet de fidélité. */
   purchases: number;
-  towers: Tower[]; enemies: Enemy[]; projectiles: Projectile[]; allies: Ally[]; tides: Tide[];
+  towers: Tower[]; enemies: Enemy[]; projectiles: Projectile[]; allies: Ally[]; tides: Tide[]; clouds: Cloud[];
   /** Charge du pouvoir du gardien, de 0 au coût de son pouvoir. */
   gauge: number;
   /** Temps restant où toutes les tours attaquent plus vite, et de combien. */

@@ -35,6 +35,7 @@ export const SHOT_STYLES: Record<string, ShotStyle> = {
   grillepain: { size: [0.26, 0.07, 0.24], spin: true, lob: 0.7 }, "grillepain-2": { size: [0.3, 0.09, 0.28], spin: true, lob: 0.9, color: "#3a2a2c", trail: FIRE, rate: 36 },
   "mini-langue": { beam: "#f59bb0", width: 0.16 },
   ourson: { size: [0.16, 0.16, 0.16], spin: true, lob: 0.4, trail: ["#ff9db0"], rate: 14 },
+  bernique: { size: [0.16, 0.16, 0.16], spin: true }, "bernique-2": { size: [0.26, 0.26, 0.26], spin: true, color: "#ffd24d", trail: ["#ff8268", "#c98cff"], rate: 24 },
   scaphandre: { size: [0.34, 0.34, 0.2], spin: true, lob: 1.2, color: "#5f6b7c", trail: WATER, rate: 26 },
 };
 
@@ -74,6 +75,7 @@ export const WAVE_STYLES: Record<string, Mark> = {
   "ourson-2": all(ring, sow("coeur", 5, 0.6, 0.9, 0.7)),
   boule: ({ effects }, p, radius, colors) => effects.snow(p.x, p.z, radius, colors, 20),
   "boule-2": all(ring, ({ effects }, p, radius) => effects.snow(p.x, p.z, radius, ["#ffffff", "#7f9ee0", "#c9b8ff"], 40)),
+  "tam-2": all(ring, again(0.6)), armoire: all(ring, ({ effects }, p) => effects.burst(p.x, 0.6, p.z, ["#f5f2ea", "#ec5b4c", "#ffd24d"], 10, 2)),
   "mini-nez-2": all(ring, steam(["#9be38a", "#7ffbe6"])),
   souche: all(ring, sow("racine", 6, 0.75, 0.7, 0)), bourdon: all(ring, again(0.7), again(0.4)),
 };
