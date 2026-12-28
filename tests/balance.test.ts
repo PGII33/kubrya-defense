@@ -5,7 +5,9 @@ import { LEVELS, PLANS, play } from "./bot";
 const evolved = { ...PLANS.complete, path: 1 } as const;
 
 // Des robots jouent des parties entières : ces tests alertent si un réglage casse l'équilibre.
-it.each(LEVELS)("niveau %s : gagnable avec l'équipe de départ", (id) => {
+/** À partir du thème 6, le joueur a eu vingt niveaux pour capturer des monstres : l'équipe de départ ne suffit plus. */
+const EARLY = LEVELS.filter((id) => Number(id[0]) <= 5);
+it.each(EARLY)("niveau %s : gagnable avec l'équipe de départ", (id) => {
   const end = play(id, PLANS.depart);
   expect(end.phase).toBe("victoire");
   expect(end.tick / 30 / 60).toBeLessThan(14);
@@ -44,6 +46,10 @@ it("chaque gardien aide, sans rendre l'Indigeste facile à lui seul", () => {
     expect(won, guardian).toBeLessThan(LEVELS.length);
   }
 }, 300_000);
+it("le thème 6 demande une équipe plus riche que celle du départ", () => {
+  const late = LEVELS.filter((id) => !EARLY.includes(id));
+  expect(late.filter((id) => play(id, PLANS.depart).phase === "defaite").length).toBeGreaterThan(late.length / 2);
+}, 60_000);
 it("même graine et mêmes commandes : même partie", () => {
   expect(play("1-3", PLANS.depart, 42)).toEqual(play("1-3", PLANS.depart, 42));
 }, 60_000);

@@ -7,6 +7,16 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
+## 0.11.0 (28 décembre 2026)
+- Sixième thème, la Bibliothèque qui chuchote : 4 niveaux, leur version Indigeste, sa musique, et sa place dans le mode infini et le défi du jour.
+- Rayonnages coulissants : la carte a deux chemins, qui changent toutes les 2 ou 3 vagues. Ils bougent avant la vague, pour laisser le temps de réagir.
+- Monstres capturables : l'Encyclopédie et le Marque-page. Nouveau boss, l'Oreille, qui fait taire les tours les plus actives. Elle devient jouable (Petite Oreille).
+- Deux personnages dans les bannières :
+  - Barbe-Lierre (Sylvemousse, Gravé) attache des ennemis : un coup sur l'un blesse les autres.
+  - Voilette (Abyssaires, Poli) frappe plus fort les volants et les cloue au sol.
+- L'équipe de départ ne suffit plus à partir de ce thème : il faut avoir capturé ou invoqué d'autres personnages.
+- Le tirage des défis du jour change, puisqu'il y a plus de niveaux.
+
 ## 0.10.0 (28 décembre 2026)
 - Trois personnages dans les bannières, chacun avec un effet inédit et son évolution :
   - Sporette (Sylvemousse, Taillé) laisse des nuages qui blessent à travers les cuirasses.

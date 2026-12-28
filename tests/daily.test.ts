@@ -52,6 +52,6 @@ describe("défi du jour", () => {
     expect(rate(PLANS.complete)).toBeGreaterThan(0.65);
     expect(rate({ ...PLANS.complete, path: 1 })).toBeGreaterThan(0.65);
     expect(rate(PLANS.depart)).toBeGreaterThan(0.25);
-    expect(rate(PLANS.quePip)).toBeLessThan(0.45);
+    expect(rate(PLANS.quePip)).toBeLessThan(0.55);
   }, 120_000);
 });

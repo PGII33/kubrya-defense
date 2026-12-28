@@ -428,3 +428,4 @@ button.keeper:hover { filter: brightness(1.1); }
 .btn.back { position: sticky; top: 0; z-index: 2; width: 100%; margin-bottom: 14px; }
 .foes.tight { gap: 0 10px; font-size: 13px; }
 .foes.tight img { width: 26px; height: 26px; }
+.turn { color: var(--gold) !important; }

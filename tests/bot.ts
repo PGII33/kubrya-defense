@@ -20,10 +20,11 @@ export interface Plan {
 function rankSlots({ map }: Content): number[] {
   const cover = map.slots.map(([x, y]) => {
     let n = 0;
-    for (let d = 0; d < pathLength(map.path); d += 0.25) {
-      const p = pointAt(map.path, d);
-      if ((p.x - x) ** 2 + (p.y - y) ** 2 <= 2.3 ** 2) n++;
-    }
+    for (const path of [map.path, ...(map.detour ? [map.detour.path] : [])])
+      for (let d = 0; d < pathLength(path); d += 0.25) {
+        const p = pointAt(path, d);
+        if ((p.x - x) ** 2 + (p.y - y) ** 2 <= 2.3 ** 2) n++;
+      }
     return n;
   });
   return map.slots.map((_, i) => i).filter((i) => i !== map.pedestal).sort((a, b) => cover[b]! - cover[a]! || a - b);

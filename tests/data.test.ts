@@ -35,6 +35,19 @@ describe("données", () => {
     }
     expect(new Set(slots.map(String)).size).toBe(slots.length);
     expect(slots[level.map.pedestal]).toBeDefined();
+    if (level.map.detour) {
+      // Même départ, même arrivée, même longueur : une distance a le même sens sur les deux tracés.
+      const { path: other } = level.map.detour;
+      expect([other[0], other.at(-1), pathLength(other)]).toEqual([path[0], path.at(-1), pathLength(path)]);
+      const seen = new Set<string>();
+      for (let d = 0; d <= pathLength(other); d++) {
+        const { x, y } = pointAt(other, d);
+        expect(x >= 0 && x < width && y >= 0 && y < height).toBe(true);
+        seen.add(`${x},${y}`);
+      }
+      expect(seen.size).toBe(pathLength(other) + 1);
+      for (const slot of slots) expect(seen.has(String(slot)), `dalle ${slot}`).toBe(false);
+    }
     for (const wave of level.waves) for (const group of wave.groups) expect(CATALOG.enemies[group.enemy]).toBeDefined();
     for (const drop of level.drops) expect(drop.id === "colle" || CATALOG.towers[drop.id]?.sources.includes(level.after ? "epreuve" : "histoire"), drop.id).toBe(true);
     expect(CATALOG.themes.some((t) => t.id === level.theme)).toBe(true);
