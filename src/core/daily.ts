@@ -10,7 +10,7 @@ export const DAILY = "defi";
 export const DAILY_AFTER = "1-4";
 export const DAY = 86_400_000;
 /** Solidité des ennemis par rapport au début du mode infini. */
-const HARDER = 1.6;
+const HARDER = 1.55;
 /** Une carte, des ennemis et une règle qui se déduisent du jour : les mêmes pour tous, sans serveur. */
 export interface Daily { day: number; level: LevelDef; rule: DailyRuleId; faction: BonusFaction | null }
 

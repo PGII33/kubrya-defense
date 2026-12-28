@@ -6,6 +6,7 @@ import { CATALOG, contentOf } from "./content";
 import { DAILY, dailyContent, dailyOf, DAY, type Daily } from "./core/daily";
 import { chooseRelic, chooseTheme, createEndless, ENDLESS, relicOffer } from "./core/endless";
 import { isUnlocked, LESSONS, settle, settleDaily, settleEndless, teamOf, type Profile, type Reward } from "./core/profile";
+import { turnsAt } from "./core/route";
 import { baseId, findLevel, isHard, isTrial, nextLevelId } from "./core/levels";
 import { applyCommands, createGame, isOver, linkedTo, nextIsFree, rangeOf, step, TICKS_PER_SECOND } from "./core/sim";
 import type { Command, Content, GameEvent, GameState } from "./core/types";
@@ -223,6 +224,7 @@ function react({ state, content }: Match, events: GameEvent[]) {
     }
     else if (event.type === "fuite") hud.hurt();
     else if (event.type === "vague") {
+      if (turnsAt(content.map, event.wave)) sfx("rayons");
       const gain = event.bonus + event.income;
       const special = CATALOG.specials.find((s) => s.id === content.waves[event.wave - 1]!.special);
       hud.toast(`${special ? `${special.name} !` : `Vague ${event.wave}`}${gain ? ` (+${gain} Gravats)` : ""}`, special ? 2400 : 1600);

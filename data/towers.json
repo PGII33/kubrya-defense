@@ -560,6 +560,106 @@
     ]
   },
   {
+    "id": "encyclopedie", "attack": "tir", "max": null, "groundOnly": false,
+    "tag": "Fragilise", "summary": "Un gros volume, très lourd. Une fois cité, on est plus fragile.",
+    "base": [
+      { "cost": 65, "range": 1.9, "cooldown": 1.7, "damage": 30, "mark": 0.08, "markTime": 2.5 },
+      { "cost": 60, "range": 2, "cooldown": 1.7, "damage": 53, "mark": 0.1, "markTime": 2.5 }
+    ],
+    "paths": [
+      { "name": "Tome premier", "attack": "tir", "summary": "Des arguments toujours plus massifs.", "levels": [
+        { "cost": 95, "range": 2.15, "cooldown": 1.6, "damage": 88, "mark": 0.12, "markTime": 2.5 },
+        { "cost": 160, "range": 2.3, "cooldown": 1.55, "damage": 146, "mark": 0.15, "markTime": 2.5 },
+        { "cost": 250, "range": 2.5, "cooldown": 1.5, "damage": 228, "mark": 0.18, "markTime": 3 }
+      ] },
+      { "name": "Grand dictionnaire", "attack": "tir", "summary": "Il tombe à plat : tout le groupe en prend pour son grade.", "levels": [
+        { "cost": 240, "range": 2.2, "cooldown": 1.6, "damage": 132, "splash": 0.9, "mark": 0.15, "markTime": 3 },
+        { "cost": 395, "range": 2.35, "cooldown": 1.55, "damage": 225, "splash": 1, "mark": 0.18, "markTime": 3 },
+        { "cost": 615, "range": 2.55, "cooldown": 1.5, "damage": 365, "splash": 1.15, "mark": 0.22, "markTime": 3 }
+      ] }
+    ]
+  },
+  {
+    "id": "marquepage", "attack": "tir", "max": null, "groundOnly": false,
+    "tag": "Ricoche loin", "summary": "File d'un ennemi à l'autre sans se retourner.",
+    "base": [
+      { "cost": 55, "range": 2.2, "cooldown": 0.9, "damage": 8, "bounces": 2 },
+      { "cost": 50, "range": 2.3, "cooldown": 0.9, "damage": 14, "bounces": 2 }
+    ],
+    "paths": [
+      { "name": "Page cornée", "attack": "tir", "summary": "Toujours un ricochet de plus.", "levels": [
+        { "cost": 85, "range": 2.45, "cooldown": 0.85, "damage": 22, "bounces": 3 },
+        { "cost": 145, "range": 2.6, "cooldown": 0.8, "damage": 36, "bounces": 3 },
+        { "cost": 230, "range": 2.8, "cooldown": 0.75, "damage": 54, "bounces": 4 }
+      ] },
+      { "name": "Signet royal", "attack": "tir", "summary": "Deux rubans à la fois, qui traversent toute la foule.", "levels": [
+        { "cost": 215, "range": 2.5, "cooldown": 0.85, "damage": 33, "targets": 2, "bounces": 4 },
+        { "cost": 355, "range": 2.65, "cooldown": 0.8, "damage": 57, "targets": 2, "bounces": 4 },
+        { "cost": 555, "range": 2.9, "cooldown": 0.75, "damage": 93, "targets": 2, "bounces": 5 }
+      ] }
+    ]
+  },
+  {
+    "id": "mini-oreille", "attack": "aura", "max": 2, "groundOnly": false,
+    "tag": "Renforce", "summary": "Elle répète où il faut frapper : les tours à portée font plus mal.",
+    "base": [
+      { "cost": 90, "range": 2.1, "cooldown": 1, "boost": 0.15 },
+      { "cost": 80, "range": 2.25, "cooldown": 1, "boost": 0.2 }
+    ],
+    "paths": [
+      { "name": "Oreille attentive", "attack": "aura", "summary": "Des conseils de plus en plus précis.", "levels": [
+        { "cost": 130, "range": 2.4, "cooldown": 1, "boost": 0.27 },
+        { "cost": 205, "range": 2.6, "cooldown": 1, "boost": 0.35 },
+        { "cost": 315, "range": 2.85, "cooldown": 1, "boost": 0.46 }
+      ] },
+      { "name": "Grand pavillon", "attack": "aura", "summary": "Elle entend plus loin, et les autres aussi.", "levels": [
+        { "cost": 330, "range": 2.5, "cooldown": 1, "boost": 0.38, "reach": 0.1 },
+        { "cost": 505, "range": 2.7, "cooldown": 1, "boost": 0.5, "reach": 0.14 },
+        { "cost": 785, "range": 3, "cooldown": 1, "boost": 0.68, "reach": 0.18 }
+      ] }
+    ]
+  },
+  {
+    "id": "lierre", "attack": "lien", "max": null, "groundOnly": false,
+    "tag": "Attache", "summary": "Ses lianes attachent les ennemis entre eux : un coup sur l'un blesse aussi les autres.",
+    "base": [
+      { "cost": 105, "range": 2.2, "cooldown": 2.6, "damage": 28, "link": 3, "linkShare": 0.25, "linkTime": 3 },
+      { "cost": 90, "range": 2.3, "cooldown": 2.6, "damage": 50, "link": 3, "linkShare": 0.25, "linkTime": 3 }
+    ],
+    "paths": [
+      { "name": "Lierre grimpant", "attack": "lien", "summary": "Des lianes plus nombreuses et plus solides.", "levels": [
+        { "cost": 145, "range": 2.45, "cooldown": 2.5, "damage": 88, "link": 4, "linkShare": 0.3, "linkTime": 3.5 },
+        { "cost": 230, "range": 2.6, "cooldown": 2.4, "damage": 142, "link": 4, "linkShare": 0.3, "linkTime": 3.5 },
+        { "cost": 355, "range": 2.8, "cooldown": 2.3, "damage": 220, "link": 5, "linkShare": 0.35, "linkTime": 4 }
+      ] },
+      { "name": "Barbe millénaire", "attack": "lien", "summary": "Il attache aussi leurs pieds.", "levels": [
+        { "cost": 360, "range": 2.5, "cooldown": 2.5, "damage": 135, "link": 6, "linkShare": 0.3, "linkTime": 4, "slow": 0.3, "slowTime": 2 },
+        { "cost": 575, "range": 2.65, "cooldown": 2.4, "damage": 232, "link": 6, "linkShare": 0.35, "linkTime": 4, "slow": 0.35, "slowTime": 2 },
+        { "cost": 895, "range": 2.9, "cooldown": 2.3, "damage": 380, "link": 8, "linkShare": 0.4, "linkTime": 4.5, "slow": 0.4, "slowTime": 2.5 }
+      ] }
+    ]
+  },
+  {
+    "id": "voilette", "attack": "tir", "max": null, "groundOnly": false,
+    "tag": "Cloue les volants", "summary": "Son éclair frappe deux fois plus fort en l'air, et fait tomber ce qui vole.",
+    "base": [
+      { "cost": 80, "range": 2.3, "cooldown": 1.1, "damage": 15, "bounces": 1, "skybane": 1.8, "pin": 1.5, "slow": 0.15, "slowTime": 1.2 },
+      { "cost": 70, "range": 2.4, "cooldown": 1.1, "damage": 26, "bounces": 1, "skybane": 1.8, "pin": 1.5, "slow": 0.15, "slowTime": 1.2 }
+    ],
+    "paths": [
+      { "name": "Robe d'orage", "attack": "tir", "summary": "Un éclair qui saute de plus en plus.", "levels": [
+        { "cost": 115, "range": 2.55, "cooldown": 1.05, "damage": 43, "bounces": 2, "skybane": 2, "pin": 2, "slow": 0.2, "slowTime": 1.2 },
+        { "cost": 190, "range": 2.7, "cooldown": 1, "damage": 70, "bounces": 2, "skybane": 2, "pin": 2, "slow": 0.2, "slowTime": 1.2 },
+        { "cost": 295, "range": 2.9, "cooldown": 0.95, "damage": 106, "bounces": 3, "skybane": 2.2, "pin": 2.5, "slow": 0.25, "slowTime": 1.2 }
+      ] },
+      { "name": "Grand voile", "attack": "tir", "summary": "Trois éclairs, et le ciel tombe.", "levels": [
+        { "cost": 290, "range": 2.6, "cooldown": 1.05, "damage": 52, "targets": 3, "bounces": 2, "skybane": 2, "pin": 2.5, "slow": 0.25, "slowTime": 1.2 },
+        { "cost": 475, "range": 2.75, "cooldown": 1, "damage": 90, "targets": 3, "bounces": 2, "skybane": 2.2, "pin": 2.5, "slow": 0.25, "slowTime": 1.2 },
+        { "cost": 740, "range": 3, "cooldown": 0.95, "damage": 148, "targets": 3, "bounces": 3, "skybane": 2.4, "pin": 3, "slow": 0.3, "slowTime": 1.2 }
+      ] }
+    ]
+  },
+  {
     "id": "souche", "attack": "onde", "max": 1, "groundOnly": true,
     "tag": "Fige la carte", "summary": "Ses racines frappent et ralentissent tout ce qui marche autour de lui.",
     "power": { "kind": "fige", "name": "Grand ronflement", "time": 4, "mark": 0.25 },

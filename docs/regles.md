@@ -34,6 +34,12 @@ Tous les ennemis de la vague changent, élites comprises, et rapportent 25 % de 
 
 En mode infini, une vague spéciale précède chaque boss à partir de la vague 9. Le défi du jour en a deux.
 
+### Chemins changeants
+Dans la Bibliothèque, une carte a deux tracés (`detour` dans `data/levels.json`, `src/core/route.ts`). Ils partent et arrivent au même endroit et ont la même longueur.
+- Le chemin change toutes les 2 ou 3 vagues. Dès qu'une vague est finie, les rayonnages montrent celui de la suivante.
+- Un ennemi garde jusqu'au bout le chemin de sa vague. Alliés et pouvoirs partent sur celui de la vague en cours.
+- Le mode infini n'en a pas. Le défi du jour, si, quand il tombe sur une de ces cartes.
+
 ### À prévoir
 La fiche d'un niveau liste ses dangers et les membres de l'équipe qui savent y répondre (`src/core/threats.ts`). On les juge à leur niveau 3, évolution comprise. C'est un conseil, pas une règle.
 
@@ -66,8 +72,8 @@ Le tirage vient de la graine. Une relique déjà prise, ou sans effet possible s
 
 ## Défi du jour
 S'ouvre après le niveau 1-4 (`src/core/daily.ts`, règles dans `data/regles-defi.json`). Tout se déduit du jour : même défi et même hasard pour tous, sans serveur.
-- La carte d'un des 20 niveaux, 10 vagues de deux thèmes avec leurs boss, et une règle. Deux jours de suite n'ont jamais la même.
-- Ennemis 1,6 fois plus solides qu'au début du mode infini. Un robot gagne environ un jour sur trois avec l'équipe de départ, sept sur dix avec une équipe complète.
+- La carte d'un des 24 niveaux, 10 vagues de deux thèmes avec leurs boss, et une règle. Deux jours de suite n'ont jamais la même.
+- Ennemis 1,55 fois plus solides qu'au début du mode infini. Un robot gagne environ un jour sur trois avec l'équipe de départ, sept sur dix avec une équipe complète.
 - Première victoire du jour : 290 Prismes et 2 Colle. Ensuite : 40 Prismes. Une défaite rapporte jusqu'à 60 % de ces 40 Prismes et n'empêche pas de réessayer.
 - Le jour change à minuit UTC, soit 1 h du matin en France l'hiver et 2 h l'été.
 - Le meilleur Noyau du jour est enregistré, en vue du classement.
@@ -87,6 +93,8 @@ Loupiote et Maestro aident les tours dans leur cercle, jamais une autre tour de 
 - **Nuage** (Sporette) : reste au sol à l'endroit visé et blesse chaque seconde. Il ignore les cuirasses et les volants. Deux nuages se cumulent.
 - **Élan** (Bernique) : +15 % de dégâts par coup de suite sur la même cible, jusqu'à un maximum. Elle garde sa cible tant qu'elle est à portée, quel que soit le réglage de visée. Son évolution garde une part de l'élan en changeant de cible.
 - **Grand coup** (Tam) : un coup sur quatre fait quatre fois ses dégâts. Chez son évolution, lui seul fige.
+- **Attache** (Barbe-Lierre) : ce que subit un ennemi attaché, les autres en subissent une part. Elle ne se transmet qu'une fois. Les brûlures ne se partagent pas.
+- **Clouer** (Voilette) : ses éclairs font environ deux fois plus de dégâts aux volants, qui tombent un moment et subissent alors les effets au sol.
 
 ## Bonus de faction
 Calculés sur l'équipe avant la partie (`src/core/factions.ts`). Pip compte dans toute faction déjà présente.
@@ -161,4 +169,4 @@ Une vague de l'Histoire rapporte 70 points au plus : à partir de Poli, il en fa
 - Deux soigneurs ennemis ne se cumulent pas.
 - Grille-pain : insensible aux brûlures. Cocotte-minute : accélère sous la moitié de sa vie. Ourson : se relève une fois. Boule à neige : ni ralentie, ni figée, ni repoussée.
 
-Les nombres sont des points de départ, à régler en jouant. `tests/balance.test.ts` vérifie que chaque niveau reste gagnable avec l'équipe de départ, sans Boulon avec des monstres capturés, et en Indigeste avec une équipe évoluée.
+Les nombres sont des points de départ, à régler en jouant. `tests/balance.test.ts` vérifie que chaque niveau reste gagnable avec l'équipe de départ jusqu'au thème 5, et partout sans Boulon avec des monstres capturés, et en Indigeste avec une équipe évoluée.

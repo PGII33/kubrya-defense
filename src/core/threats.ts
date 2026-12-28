@@ -12,7 +12,7 @@ const HEAVY = 60;
 
 type Test = (tower: TowerDef, level: TowerLevel, attack: TowerDef["attack"]) => unknown;
 const hits: Test = (_, level) => level.damage;
-const area: Test = (_, level, attack) => level.damage && (attack === "onde" || attack === "nuage" || level.splash || (level.targets ?? 1) > 1 || level.bounces || level.hits);
+const area: Test = (_, level, attack) => level.damage && (attack === "onde" || attack === "nuage" || attack === "lien" || level.splash || (level.targets ?? 1) > 1 || level.bounces || level.hits);
 const heavy: Test = (_, level, attack) => level.burn || attack === "nuage" || (level.damage ?? 0) * (level.beatPower ?? 1) * (1 + (level.grip ?? 0) * (level.gripMax ?? 0)) >= HEAVY;
 const cold: Test = (tower, level) => hits(tower, level, tower.attack) && !level.burn;
 const steady: Test = (tower, level) => tower.role === "degats" && level.damage;

@@ -4,7 +4,8 @@ import {
 } from "three";
 import { CATALOG } from "../content";
 import { pathLength, pointAt } from "../core/path";
-import { attackOf, AURAS, auraOn, BRANCH_LEVEL, enemyPosition, rangeOf, type AuraKind } from "../core/sim";
+import { pathOf, routeOf, type Route } from "../core/route";
+import { attackOf, AURAS, auraOn, BRANCH_LEVEL, enemyPosition, isAloft, rangeOf, type AuraKind } from "../core/sim";
 import type { Content, Enemy, GameEvent, GameState, PowerDef, ThemeDef, Tower, TowerLevel } from "../core/types";
 import { BLAST_STYLES, SHOT_STYLES, WAVE_STYLES, type Brush } from "./attacks";
 import { Effects } from "./effects";
@@ -14,6 +15,8 @@ import { meshOf } from "./voxel";
 import { motion } from "../settings";
 
 const FLY_HEIGHT = 0.45;
+/** Hauteur d'un rayonnage rangé sous le chemin. */
+const SUNK = -1.3;
 const ROAD_Y = -0.25;
 const PAD_Y = 0.25;
 const MAX_BARS = 320;
@@ -48,6 +51,11 @@ const COLORS: Record<string, string[]> = {
   chaussette: ["#f5f2ea", "#ec5b4c"],
   machoire: ["#563873", "#fff3d2", "#a63d5e", "#ff9b3d"],
   capitaine: ["#d9a441", "#7ffbe6", "#8a5f2c", "#5fc4e4"],
+  encyclopedie: ["#a8483f", "#fff3d2", "#e6bf52"],
+  "encyclopedie-2": ["#2f4d78", "#fff3d2", "#d5d9e2"],
+  marquepage: ["#59b3bf", "#ffd24d", "#fff6df"],
+  "marquepage-2": ["#c43c5e", "#ffd24d", "#ffe58a"],
+  oreille: ["#563873", "#8b62ad", "#ffd24d", "#33204a"],
   "grande-armoire": ["#a86c45", "#7a57ad", "#ffd24d", "#f5f2ea"],
 };
 
@@ -59,6 +67,7 @@ const SHOTS: Record<string, string[]> = {
   bocal: ["#8fd8ea", "#c8f0fa", "#ffffff"], botte: ["#8a5a3c", "#f5f2ea"], loupiote: ["#ffe27a", "#7ffbe6"], ronce: ["#d9f0a8", "#e24d6b"], cigale: ["#ff9db0", "#ffd24d"],
   grillepain: ["#e0a85a", "#ff7a3d", "#ffd24d"], cocotte: ["#ffffff", "#dfe5ec", "#ff9b3d"], ourson: ["#e24d6b", "#ffd9c9"], boule: ["#ffffff", "#bfe6f5"],
   souche: ["#8fc25a", "#b98a5a", "#e0bd86"], scaphandre: ["#5f6b7c", "#8f9bab", "#7ffbe6"], bourdon: ["#ffd24d", "#c8402f", "#fff6df"],
+  encyclopedie: ["#a8483f", "#fff3d2", "#e6bf52"], marquepage: ["#59b3bf", "#ffd24d"], "mini-oreille": ["#b48fd0", "#ffd24d"], lierre: ["#7fc45a", "#3f7f46", "#ff9db0"], voilette: ["#ffd6f0", "#7ffbe6"],
   sporette: ["#c8e08a", "#e4f2b0", "#efb64a"], bernique: ["#e9e2cf", "#4f8f9c"], tam: ["#ffd24d", "#c43c5e", "#fff6df"], armoire: ["#a86c45", "#ffd24d", "#f5f2ea"],
   "mini-langue": ["#f59bb0", "#e0708a"], "mini-nez": ["#9be38a", "#d8f7cf"],
   "mini-machoire": ["#fff3d2", "#a63d5e"], "mini-oeil": ["#c98cff", "#ff6a55"], "mini-main": ["#ffd24d", "#8b62ad"],
@@ -98,6 +107,7 @@ export class View {
   private roots = new Map<number, Actor>();
   /** Ennemis pris dans les racines de Papi Souche. */
   private rooted = new Set<number>();
+  private shelves: { actor: Actor; route: Route }[] = [];
   private props: Prop[] = [];
   /** Point que la caméra regarde de près, et avancement de 0 à 1. */
   private focusAt = new Vector3();
@@ -198,8 +208,40 @@ export class View {
     for (const { actor } of this.props) this.drop(actor);
     this.props = [];
     this.rooted.clear();
+    this.placeShelves(content.map);
     this.focusZoom = this.zoom = 0;
     this.coreHit = this.shake = 0;
+  }
+
+  /** Rayonnages : ils barrent les cases du tracé que personne n'emprunte. */
+  private placeShelves(map: Content["map"]) {
+    for (const { actor } of this.shelves) this.drop(actor);
+    this.shelves = [];
+    if (!map.detour) return;
+    const cells = ([0, 1] as const).map((route) => {
+      const path = pathOf(map, route);
+      return new Map(Array.from({ length: pathLength(path) + 1 }, (_, d) => pointAt(path, d)).map((p) => [`${p.x},${p.y}`, p]));
+    });
+    for (const route of [0, 1] as const)
+      for (const [key, { x, y, dx }] of cells[route]!) {
+        if (cells[1 - route]!.has(key)) continue;
+        const actor = this.actor("etagere");
+        actor.group.rotation.y = dx ? Math.PI / 2 : 0;
+        actor.group.position.copy(this.world(x, y, SUNK));
+        this.world3d.add(actor.group);
+        this.shelves.push({ actor, route });
+      }
+  }
+  /** Entre deux vagues, ils montrent déjà le chemin de la suivante. Ils attendent que le leur soit vide pour remonter. */
+  private moveShelves(state: GameState, dt: number) {
+    if (!this.shelves.length) return;
+    const open = routeOf(this.content.map, state.phase === "preparation" ? Math.min(state.wave + 1, this.content.waves.length) : state.wave);
+    const busy = new Set(state.enemies.map((e) => e.route));
+    for (const { actor, route } of this.shelves) {
+      const goal = route === open || busy.has(route) ? SUNK : ROAD_Y;
+      actor.group.position.y += (goal - actor.group.position.y) * Math.min(1, dt * 5);
+      actor.group.visible = actor.group.position.y > SUNK + 0.05;
+    }
   }
 
   private world(x: number, y: number, height = 0): Vector3 {
@@ -376,6 +418,18 @@ export class View {
           const style = WAVE_STYLES[this.keyOf(tower)];
           if (style) style(this.brush, p, radius, colors);
           else this.effects.ring(p.x, 0.05, p.z, radius, colors);
+        } else if (event.type === "lien") {
+          // De la tour au premier, puis de l'un à l'autre.
+          let from = p.clone().setY(PAD_Y + 0.7);
+          for (const id of event.targets) {
+            const foe = state.enemies.find((e) => e.id === id);
+            if (!foe || this.rays.length >= MAX_BEAMS) continue;
+            const at = enemyPosition(this.content, foe);
+            const to = this.world(at.x, at.y, isAloft(this.content, foe) ? 0.5 : 0.1);
+            this.rays.push({ from, to, age: 0, color: this.keyOf(tower) === "lierre-2" ? "#e08a3f" : "#7fc45a", width: 0.1 });
+            this.effects.burst(to.x, to.y, to.z, SHOTS[tower.type]!, 5, 1.2, 0.09);
+            from = to;
+          }
         } else if (event.type === "roulement") {
           const [radius, colors] = [rangeOf(this.content, state, tower), SHOTS[tower.type]!];
           for (const share of [1, 0.75, 0.5]) this.effects.ring(p.x, 0.05 + (1 - share) * 0.4, p.z, radius * share, colors, 0.4);
@@ -405,7 +459,7 @@ export class View {
       const target = state.enemies.find((e) => e.id === shot.targetId);
       if (!target || this.rays.length >= MAX_BEAMS) continue;
       const at = enemyPosition(this.content, target);
-      this.rays.push({ from: from.clone().setY(PAD_Y + 0.75), to: this.world(at.x, at.y, this.content.enemies[target.type]!.flying ? 0.5 : 0.1), age: 0, color: style.beam, width: style.width! });
+      this.rays.push({ from: from.clone().setY(PAD_Y + 0.75), to: this.world(at.x, at.y, isAloft(this.content, target) ? 0.5 : 0.1), age: 0, color: style.beam, width: style.width! });
     }
   }
   private drawBeams(dt: number) {
@@ -436,16 +490,17 @@ export class View {
     if (kind === "fige") {
       // Des racines jaillissent sous chaque ennemi au sol.
       for (const enemy of state.enemies.slice(0, 30)) {
-        if (this.content.enemies[enemy.type]!.flying) continue;
+        if (isAloft(this.content, enemy)) continue;
         const at = enemyPosition(this.content, enemy);
         const q = this.world(at.x, at.y, ROAD_Y);
         this.rooted.add(enemy.id);
         this.effects.burst(q.x, q.y, q.z, ["#8a6243", "#8fc25a"], 7, 1.6, 0.12);
       }
       // Une vague de racines court le long du chemin.
-      const length = pathLength(this.content.map.path);
+      const path = pathOf(this.content.map, routeOf(this.content.map, state.wave));
+      const length = pathLength(path);
       for (let d = 0.5; d < length; d += Math.max(1, length / 32)) {
-        const at = pointAt(this.content.map.path, d);
+        const at = pointAt(path, d);
         this.prop("racine", this.world(at.x, at.y, ROAD_Y), 1.1, 0, (d / length) * 0.5);
       }
     } else if (kind === "troupe") {
@@ -544,8 +599,8 @@ export class View {
       const actor = this.enemies.get(enemy.id)!;
       const old = before.get(enemy.id) ?? enemy;
       const dist = old.dist + (enemy.dist - old.dist) * alpha;
-      const at = enemyPosition(this.content, { dist, lane: enemy.lane });
-      const position = this.world(at.x, at.y, ROAD_Y + (this.content.enemies[enemy.type]!.flying ? FLY_HEIGHT + Math.sin(this.time * 3 + enemy.id) * 0.06 : 0));
+      const at = enemyPosition(this.content, { dist, lane: enemy.lane, route: enemy.route });
+      const position = this.world(at.x, at.y, ROAD_Y + (isAloft(this.content, enemy) ? FLY_HEIGHT + Math.sin(this.time * 3 + enemy.id) * 0.06 : 0));
       positions.set(enemy.id, position);
       if (enemy.hp < old.hp) actor.flash = 1;
       actor.flash = Math.max(0, actor.flash - dt * 7);
@@ -563,6 +618,7 @@ export class View {
       }
     }
     this.drawClouds(state, dt);
+    this.moveShelves(state, dt);
     this.bars.count = bar;
     this.bars.instanceMatrix.needsUpdate = true;
     this.bars.instanceColor!.needsUpdate = true;
@@ -619,7 +675,7 @@ export class View {
       const actor = this.allies.get(ally.id)!;
       const old = oldAllies.get(ally.id) ?? ally;
       const dist = Math.max(0, old.dist + (ally.dist - old.dist) * alpha);
-      const at = enemyPosition(this.content, { dist, lane: 0 });
+      const at = enemyPosition(this.content, { dist, lane: 0, route: ally.route });
       actor.group.position.copy(this.world(at.x, at.y, ROAD_Y + Math.abs(Math.sin(dist * 6)) * 0.25));
       actor.group.rotation.y = Math.atan2(-at.dx, -at.dy);
       if (ally.look !== "orpheline" && halo < MAX_HALOS) {
@@ -638,7 +694,7 @@ export class View {
       const way = tide.foe ? 1 : -1;
       CRESTS.forEach(([behind, size], i) => {
         const actor = this.tides.get(tide.id * CRESTS.length + i)!;
-        const at = pointAt(this.content.map.path, old.dist + (tide.dist - old.dist) * alpha - behind * way);
+        const at = pointAt(pathOf(this.content.map, tide.route), old.dist + (tide.dist - old.dist) * alpha - behind * way);
         actor.group.position.copy(this.world(at.x, at.y, ROAD_Y));
         actor.group.rotation.y = Math.atan2(at.dx * way, at.dy * way);
         actor.group.scale.set(1.25 * size, (1.5 + Math.sin(this.time * 18 + i) * 0.14) * size, 1.15 * size);
@@ -739,6 +795,15 @@ export class View {
       const wave = Math.sin(dist * 6) * 0.07;
       actor.group.scale.set(1 - wave, 1 + wave, 1 + lick * 0.35);
       actor.group.rotation.x = lick * 0.7;
+    } else if (kind === "oreille") {
+      // Elle se tend vers le bruit avant de le faire taire.
+      const listen = enemy.stunIn < 30 ? (30 - Math.max(0, enemy.stunIn)) / 30 : 0;
+      actor.group.scale.set(1 + listen * 0.14, 1 + listen * 0.1, 1);
+      actor.group.rotation.z = Math.sin(dist * 5) * 0.07 + Math.sin(this.time * 26) * listen * 0.04;
+      actor.group.rotation.x = Math.sin(actor.action * Math.PI) * 0.6;
+    } else if (kind === "marquepage" || kind === "signet") {
+      actor.group.rotation.x = 0.35;
+      actor.group.rotation.z = Math.sin(this.time * 9 + enemy.id) * 0.25;
     } else if (kind === "meme") {
       // Elle clopine d'un pied sur l'autre, et se penche pour claquer ses portes.
       actor.group.rotation.z = Math.sin(dist * 6) * 0.1;
@@ -764,7 +829,7 @@ export class View {
       actor.group.rotation.x = Math.sin(dist * 10 + enemy.id * 2) * 0.12;
     } else actor.group.rotation.z = Math.sin(dist * 9 + enemy.id) * 0.11;
     const boss = !!this.content.enemies[enemy.type]!.boss;
-    const tint = enemy.freezeTicks > 0 ? "#8fc4ff" : enemy.burnTicks > 0 ? (boss ? "#ffe0c8" : "#ffb38a") : enemy.markTicks > 0 ? (boss ? "#e6d0ff" : "#cf9dff") : enemy.slowTicks > 0 ? (boss ? "#d3efc0" : "#b4e37d") : "#ffffff";
+    const tint = enemy.freezeTicks > 0 ? "#8fc4ff" : enemy.bondTicks > 0 && enemy.burnTicks <= 0 ? (boss ? "#d3efc0" : "#8fd268") : enemy.burnTicks > 0 ? (boss ? "#ffe0c8" : "#ffb38a") : enemy.markTicks > 0 ? (boss ? "#e6d0ff" : "#cf9dff") : enemy.slowTicks > 0 ? (boss ? "#d3efc0" : "#b4e37d") : "#ffffff";
     for (const part of actor.parts) {
       part.material.emissive.set("#ffffff").multiplyScalar(actor.flash * 0.55);
       part.material.color.set(tint);

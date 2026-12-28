@@ -1,6 +1,7 @@
 import { nearestDistance, pathLength, pointAt } from "./path";
 import { RELIC } from "./relics";
 import { nextRandom } from "./rng";
+import { pathOf, routeOf, type Route } from "./route";
 import { natureMultiplier, POWER, waveIncome, type Nature } from "./rules";
 import type { AttackKind, Command, Content, Enemy, EnemyDef, GameState, PathIndex, PowerDef, Projectile, RelicId, TeamMember, Tower, TowerDef, TowerLevel } from "./types";
 
@@ -81,10 +82,12 @@ export const priceOf = (state: GameState, cost: number): number => (nextIsFree(s
 export const sellValue = (content: Content, tower: Tower): number => Math.floor(tower.invested * content.map.sellRatio);
 export const isOver = (state: GameState): boolean => state.phase === "victoire" || state.phase === "defaite";
 
-export function enemyPosition(content: Content, enemy: Pick<Enemy, "dist" | "lane">) {
-  const point = pointAt(content.map.path, enemy.dist);
+export function enemyPosition(content: Content, enemy: Pick<Enemy, "dist" | "lane"> & { route?: Route }) {
+  const point = pointAt(pathOf(content.map, enemy.route), enemy.dist);
   return { ...point, x: point.x + enemy.lane, y: point.y + enemy.lane };
 }
+/** Vrai tant que cet ennemi vole. Cloué au sol, il devient une cible comme les autres. */
+export const isAloft = (content: Content, enemy: Pick<Enemy, "type" | "pinTicks">): boolean => content.enemies[enemy.type]!.flying && enemy.pinTicks === 0;
 export function canPlace(content: Content, state: GameState, slot: number, type: string): boolean {
   const def = content.towers[type];
   return !!def && isGuardian(def) === (slot === content.map.pedestal) && state.team.some((member) => member.id === type) && !isOver(state) && slot in content.map.slots && !state.towers.some((t) => t.slot === slot)
@@ -187,7 +190,7 @@ function run(content: Content, state: GameState, command: Command) {
     const id = state.nextId++;
     state.gravats -= cost;
     state.purchases++;
-    state.towers.push({ id, type: command.tower, slot: command.slot, level: 0, path: 0, cooldown: 0, harvest: 0, stun: 0, target: "premier", invested: cost, strikes: 0, prey: 0, grip: 0 });
+    state.towers.push({ id, type: command.tower, slot: command.slot, level: 0, path: 0, cooldown: 0, harvest: 0, stun: 0, target: "premier", invested: cost, strikes: 0, prey: 0, grip: 0, noise: 0 });
     state.events.push({ type: "pose", tower: id });
     return;
   }
@@ -229,14 +232,14 @@ function launch(content: Content, state: GameState) {
   state.events.push({ type: "vague", wave: state.wave, bonus, income });
 }
 
-function addEnemy(content: Content, state: GameState, type: string, hpScale: number, dist: number) {
+function addEnemy(content: Content, state: GameState, type: string, hpScale: number, dist: number, route = routeOf(content.map, state.wave)) {
   const def = content.enemies[type]!;
   const hp = Math.round(def.hp * hpScale);
   state.enemies.push({
     id: state.nextId++, type, maxHp: hp, dist,
     hp: def.coreDamage > 1 && hasRelic(state, "dentier") ? Math.round(hp * (1 - RELIC.dentier)) : hp,
     lane: def.boss ? 0 : (random(state) - 0.5) * 0.44,
-    slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0, shieldTicks: 0, revived: false,
+    slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0, shieldTicks: 0, revived: false, route, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0,
     stunIn: def.boss ? ticks(def.boss.stunEvery) : 0,
     spitIn: def.spit ? ticks(def.spit.every) : 0,
     shieldIn: def.boss ? ticks(def.boss.shieldEvery) : 0,
@@ -262,6 +265,8 @@ function moveEnemies(content: Content, state: GameState) {
     if (enemy.immuneTicks > 0) enemy.immuneTicks--;
     if (enemy.markTicks > 0) enemy.markTicks--;
     else enemy.mark = 0;
+    if (enemy.bondTicks > 0) enemy.bondTicks--;
+    if (enemy.pinTicks > 0) enemy.pinTicks--;
     if (enemy.burnTicks > 0) {
       enemy.burnTicks--;
       enemy.hp -= enemy.burn * DT * (1 + enemy.mark) * (enemy.shieldTicks > 0 ? SHIELD : 1);
@@ -278,8 +283,8 @@ function moveEnemies(content: Content, state: GameState) {
       const { doors } = def.spit;
       if (doors) {
         const dist = end * doors[Math.floor(random(state) * doors.length)]!;
-        const { x, y } = pointAt(content.map.path, dist);
-        release(content, state, { dist }, def.spit);
+        const { x, y } = pointAt(pathOf(content.map, enemy.route), dist);
+        release(content, state, { dist, route: enemy.route }, def.spit);
         state.events.push({ type: "porte", x, y });
       } else release(content, state, enemy, def.spit);
     }
@@ -318,12 +323,13 @@ function runBoss(content: Content, state: GameState, enemy: Enemy) {
     const near = state.towers
       .map((tower) => ({ tower, d: distance2(from, slotPoint(content, tower)) }))
       .filter(({ tower, d }) => tower.stun === 0 && d <= boss.stunRange ** 2)
-      .sort((a, b) => (boss.prey === "forte" ? b.tower.invested - a.tower.invested : 0) || a.d - b.d)
+      .sort((a, b) => (boss.prey === "forte" ? b.tower.invested - a.tower.invested : boss.prey === "bruyante" ? b.tower.noise - a.tower.noise : 0) || a.d - b.d)
       .slice(0, boss.targets ?? 1);
     // Sans proie à portée, le boss garde son attaque prête.
     if (near.length) {
       for (const { tower } of near) {
         tower.stun = ticks(boss.stunTime);
+        tower.noise = 0;
         state.events.push({ type: "morsure", tower: tower.id });
       }
       enemy.stunIn = ticks(boss.stunEvery);
@@ -335,7 +341,7 @@ function runBoss(content: Content, state: GameState, enemy: Enemy) {
   }
   if (boss.tide && --enemy.tideIn <= 0) {
     enemy.tideIn = ticks(boss.tide.every);
-    state.tides.push({ id: state.nextId++, dist: 0, foe: true, hit: [], damage: 0, nature: "vif", push: 0, stunTime: boss.tide.stunTime, reach: boss.tide.reach });
+    state.tides.push({ id: state.nextId++, route: enemy.route, dist: 0, foe: true, hit: [], damage: 0, nature: "vif", push: 0, stunTime: boss.tide.stunTime, reach: boss.tide.reach });
     state.events.push({ type: "maree" });
   }
   if (enemy.shieldTicks > 0) enemy.shieldTicks--;
@@ -357,16 +363,16 @@ function unleash(content: Content, state: GameState) {
     state.frenzyTicks = ticks(power.time!);
   } else if (power.kind === "maree") {
     const damage = (levelOf(content, tower).damage ?? 0) * power.damage!;
-    state.tides.push({ id: state.nextId++, dist: pathLength(content.map.path), foe: false, hit: [], damage, nature: def.nature, push: power.push!, stunTime: 0, reach: 0 });
+    state.tides.push({ id: state.nextId++, route: routeOf(content.map, state.wave), dist: pathLength(content.map.path), foe: false, hit: [], damage, nature: def.nature, push: power.push!, stunTime: 0, reach: 0 });
   } else if (power.kind === "troupe") {
     const damage = (levelOf(content, tower).damage ?? 0) * power.damage!;
     // Ils partent en file du Noyau : le dernier est le plus près de lui.
     for (let i = 0; i < power.count!; i++)
-      state.allies.push({ id: state.nextId++, look: TROUPE[i % TROUPE.length]!, dist: pathLength(content.map.path) - (power.count! - 1 - i) * 0.55, hits: power.hits!, damage, nature: def.nature, hit: [] });
+      state.allies.push({ id: state.nextId++, look: TROUPE[i % TROUPE.length]!, route: routeOf(content.map, state.wave), dist: pathLength(content.map.path) - (power.count! - 1 - i) * 0.55, hits: power.hits!, damage, nature: def.nature, hit: [] });
   } else
     for (const enemy of state.enemies) {
       const foe = content.enemies[enemy.type]!;
-      if (enemy.hp <= 0 || foe.flying) continue;
+      if (enemy.hp <= 0 || isAloft(content, enemy)) continue;
       afflict(foe, enemy, { cost: 0, range: 0, cooldown: 0, mark: power.mark!, markTime: power.time!, ...(foe.boss && { slow: BOSS_SLOW, slowTime: power.time! }) });
       if (foe.boss) continue;
       enemy.freezeTicks = Math.max(enemy.freezeTicks, ticks(power.time! * (1 - foe.slowResist)));
@@ -380,7 +386,7 @@ function moveTides(content: Content, state: GameState) {
     const before = tide.dist;
     tide.dist += (tide.foe ? 1 : -1) * TIDE_SPEED * DT;
     if (tide.foe) {
-      const at = pointAt(content.map.path, tide.dist);
+      const at = pointAt(pathOf(content.map, tide.route), tide.dist);
       for (const tower of state.towers) {
         if (tide.hit.includes(tower.id) || distance2(at, slotPoint(content, tower)) > tide.reach ** 2) continue;
         tide.hit.push(tower.id);
@@ -404,9 +410,9 @@ function moveTides(content: Content, state: GameState) {
 }
 
 /** Fait apparaître des ennemis là où se trouve celui-ci. */
-function release(content: Content, state: GameState, from: Pick<Enemy, "dist">, { enemy, count }: { enemy: string; count: number }) {
+function release(content: Content, state: GameState, from: Pick<Enemy, "dist" | "route">, { enemy, count }: { enemy: string; count: number }) {
   const last = pathLength(content.map.path) - 0.1;
-  for (let i = 0; i < count; i++) addEnemy(content, state, enemy, content.waves[state.wave - 1]!.hp, Math.min(last, from.dist + i * 0.35));
+  for (let i = 0; i < count; i++) addEnemy(content, state, enemy, content.waves[state.wave - 1]!.hp, Math.min(last, from.dist + i * 0.35), from.route);
 }
 
 const slotPoint = (content: Content, tower: Tower) => {
@@ -418,7 +424,12 @@ const distance2 = (a: { x: number; y: number }, b: { x: number; y: number }) => 
 function hurt(content: Content, state: GameState, enemy: Enemy, damage: number, nature: Nature) {
   const def = content.enemies[enemy.type]!;
   const raw = damage * natureMultiplier(nature, def.nature) * (1 + enemy.mark) * (enemy.freezeTicks > 0 && hasRelic(state, "glacon") ? 1 + RELIC.glacon : 1);
-  enemy.hp -= Math.max(raw * ARMOR_FLOOR, raw - def.armor * enemy.maxHp) * (enemy.shieldTicks > 0 ? SHIELD : 1);
+  const dealt = Math.max(raw * ARMOR_FLOOR, raw - def.armor * enemy.maxHp) * (enemy.shieldTicks > 0 ? SHIELD : 1);
+  enemy.hp -= dealt;
+  // La liane transmet une part du coup. Une part transmise ne repart pas plus loin.
+  if (enemy.bondTicks > 0)
+    for (const mate of state.enemies)
+      if (mate !== enemy && mate.hp > 0 && mate.bondTicks > 0 && mate.bond === enemy.bond) mate.hp -= dealt * enemy.bondShare * (mate.shieldTicks > 0 ? SHIELD : 1);
   const { x, y } = enemyPosition(content, enemy);
   state.events.push({ type: "touche", x, y, enemy: enemy.type, gain: 0 });
 }
@@ -513,20 +524,22 @@ function runTowers(content: Content, state: GameState) {
     /** Une attaque part : le Métronome compte. */
     const strike = () => {
       tower.cooldown = ticks(level.cooldown);
+      tower.noise++;
       if (++tower.strikes % RELIC.metronome === 0 && hasRelic(state, "metronome")) damage *= 2;
     };
     const roll = level.beat ? (tower.strikes + 1) % level.beat === 0 : false;
     if (roll) damage *= level.beatPower!;
     if (attack === "invocation") {
-      const dist = nearestDistance(content.map.path, from);
-      if (!state.enemies.some((e) => e.dist < dist && !content.enemies[e.type]!.flying)) continue;
+      const route = routeOf(content.map, state.wave);
+      const dist = nearestDistance(pathOf(content.map, route), from);
+      if (!state.enemies.some((e) => e.dist < dist && !isAloft(content, e))) continue;
       strike();
-      state.allies.push({ id: state.nextId++, look: "orpheline", dist, hits: level.hits!, damage, nature: def.nature, hit: [] });
+      state.allies.push({ id: state.nextId++, look: "orpheline", route, dist, hits: level.hits!, damage, nature: def.nature, hit: [] });
       state.events.push({ type: "invocation", tower: tower.id });
       continue;
     }
     const inRange = state.enemies.filter((e) =>
-      e.hp > 0 && distance2(from, positions.get(e.id)!) <= (level.range * (1 + reach)) ** 2 && !(def.groundOnly && content.enemies[e.type]!.flying));
+      e.hp > 0 && distance2(from, positions.get(e.id)!) <= (level.range * (1 + reach)) ** 2 && !(def.groundOnly && isAloft(content, e)));
     if (!inRange.length) continue;
     strike();
     if (level.loot) {
@@ -551,6 +564,18 @@ function runTowers(content: Content, state: GameState) {
       state.events.push({ type: "tir", tower: tower.id });
       continue;
     }
+    if (attack === "lien") {
+      const caught = inRange.slice(0, level.link!);
+      const bond = state.nextId++;
+      for (const enemy of caught) Object.assign(enemy, { bond, bondTicks: ticks(level.linkTime!), bondShare: level.linkShare! });
+      // Le coup part une fois tout le monde attaché : il se transmet donc déjà.
+      for (const enemy of caught) {
+        hurt(content, state, enemy, damage, def.nature);
+        afflict(content.enemies[enemy.type]!, enemy, level);
+      }
+      state.events.push({ type: "lien", tower: tower.id, targets: caught.map((e) => e.id) });
+      continue;
+    }
     if (level.grip) {
       // Elle garde sa cible tant qu'elle est à portée, quel que soit le réglage de visée.
       const held = inRange.findIndex((e) => e.id === tower.prey);
@@ -572,8 +597,10 @@ function land(content: Content, state: GameState, shot: Projectile, target: Enem
     ? state.enemies.filter((e) => e.hp > 0 && distance2(center, enemyPosition(content, e)) <= splash ** 2)
     : [target];
   for (const enemy of victims) {
-    hurt(content, state, enemy, shot.damage, shot.nature);
-    afflict(content.enemies[enemy.type]!, enemy, shot.level);
+    const def = content.enemies[enemy.type]!;
+    hurt(content, state, enemy, shot.damage * (def.flying ? shot.level.skybane ?? 1 : 1), shot.nature);
+    if (def.flying && shot.level.pin) enemy.pinTicks = Math.max(enemy.pinTicks, ticks(shot.level.pin));
+    afflict(def, enemy, shot.level);
   }
   if (splash) state.events.push({ type: "explosion", x: center.x, y: center.y, radius: splash, from: shot.from });
 }
@@ -612,7 +639,7 @@ function moveClouds(content: Content, state: GameState) {
   if (!state.clouds.length) return;
   for (const enemy of state.enemies) {
     const def = content.enemies[enemy.type]!;
-    if (enemy.hp <= 0 || def.flying) continue;
+    if (enemy.hp <= 0 || isAloft(content, enemy)) continue;
     const at = enemyPosition(content, enemy);
     for (const cloud of state.clouds) {
       if (distance2(at, cloud) > cloud.radius ** 2) continue;
@@ -628,7 +655,9 @@ function moveAllies(content: Content, state: GameState) {
     ally.dist -= ALLY_SPEED * DT;
     for (const enemy of state.enemies) {
       if (ally.hits <= 0) break;
-      if (enemy.hp <= 0 || content.enemies[enemy.type]!.flying || ally.hit.includes(enemy.id) || Math.abs(enemy.dist - ally.dist) > ALLY_REACH) continue;
+      if (enemy.hp <= 0 || isAloft(content, enemy) || ally.hit.includes(enemy.id) || Math.abs(enemy.dist - ally.dist) > ALLY_REACH) continue;
+      // Sur un autre tracé, on ne se croise que là où les deux chemins se rejoignent.
+      if (enemy.route !== ally.route && distance2(pointAt(pathOf(content.map, enemy.route), enemy.dist), pointAt(pathOf(content.map, ally.route), ally.dist)) > 0.5) continue;
       hurt(content, state, enemy, ally.damage, ally.nature);
       ally.hit.push(enemy.id);
       ally.hits--;

@@ -40,6 +40,11 @@ L'évolution débloque la seconde branche d'améliorations (voir `regles.md`). L
 | Cocotte-minute | Bibelots | Brut | Sous pression : vapeur tout autour | Autocuiseur : vapeur qui brûle |
 | Ourson recousu | Bibelots | Brut | Câlin serré : fige un ennemi | Ours de foire : fige la zone |
 | Boule à neige | Bibelots | Brut | Flocons : ralentit loin | Grande tempête : ralentit et blesse |
+| Encyclopédie | Bibelots | Brut | Tome premier : fragilise | Grand dictionnaire : écrase et fragilise la zone |
+| Marque-page | Bibelots | Brut | Page cornée : ricoche loin | Signet royal : deux rubans à la fois |
+| Petite Oreille | Morceaux | Poli | Oreille attentive : dégâts des voisines | Grand pavillon : aussi leur portée |
+| Barbe-Lierre | Sylvemousse | Gravé | Lierre grimpant : attache, les coups se partagent | Barbe millénaire : attache plus et ralentit |
+| Voilette | Abyssaires | Poli | Robe d'orage : cloue les volants au sol | Grand voile : trois éclairs |
 | Petite Langue | Morceaux | Taillé | Fine bouche : englue et fragilise | Grande lampée : toute la zone |
 | Petit Nez | Morceaux | Poli | Atchoum : repousse | Grand rhume : repousse et fragilise |
 | Petite Mâchoire | Morceaux | Taillé | Croqueuse : morsure énorme | Gueule béante : avale et fige |
@@ -78,5 +83,6 @@ Les rangs affichés sur les planches de `references/` datent d'avant cette éche
 | 3. La Mer sans fond | Bocaux blindés, bottes pleines de chaussettes, Aquarium, Cuissarde | La Main : assomme les tours, vole des Gravats, sème des bottes |
 | 4. Les Cuisines du volcan | Grille-pain ignifugés, cocottes sous pression, Carbonisateur, Autocuiseur | La Langue : lèche deux tours et se soigne |
 | 5. La Foire gelée | Oursons qui se relèvent, boules à neige, Ours de foire, Grande tempête | Le Nez : son éternuement assomme quatre tours |
+| 6. La Bibliothèque qui chuchote | Encyclopédies blindées, marque-pages volants, Grand dictionnaire, Signet royal | L'Oreille : fait taire les deux tours les plus actives |
 
 Chaque boss est un morceau de Gloutombre. Le boss final du jeu sera Gloutombre lui-même, une fois ses morceaux vaincus.

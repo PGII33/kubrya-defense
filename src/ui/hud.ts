@@ -1,5 +1,6 @@
 import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, earlyBonus, guardianOf, isGuardian, isOver, levelOf, levelsOf, linkedTo, nextIsFree, powerCost, priceOf, sellValue, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
 import { CATALOG } from "../content";
+import { turnsAt } from "../core/route";
 import { waveIncome } from "../core/rules";
 import { AURA, powerText, statsOf } from "./labels";
 import type { Command, Content, GameState, PathIndex, TargetMode, Tower, TowerLevel } from "../core/types";
@@ -219,7 +220,7 @@ export class Hud {
     }).join("");
     const income = waveIncome(this.state.wave + 1);
     const special = CATALOG.specials.find((s) => s.id === next.special);
-    return `<div><h2>Vague ${this.state.wave + 1}${special ? ` <b class="special" style="--c:${special.color}">${special.name}</b>` : ""}${income ? ` <small>+${income} Gravats</small>` : ""}</h2>${special ? `<p class="warn">${special.text}</p>` : ""}<div class="foes${special ? " tight" : ""}">${foes}</div></div>
+    return `<div><h2>Vague ${this.state.wave + 1}${special ? ` <b class="special" style="--c:${special.color}">${special.name}</b>` : ""}${income ? ` <small>+${income} Gravats</small>` : ""}</h2>${turnsAt(this.content.map, this.state.wave + 1) ? '<p class="warn turn">Les rayonnages bougent : autre chemin !</p>' : ""}${special ? `<p class="warn">${special.text}</p>` : ""}<div class="foes${special || turnsAt(this.content.map, this.state.wave + 1) ? " tight" : ""}">${foes}</div></div>
       <div class="launch"><button class="btn go" data-do="launch">Lancer la vague<small></small></button>
       <button class="btn auto" data-do="auto" aria-pressed="false" aria-label="Vagues automatiques">Auto<i></i></button></div>`;
   }

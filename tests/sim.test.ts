@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG, contentOf } from "../src/content";
 import { applyCommands, auraOn, createGame, earlyBonus, enemyPosition, linkedTo, powerCost, powerOf, rangeOf, step, TICKS_PER_SECOND } from "../src/core/sim";
+import { pathOf, routeOf, turnsAt } from "../src/core/route";
 import { RARITIES, waveIncome } from "../src/core/rules";
 import type { Command, Enemy, GameState } from "../src/core/types";
 import { decide, PLANS } from "./bot";
@@ -16,7 +17,7 @@ const advance = (state: GameState, seconds: number) => {
 const poser = (slot: number, tower: string): Command => ({ type: "poser", slot, tower });
 const enemy = (id: number, type: string, dist: number, hp = 1000): Enemy => ({
   id, type, dist, hp, maxHp: 1000, lane: 0, slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0,
-  stunIn: 60, spitIn: 9999, shieldIn: 9999, shieldTicks: 0, tideIn: 9999, revived: false,
+  stunIn: 60, spitIn: 9999, shieldIn: 9999, shieldTicks: 0, tideIn: 9999, revived: false, route: 0, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0,
 });
 /** Une vague en cours avec ces ennemis, et une tour au niveau et sur la branche voulus à la dalle 2, près du début du chemin. */
 const duel = (type: string, level: number, path: 0 | 1, enemies: Enemy[]): GameState => {
@@ -307,6 +308,67 @@ describe("effets des nouveaux personnages", () => {
       }
     }
     expect(kinds.slice(0, 8)).toEqual(["onde", "onde", "onde", "roulement", "onde", "onde", "onde", "roulement"]);
+  });
+});
+
+describe("chemin changeant", () => {
+  const library = contentOf("6-1");
+  const start = createGame(library, [{ id: "pip", evolved: false }], 3);
+  it("change toutes les trois vagues, et le dit une vague avant", () => {
+    expect([1, 3, 4, 6, 7].map((wave) => routeOf(library.map, wave))).toEqual([0, 0, 1, 1, 0]);
+    expect([1, 3, 4, 7].map((wave) => turnsAt(library.map, wave))).toEqual([false, false, true, true]);
+    expect(routeOf(CONTENT.map, 9)).toBe(0);
+  });
+  it("chaque ennemi garde le chemin de sa vague jusqu'au bout", () => {
+    let state: GameState = { ...start, wave: 3, phase: "vague", enemies: [{ ...enemy(1, "theiere", 3), route: 0 }], nextId: 9 };
+    state = step(library, state, [{ type: "lancerVague" }]);
+    for (let i = 0; i < 90; i++) state = step(library, state);
+    expect(state.enemies.map((e) => e.route)).toEqual([0, ...Array(state.enemies.length - 1).fill(1)]);
+    const at = (route: 0 | 1) => enemyPosition(library, { dist: 5, lane: 0, route }).y;
+    expect(at(0)).toBeLessThan(at(1));
+    expect(pathOf(library.map, 1)).toBe(library.map.detour!.path);
+  });
+  it("ce qui sort d'un ennemi suit le même chemin que lui", () => {
+    const state = step(library, { ...start, wave: 1, phase: "vague", enemies: [{ ...enemy(1, "encyclopedie", 6, 0), route: 1 }], nextId: 9 });
+    expect(state.enemies.map((e) => [e.type, e.route])).toEqual([["marquepage", 1], ["marquepage", 1]]);
+  });
+  it("un allié ne frappe pas un ennemi de l'autre chemin", () => {
+    const ally = { id: 5, look: "theiere", dist: 6, hits: 3, damage: 10, nature: "vif" as const, hit: [] };
+    const hit = (route: 0 | 1, dist: number) => step(library, { ...start, wave: 1, phase: "vague", allies: [{ ...ally, dist, route }], enemies: [{ ...enemy(1, "theiere", dist), route: 0 }], nextId: 9 }).enemies[0]!.hp < 1000;
+    expect([hit(0, 6), hit(1, 6), hit(1, 1)]).toEqual([true, false, true]);
+  });
+});
+
+describe("la Bibliothèque", () => {
+  const far = (id: number, type: string, dist = 1): Enemy => ({ ...enemy(id, type, dist, 1e6), maxHp: 1e6 });
+  it("Barbe-Lierre attache des ennemis : un coup sur l'un blesse les autres, une seule fois", () => {
+    const tied = (id: number, dist: number) => ({ ...far(id, "theiere", dist), bond: 7, bondTicks: 90, bondShare: 0.25 });
+    const start: GameState = { ...duel("pip", 0, 0, [tied(1, 1), tied(2, 15), far(3, "theiere", 15)]) };
+    const after = advance(start, 0.7);
+    const [hit, mate, free] = after.enemies.map((e) => 1e6 - e.hp);
+    expect(hit).toBeGreaterThan(0);
+    expect(mate).toBeCloseTo(hit! * 0.25);
+    expect(free).toBe(0);
+  });
+  it("Barbe-Lierre n'attache que ce qu'il peut tenir", () => {
+    const state = step(CONTENT, duel("lierre", 0, 0, [1, 2, 3, 4].map((id) => far(id, "theiere"))));
+    expect(state.enemies.filter((e) => e.bondTicks > 0)).toHaveLength(3);
+    expect(state.events.find((e) => e.type === "lien")).toMatchObject({ targets: [1, 2, 3] });
+  });
+  it("Voilette frappe plus fort en l'air et cloue au sol, où les ondes touchent enfin", () => {
+    const shot = (type: string) => 1e6 - advance(duel("voilette", 0, 0, [far(1, type)]), 0.6).enemies[0]!.hp;
+    // Un parapluie est Vif, une boule aussi : seule la hauteur change.
+    expect(shot("parapluie") / shot("boule")).toBeCloseTo(CATALOG.towers.voilette!.base[0]!.skybane!);
+    const pinned = { ...far(1, "parapluie"), pinTicks: 60 };
+    expect(step(CONTENT, duel("mousso", 0, 0, [pinned])).enemies[0]!.hp).toBeLessThan(1e6);
+    expect(step(CONTENT, duel("mousso", 0, 0, [far(1, "parapluie")])).enemies[0]!.hp).toBe(1e6);
+  });
+  it("l'Oreille fait taire les tours les plus bruyantes, puis les oublie", () => {
+    let state = applyCommands(CONTENT, { ...rich(), phase: "vague", wave: 15, enemies: [{ ...enemy(1, "oreille", 3), stunIn: 1 }], nextId: 50 }, [poser(0, "pip"), poser(1, "pip"), poser(2, "pip")]);
+    state = { ...state, towers: state.towers.map((t, i) => ({ ...t, noise: [5, 40, 12][i]! })) };
+    const after = step(CONTENT, state);
+    expect(after.towers.map((t) => t.stun > 0)).toEqual([false, true, true]);
+    expect(after.towers[1]!.noise).toBe(0);
   });
 });
 

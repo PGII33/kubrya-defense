@@ -35,6 +35,9 @@ export const SHOT_STYLES: Record<string, ShotStyle> = {
   grillepain: { size: [0.26, 0.07, 0.24], spin: true, lob: 0.7 }, "grillepain-2": { size: [0.3, 0.09, 0.28], spin: true, lob: 0.9, color: "#3a2a2c", trail: FIRE, rate: 36 },
   "mini-langue": { beam: "#f59bb0", width: 0.16 },
   ourson: { size: [0.16, 0.16, 0.16], spin: true, lob: 0.4, trail: ["#ff9db0"], rate: 14 },
+  encyclopedie: { size: [0.3, 0.12, 0.24], spin: true, lob: 0.9 }, "encyclopedie-2": { size: [0.42, 0.16, 0.34], spin: true, lob: 1.2, color: "#2f4d78", trail: ["#fff3d2"], rate: 18 },
+  marquepage: { size: [0.1, 0.03, 0.34], trail: ["#59b3bf"], rate: 14 }, "marquepage-2": { size: [0.12, 0.03, 0.42], color: "#c43c5e", trail: ["#ffd24d", "#e24d6b"], rate: 24 },
+  voilette: { size: [0.09, 0.09, 0.4], color: "#ffd6f0", trail: ["#7ffbe6", "#ffffff"], rate: 34 }, "voilette-2": { size: [0.11, 0.11, 0.5], color: "#a9d0ff", trail: ["#ffd24d", "#ffffff"], rate: 34 },
   bernique: { size: [0.16, 0.16, 0.16], spin: true }, "bernique-2": { size: [0.26, 0.26, 0.26], spin: true, color: "#ffd24d", trail: ["#ff8268", "#c98cff"], rate: 24 },
   scaphandre: { size: [0.34, 0.34, 0.2], spin: true, lob: 1.2, color: "#5f6b7c", trail: WATER, rate: 26 },
 };
@@ -86,5 +89,6 @@ export const BLAST_STYLES: Record<string, Mark> = {
   bocal: ({ effects }, p) => effects.burst(p.x, 0.2, p.z, WATER, 16, 2.2, 0.11),
   "mini-main": ({ effects }, p) => effects.burst(p.x, 0.1, p.z, ["#de6a63", "#ffd24d"], 14, 2.6, 0.12),
   minuit: ({ prop }, p) => prop("horloge", p.clone().setY(-0.1), 0.9, 0, 0),
+  encyclopedie: ({ effects }, p) => effects.burst(p.x, 0.15, p.z, ["#fff3d2", "#e0cfa2", "#2f4d78"], 16, 2, 0.12),
   grillepain: ({ effects }, p) => effects.burst(p.x, 0.2, p.z, ["#3a2a2c", ...FIRE], 18, 2.2, 0.12),
 };

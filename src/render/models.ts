@@ -447,6 +447,57 @@ const ARMOIRE: VoxelBox[] = [
   [-8, -8, 12, 17, -4, 4, "#7a57ad"], [8, 8, 12, 17, -4, 4, "#7a57ad"], [-8, -8, 10, 11, -2, 2, "#ffd24d"], [8, 8, 10, 11, -2, 2, "#ffd24d"],
   [0, 1, 2, 5, 5, 6, "#f5f2ea"], [0, 1, 1, 2, 7, 7, "#ec5b4c"],
 ];
+/** Un gros livre debout, qui marche sur ses coins. */
+const ENCYCLOPEDIE: VoxelBox[] = [
+  [-4, -2, 0, 1, 0, 2, "#5a3a26"], [2, 4, 0, 1, 0, 2, "#5a3a26"],
+  [-6, 6, 2, 16, -3, -3, "#8a3b34"], [-6, 6, 2, 16, 3, 3, "#a8483f"], [-6, -6, 2, 16, -3, 3, "#702c28"], [-5, 5, 3, 15, -2, 2, "#fff3d2"], [6, 6, 4, 14, -1, -1, "#e0cfa2"], [6, 6, 4, 14, 1, 1, "#e0cfa2"],
+  [-6, 6, 4, 4, 4, 4, "#e6bf52"], [-6, 6, 14, 14, 4, 4, "#e6bf52"], [-6, -5, 15, 16, 4, 4, "#e6bf52"], [5, 6, 15, 16, 4, 4, "#e6bf52"], [-6, -5, 2, 3, 4, 4, "#e6bf52"], [5, 6, 2, 3, 4, 4, "#e6bf52"],
+  [-3, -2, 9, 11, 4, 4, "#fff6df"], [2, 3, 9, 11, 4, 4, "#fff6df"], [-2, -2, 9, 10, 5, 5, "#29213c"], [2, 2, 9, 10, 5, 5, "#29213c"], [-4, -2, 12, 12, 4, 4, "#29213c"], [2, 4, 12, 12, 4, 4, "#29213c"], [-1, 2, 6, 6, 4, 4, "#29213c"],
+  [3, 3, 0, 3, -1, -1, "#c43c5e"],
+];
+/** Un ruban qui file, avec son pompon. */
+const MARQUEPAGE: VoxelBox[] = [
+  [-3, 3, 5, 14, 0, 1, "#3f8f9c"], [-3, 3, 14, 15, 0, 1, "#59b3bf"], [-3, 3, 7, 7, 2, 2, "#ffd24d"], [-3, 3, 13, 13, 2, 2, "#ffd24d"],
+  [-3, -2, 3, 4, 0, 1, "#3f8f9c"], [2, 3, 3, 4, 0, 1, "#3f8f9c"], [-3, -3, 1, 2, 0, 0, "#59b3bf"], [3, 3, 1, 2, 0, 0, "#59b3bf"],
+  [-2, -1, 10, 11, 2, 2, "#ffffff"], [1, 2, 10, 11, 2, 2, "#ffffff"], [-1, -1, 10, 11, 3, 3, "#29213c"], [2, 2, 10, 11, 3, 3, "#29213c"], [0, 0, 9, 9, 2, 2, "#c43c5e"],
+  [0, 0, 16, 18, 0, 0, "#ffd24d"], ...ball(0, 20, 0, 1.9, 1.7, 1.9, "#e24d6b"),
+  // Des ailes de papier.
+  [-7, -4, 9, 12, 0, 0, "#fff6df"], [4, 7, 9, 12, 0, 0, "#fff6df"], [-8, -7, 11, 14, 0, 0, "#f1e4c4"], [7, 8, 11, 14, 0, 0, "#f1e4c4"],
+];
+/** Une oreille plantée sur le sol. */
+const ear = (skin: string, light: string, dark: string, ring: string): VoxelBox[] => [
+  [-3, -1, 0, 1, 0, 2, dark], [1, 3, 0, 1, 0, 2, dark],
+  ...ball(0, 5, 0, 4, 4, 2.6, skin), ...ball(0.5, 11, 0, 6.6, 7, 2.6, skin), ...ball(0.5, 11, 2, 5, 5.4, 1.4, light), ...ball(0.5, 11, 3, 3.6, 4, 1, dark),
+  [-1, 3, 12, 13, 3, 4, skin], [2, 3, 9, 12, 3, 4, skin], [0, 1, 9, 9, 3, 4, skin],
+  // Un gros œil blasé dans le lobe, et une boucle.
+  [-2, -1, 5, 6, 3, 3, "#fff6df"], [1, 2, 5, 6, 3, 3, "#fff6df"], [-1, -1, 5, 5, 4, 4, "#29213c"], [2, 2, 5, 5, 4, 4, "#29213c"],
+  [-5, -4, 3, 4, 0, 1, ring], [-6, -6, 1, 3, 0, 1, ring], [-5, -4, 0, 0, 0, 1, ring], [-3, -3, 1, 2, 0, 1, ring],
+];
+const PETITE_OREILLE = ear("#8b62ad", "#b48fd0", "#4a2f63", "#ffd24d");
+/** Un vieux lierre barbu, appuyé sur son bâton. */
+const LIERRE: VoxelBox[] = [
+  [-3, -2, 0, 2, -1, 2, "#6b4a32"], [2, 3, 0, 2, -1, 2, "#6b4a32"],
+  ...[2, 3, 4, 5, 6, 7, 8, 9].map((y): VoxelBox => [-5 + (y >> 2), 5 - (y >> 2), y, y, -3, 3, y % 3 ? "#3f7f46" : "#4f9653"]),
+  [-3, 3, 10, 15, -3, 3, "#c49a6c"], [-2, -2, 13, 14, 4, 4, "#29213c"], [2, 2, 13, 14, 4, 4, "#29213c"], [-1, 1, 12, 12, 4, 5, "#a87b50"],
+  // La barbe descend jusqu'aux pieds, avec quelques fleurs.
+  [-3, 3, 9, 11, 4, 5, "#7fc45a"], [-3, 3, 5, 8, 4, 5, "#6bb04b"], [-2, 2, 2, 4, 4, 5, "#7fc45a"], [-1, 1, 1, 1, 4, 5, "#8fd268"], [-3, -2, 15, 15, 4, 4, "#8fd268"], [2, 3, 15, 15, 4, 4, "#8fd268"],
+  [-2, -2, 7, 7, 6, 6, "#fff6df"], [1, 1, 4, 4, 6, 6, "#ffd24d"], [2, 2, 9, 9, 6, 6, "#ff9db0"],
+  ...ball(0, 17, 0, 5.4, 2.6, 4.8, "#4f9653").filter(([, , y]) => y >= 16), [-6, -5, 14, 17, -1, 1, "#6bb04b"], [5, 6, 13, 17, -1, 1, "#6bb04b"], [3, 4, 19, 20, 0, 1, "#8fd268"], [-3, -3, 19, 19, 1, 1, "#ff9db0"],
+  [-7, -6, 6, 9, 0, 2, "#3f7f46"], [6, 7, 6, 9, 0, 4, "#3f7f46"], [7, 7, 0, 18, 5, 5, "#6b4a32"], [6, 6, 11, 14, 5, 5, "#7fc45a"], [8, 8, 15, 18, 5, 5, "#7fc45a"], [6, 8, 19, 19, 5, 5, "#8a6243"],
+];
+/** Une méduse à voilette, tout en suspension. */
+const VOILETTE: VoxelBox[] = [
+  ...ball(0, 13, 0, 6.6, 5.6, 6, "#f0a8d8").filter(([, , y]) => y >= 12), ...ball(0, 13, 0, 4.4, 3.6, 4, "#ffd6f0").filter(([, , y]) => y >= 12),
+  [-6, 6, 11, 11, -5, 5, "#d97fc0"], [-7, -7, 11, 11, -3, 3, "#ffd6f0"], [7, 7, 11, 11, -3, 3, "#ffd6f0"], [-4, 4, 11, 11, 6, 6, "#ffd6f0"],
+  [-3, -2, 13, 14, 6, 6, "#29213c"], [2, 3, 13, 14, 6, 6, "#29213c"], [-1, 1, 12, 12, 6, 6, "#c43c5e"], [-3, -3, 14, 14, 7, 7, "#ffffff"], [3, 3, 14, 14, 7, 7, "#ffffff"],
+  ...[[-4, 3], [4, 3], [0, 4], [-4, -3], [4, -3], [0, -3]].flatMap(([x, z], i): VoxelBox[] => [[x!, x!, 6, 10, z!, z!, "#d97fc0"], [x! + (i % 2 ? 1 : -1), x! + (i % 2 ? 1 : -1), 3, 6, z!, z!, "#f0a8d8"], [x!, x!, 1, 2, z!, z!, i % 2 ? "#7ffbe6" : "#ffd6f0"]]),
+  [-3, 3, 19, 19, -2, 2, "#4a2f66"], [-2, 2, 20, 21, -1, 1, "#4a2f66"], [3, 4, 20, 22, 0, 0, "#7ffbe6"],
+];
+/** Un rayonnage qui barre le chemin. */
+const ETAGERE: VoxelBox[] = [
+  [-8, 8, 0, 1, -4, 4, "#5a3a26"], [-8, -7, 2, 13, -4, 4, "#6b4630"], [7, 8, 2, 13, -4, 4, "#6b4630"], [-8, 8, 14, 15, -4, 4, "#7d5439"], [-6, 6, 7, 7, -4, 4, "#6b4630"],
+  ...["#a8483f", "#3f7a68", "#e6bf52", "#4f78c4", "#7a57ad", "#c9a86a"].flatMap((color, i): VoxelBox[] => [[-6 + i * 2, -5 + i * 2, 2, 4 + (i * 5) % 3, -3, 3, color], [6 - i * 2 - 1, 6 - i * 2, 8, 10 + (i * 7) % 4, -3, 3, color]]),
+];
 /** Porte dressée au milieu du chemin. */
 const PORTE: VoxelBox[] = [[-6, -5, 0, 17, -1, 1, "#6b4029"], [5, 6, 0, 17, -1, 1, "#6b4029"], [-6, 6, 18, 19, -1, 1, "#a86c45"], [-4, 4, 0, 17, -1, -1, "#1f1720"], [-10, -7, 1, 16, 1, 1, "#a86c45"], [-9, -8, 8, 9, 2, 2, "#ffd24d"], [7, 10, 1, 16, 1, 1, "#a86c45"], [8, 9, 8, 9, 2, 2, "#ffd24d"]];
 const VAGUE: VoxelBox[] = [
@@ -484,6 +535,33 @@ const RELIQUES: Record<string, VoxelBox[]> = {
   pansement: [...[-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6].map((i): VoxelBox => [i - 1, i + 1, i + 6, i + 8, 0, 1, Math.abs(i) < 3 ? "#f7ddb8" : "#e8b48c"]), [-1, -1, 7, 7, 2, 2, "#b9783a"], [1, 1, 7, 7, 2, 2, "#b9783a"], [0, 0, 8, 8, 2, 2, "#b9783a"], [0, 0, 6, 6, 2, 2, "#b9783a"]],
 };
 
+const OREILLE: VoxelBox[] = [
+  ...double(ear("#563873", "#8b62ad", "#33204a", "#ffd24d")),
+  // Des poils raides et un cornet planté dans le haut.
+  [-10, -9, 28, 33, 0, 1, "#291a3a"], [-4, -3, 35, 40, 0, 1, "#291a3a"], [4, 5, 36, 42, 0, 1, "#291a3a"], [12, 13, 30, 35, 0, 1, "#291a3a"],
+  ...ball(13, 14, 6, 3.4, 3.4, 3, "#d9a441"), ...ball(13, 14, 9, 5, 5, 1.4, "#efbf46"), ...ball(13, 14, 10, 3.6, 3.6, 1, "#29213c"),
+];
+const ENCYCLOPEDIE_2 = evolved(ENCYCLOPEDIE, { "#8a3b34": "#233a5c", "#a8483f": "#2f4d78", "#702c28": "#1a2b45", "#e6bf52": "#d5d9e2" }, [
+  // Un monocle, une toque, et des onglets de couleur.
+  [1, 1, 8, 12, 5, 5, "#ffd24d"], [4, 4, 8, 12, 5, 5, "#ffd24d"], [1, 4, 8, 8, 5, 5, "#ffd24d"], [1, 4, 12, 12, 5, 5, "#ffd24d"], [-7, 7, 17, 17, -5, 5, "#29213c"], [-4, 4, 18, 19, -3, 3, "#29213c"], [6, 6, 13, 16, 5, 5, "#ffd24d"],
+  [7, 8, 12, 13, 0, 0, "#e24d6b"], [7, 8, 9, 10, 0, 0, "#7ed957"], [7, 8, 6, 7, 0, 0, "#5fb4ff"],
+]);
+const MARQUEPAGE_2 = evolved(MARQUEPAGE, { "#3f8f9c": "#a3304f", "#59b3bf": "#c43c5e", "#e24d6b": "#ffd24d", "#fff6df": "#ffe58a" }, [
+  [-3, 3, 16, 16, 0, 2, "#ffd24d"], [-3, -3, 17, 18, 1, 1, "#ffd24d"], [0, 0, 17, 19, 1, 1, "#ffd24d"], [3, 3, 17, 18, 1, 1, "#ffd24d"], [0, 0, 17, 17, 2, 2, "#7ffbe6"],
+  [-9, -8, 13, 17, 0, 0, "#ffe58a"], [8, 9, 13, 17, 0, 0, "#ffe58a"],
+]);
+const PETITE_OREILLE_2 = evolved(PETITE_OREILLE, { "#8b62ad": "#2f8f86", "#b48fd0": "#7ffbe6", "#4a2f63": "#1d4a52" }, [
+  // Un casque.
+  [-7, -6, 8, 13, -1, 3, "#c43c5e"], [7, 8, 8, 13, -1, 3, "#c43c5e"], [-6, -5, 14, 17, 0, 1, "#33283a"], [6, 7, 14, 17, 0, 1, "#33283a"], [-4, 5, 18, 19, 0, 1, "#33283a"],
+]);
+const LIERRE_2 = evolved(LIERRE, { "#3f7f46": "#7a3b2c", "#4f9653": "#b5563a", "#7fc45a": "#e08a3f", "#6bb04b": "#d0702f", "#8fd268": "#ffd24d" }, [
+  // Une ramure et une chouette.
+  [-5, -5, 18, 22, 0, 0, "#6b4a32"], [-7, -6, 21, 21, 0, 0, "#6b4a32"], [-7, -7, 22, 24, 0, 0, "#6b4a32"], [5, 5, 18, 21, 0, 0, "#6b4a32"], [6, 7, 21, 21, 0, 0, "#6b4a32"], [7, 7, 22, 23, 0, 0, "#6b4a32"],
+  [-1, 1, 20, 23, -1, 1, "#d5d9e2"], [-1, -1, 22, 22, 2, 2, "#29213c"], [1, 1, 22, 22, 2, 2, "#29213c"], [0, 0, 21, 21, 2, 2, "#ffd24d"],
+]);
+const VOILETTE_2 = evolved(VOILETTE, { "#f0a8d8": "#4f6fd0", "#ffd6f0": "#a9d0ff", "#d97fc0": "#33478f", "#4a2f66": "#ffd24d" }, [
+  [-8, -8, 14, 17, 0, 0, "#ffd24d"], [-9, -9, 17, 19, 0, 0, "#fff3d2"], [8, 8, 14, 17, 0, 0, "#ffd24d"], [9, 9, 17, 19, 0, 0, "#fff3d2"],
+]);
 const SPORETTE_2 = evolved(SPORETTE, { "#efb64a": "#5b3a8f", "#d99a3f": "#45296f", "#fff6df": "#7ffbe6", "#c98a5a": "#7ffbe6", "#b9783a": "#33205a", "#c8e08a": "#7ffbe6", "#e4f2b0": "#c9b8ff" }, [
   // Ses petites sœurs, en rond autour d'elle.
   ...[[-7, 4], [7, 4], [-7, -4], [7, -4], [0, -7]].flatMap(([x, z]): VoxelBox[] => [[x!, x!, 0, 2, z!, z!, "#f4e4c1"], [x! - 1, x! + 1, 3, 3, z! - 1, z! + 1, "#7a57ad"], [x!, x!, 4, 4, z!, z!, "#7ffbe6"]]),
@@ -502,6 +580,8 @@ const SIZES: [string, VoxelBox[], VoxelBox[], number][] = [
   ["coucou", COUCOU, COUCOU_2, 0.052], ["maestro", MAESTRO, MAESTRO_2, 0.052], ["minuit", MINUIT, MINUIT_2, 0.05], ["nilo", NILO, NILO_2, 0.054],
   ["bocal", BOCAL, BOCAL_2, 0.05], ["botte", BOTTE, BOTTE_2, 0.05], ["loupiote", LOUPIOTE, LOUPIOTE_2, 0.052], ["ronce", RONCE, RONCE_2, 0.05], ["cigale", CIGALE, CIGALE_2, 0.05],
   ["sporette", SPORETTE, SPORETTE_2, 0.05], ["bernique", BERNIQUE, BERNIQUE_2, 0.054], ["tam", TAM, TAM_2, 0.05],
+  ["encyclopedie", ENCYCLOPEDIE, ENCYCLOPEDIE_2, 0.05], ["marquepage", MARQUEPAGE, MARQUEPAGE_2, 0.048], ["mini-oreille", PETITE_OREILLE, PETITE_OREILLE_2, 0.054],
+  ["lierre", LIERRE, LIERRE_2, 0.05], ["voilette", VOILETTE, VOILETTE_2, 0.05],
   ["grillepain", GRILLEPAIN, GRILLEPAIN_2, 0.052], ["cocotte", COCOTTE, COCOTTE_2, 0.05], ["ourson", OURSON, OURSON_2, 0.05], ["boule", BOULE, BOULE_2, 0.052],
   ["mini-langue", PETITE_LANGUE, PETITE_LANGUE_2, 0.054], ["mini-nez", PETIT_NEZ, PETIT_NEZ_2, 0.052],
   ["mini-machoire", PETITE_MACHOIRE, PETITE_MACHOIRE_2, 0.052], ["mini-oeil", PETIT_OEIL, PETIT_OEIL_2, 0.054], ["mini-main", PETITE_MAIN, PETITE_MAIN_2, 0.046],
@@ -521,6 +601,8 @@ export const MODELS: Record<string, VoxelModel> = {
   scaphandre: bakeModel(SCAPHANDRE, 0.052),
   bourdon: bakeModel(BOURDON, 0.05),
   capitaine: bakeModel(SCAPHANDRE, 0.078),
+  oreille: bakeModel(OREILLE, 0.052),
+  etagere: bakeModel(ETAGERE, 0.058),
   armoire: bakeModel(ARMOIRE, 0.045),
   "grande-armoire": bakeModel(ARMOIRE, 0.07),
   porte: bakeModel(PORTE, 0.055),

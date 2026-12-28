@@ -1,5 +1,6 @@
 import type { MapDef, ThemeDef } from "../core/types";
 import { pathLength, pointAt } from "../core/path";
+import { pathOf } from "../core/route";
 import { ball, bakeModel, type VoxelBox, type VoxelModel } from "./voxel";
 
 /** Voxels par case. */
@@ -19,10 +20,11 @@ export function bakeIsland(map: MapDef, main: ThemeDef, themes: ThemeDef[]): Vox
     [x * N - 1, x * N + 2, y0, y1, y * N - 1, y * N + 2, color];
   const key = (x: number, y: number) => `${x},${y}`;
   const road = new Set<string>();
-  for (let d = 0; d <= pathLength(map.path); d++) {
-    const p = pointAt(map.path, d);
-    road.add(key(p.x, p.y));
-  }
+  for (const path of [pathOf(map), pathOf(map, 1)])
+    for (let d = 0; d <= pathLength(path); d++) {
+      const p = pointAt(path, d);
+      road.add(key(p.x, p.y));
+    }
   const slots = new Set(map.slots.map(([x, y]) => key(x, y)));
 
   const pedestal = key(...map.slots[map.pedestal]!);
@@ -124,4 +126,14 @@ function fair(x: number, z: number, roll: number, back: boolean): VoxelBox[] {
   if (roll < 0.36) return [[x, x + 1, 0, 0, z, z + 1, "#ffffff"], [x, x, 1, 1, z, z, "#ffffff"]];
   return [];
 }
-const DECOR = { grenier: clutter, recif: reef, cuisine: kitchen, foire: fair };
+/** Bibliothèque : rayonnages au fond, piles de livres, lampes vertes et feuilles perdues. */
+function shelves(x: number, z: number, roll: number, back: boolean): VoxelBox[] {
+  if (back && roll < 0.36) return [[x - 1, x + 2, 0, 8, z - 1, z, "#5a3a26"], ...[1, 4, 7].flatMap((y): VoxelBox[] => ["#a8483f", "#e6bf52", "#4f78c4", "#7a57ad"].map((color, i) => [x - 1 + i, x - 1 + i, y, y + 1, z + 1, z + 1, color])), [x - 1, x + 2, 9, 9, z - 1, z + 1, "#7d5439"]];
+  if (back && roll < 0.5) return [[x, x, 0, 5, z, z, "#c9a24a"], [x - 1, x + 1, 6, 7, z - 1, z + 1, "#4a917a"], [x, x, 5, 5, z, z, "#fff0b0"]];
+  if (roll < 0.12) return [[x, x + 1, 0, 0, z, z + 1, "#a8483f"], [x, x + 1, 1, 1, z, z, "#4f78c4"], [x, x, 2, 2, z, z, "#e6bf52"]];
+  if (roll < 0.22) return [[x, x + 1, 0, 0, z, z + 1, "#7a57ad"], [x, x, 1, 1, z, z + 1, "#fff3d2"]];
+  if (roll < 0.32) return [[x + 1, x + 1, 0, 0, z, z, "#fff6df"]];
+  if (roll < 0.38) return [[x, x, 0, 1, z, z, "#e0cfa2"], [x, x, 2, 2, z, z, "#ff9b3d"]];
+  return [];
+}
+const DECOR = { rayons: shelves, grenier: clutter, recif: reef, cuisine: kitchen, foire: fair };

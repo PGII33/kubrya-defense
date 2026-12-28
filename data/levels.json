@@ -466,5 +466,100 @@
       { "hp": 15.16, "special": "trempee", "groups": [ { "enemy": "ourson", "count": 20, "interval": 0.6, "delay": 0 }, { "enemy": "ours-foire", "count": 2, "interval": 4, "delay": 4 } ] },
       { "hp": 17.08, "groups": [ { "enemy": "boule", "count": 12, "interval": 0.9, "delay": 0 }, { "enemy": "nez", "count": 1, "interval": 1, "delay": 8 }, { "enemy": "ourson", "count": 8, "interval": 1.5, "delay": 12 } ] }
     ]
+  },
+  {
+    "id": "6-1",
+    "theme": "bibliotheque",
+    "name": "Chut",
+    "story": "Le silence est obligatoire. Les tirs aussi, malheureusement.",
+    "prismes": 265,
+    "drops": [ { "id": "encyclopedie", "weight": 60 }, { "id": "ourson", "weight": 20 }, { "id": "colle", "weight": 20 } ],
+    "emblem": "encyclopedie",
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 210, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 4 ], [ 2, 4 ], [ 2, 1 ], [ 6, 1 ], [ 6, 4 ], [ 10, 4 ], [ 10, 1 ], [ 8, 1 ] ], "detour": { "every": 3, "path": [ [ 0, 4 ], [ 2, 4 ], [ 2, 7 ], [ 6, 7 ], [ 6, 4 ], [ 10, 4 ], [ 10, 1 ], [ 8, 1 ] ] }, "slots": [ [ 3, 3 ], [ 5, 3 ], [ 3, 5 ], [ 5, 5 ], [ 4, 2 ], [ 4, 6 ], [ 1, 2 ], [ 1, 6 ], [ 7, 2 ], [ 7, 5 ], [ 8, 3 ], [ 9, 2 ], [ 8, 5 ], [ 11, 3 ], [ 4, 4 ] ], "pedestal": 14 },
+    "waves": [
+      { "hp": 1, "groups": [{ "enemy": "encyclopedie", "count": 5, "interval": 1.8, "delay": 0 }] },
+      { "hp": 1.3, "groups": [{ "enemy": "marquepage", "count": 14, "interval": 0.7, "delay": 0 }] },
+      { "hp": 1.48, "groups": [{ "enemy": "encyclopedie", "count": 9, "interval": 1.2, "delay": 0 }] },
+      { "hp": 1.91, "groups": [{ "enemy": "theiere", "count": 9, "interval": 1.1, "delay": 0 },{ "enemy": "marquepage", "count": 6, "interval": 0.9, "delay": 3 }] },
+      { "hp": 2.44, "groups": [{ "enemy": "encyclopedie", "count": 12, "interval": 1, "delay": 0 }] },
+      { "hp": 2.96, "special": "ruee", "groups": [{ "enemy": "marquepage", "count": 26, "interval": 0.42, "delay": 0 }] },
+      { "hp": 3.65, "groups": [{ "enemy": "cocotte", "count": 14, "interval": 1, "delay": 0 },{ "enemy": "dictionnaire", "count": 1, "interval": 1, "delay": 5 }] },
+      { "hp": 4.35, "special": "cuirasse", "groups": [{ "enemy": "encyclopedie", "count": 16, "interval": 0.8, "delay": 0 }] },
+      { "hp": 5.13, "groups": [{ "enemy": "encyclopedie", "count": 12, "interval": 0.9, "delay": 0 },{ "enemy": "dictionnaire", "count": 1, "interval": 1, "delay": 6 },{ "enemy": "marquepage", "count": 10, "interval": 0.7, "delay": 3 }] }
+    ]
+  },
+  {
+    "id": "6-2",
+    "theme": "bibliotheque",
+    "name": "Le rayon des rapides",
+    "story": "Ils ont tous emprunté quelque chose. Personne n'a rien rendu.",
+    "prismes": 280,
+    "drops": [ { "id": "marquepage", "weight": 60 }, { "id": "encyclopedie", "weight": 20 }, { "id": "colle", "weight": 20 } ],
+    "emblem": "marquepage",
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 215, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 11, 0 ], [ 11, 4 ], [ 9, 4 ], [ 9, 1 ], [ 5, 1 ], [ 5, 4 ], [ 1, 4 ], [ 1, 7 ], [ 3, 7 ] ], "detour": { "every": 2, "path": [ [ 11, 0 ], [ 11, 4 ], [ 9, 4 ], [ 9, 7 ], [ 5, 7 ], [ 5, 4 ], [ 1, 4 ], [ 1, 7 ], [ 3, 7 ] ] }, "slots": [ [ 8, 3 ], [ 6, 3 ], [ 8, 5 ], [ 6, 5 ], [ 7, 2 ], [ 7, 6 ], [ 10, 2 ], [ 10, 6 ], [ 4, 3 ], [ 4, 5 ], [ 2, 5 ], [ 3, 3 ], [ 2, 3 ], [ 4, 2 ], [ 10, 3 ], [ 7, 4 ] ], "pedestal": 15 },
+    "waves": [
+      { "hp": 1.1, "groups": [{ "enemy": "marquepage", "count": 10, "interval": 1, "delay": 0 }] },
+      { "hp": 1.45, "groups": [{ "enemy": "encyclopedie", "count": 8, "interval": 1.2, "delay": 0 }] },
+      { "hp": 1.81, "groups": [{ "enemy": "marquepage", "count": 20, "interval": 0.55, "delay": 0 }] },
+      { "hp": 2.38, "groups": [{ "enemy": "ourson", "count": 9, "interval": 1.1, "delay": 0 },{ "enemy": "marquepage", "count": 6, "interval": 0.9, "delay": 3 }] },
+      { "hp": 3.04, "groups": [{ "enemy": "encyclopedie", "count": 12, "interval": 1, "delay": 0 }] },
+      { "hp": 3.8, "groups": [{ "enemy": "marquepage", "count": 28, "interval": 0.4, "delay": 0 },{ "enemy": "signet", "count": 1, "interval": 1, "delay": 5 }] },
+      { "hp": 4.75, "special": "trempee", "groups": [{ "enemy": "boule", "count": 14, "interval": 0.9, "delay": 0 }] },
+      { "hp": 5.79, "groups": [{ "enemy": "encyclopedie", "count": 16, "interval": 0.8, "delay": 0 },{ "enemy": "marquepage", "count": 8, "interval": 0.8, "delay": 3 }] },
+      { "hp": 6.84, "special": "ruee", "groups": [{ "enemy": "marquepage", "count": 34, "interval": 0.34, "delay": 0 }] },
+      { "hp": 7.98, "groups": [{ "enemy": "encyclopedie", "count": 12, "interval": 0.9, "delay": 0 },{ "enemy": "signet", "count": 2, "interval": 5, "delay": 4 }] }
+    ]
+  },
+  {
+    "id": "6-3",
+    "theme": "bibliotheque",
+    "name": "Section interdite",
+    "story": "Il y a une raison. Personne ne l'a lue jusqu'au bout.",
+    "prismes": 295,
+    "drops": [ { "id": "encyclopedie", "weight": 35 }, { "id": "marquepage", "weight": 35 }, { "id": "grillepain", "weight": 10 }, { "id": "colle", "weight": 20 } ],
+    "emblem": "dictionnaire",
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 220, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 7 ], [ 2, 7 ], [ 2, 1 ], [ 4, 1 ], [ 4, 4 ], [ 6, 4 ], [ 6, 1 ], [ 10, 1 ], [ 10, 4 ], [ 8, 4 ] ], "detour": { "every": 3, "path": [ [ 0, 7 ], [ 2, 7 ], [ 2, 1 ], [ 4, 1 ], [ 4, 4 ], [ 6, 4 ], [ 6, 7 ], [ 10, 7 ], [ 10, 4 ], [ 8, 4 ] ] }, "slots": [ [ 3, 2 ], [ 3, 4 ], [ 1, 3 ], [ 1, 5 ], [ 3, 5 ], [ 5, 3 ], [ 5, 5 ], [ 7, 3 ], [ 7, 5 ], [ 8, 2 ], [ 8, 6 ], [ 9, 3 ], [ 9, 5 ], [ 5, 2 ], [ 11, 3 ], [ 11, 5 ], [ 7, 4 ] ], "pedestal": 16 },
+    "waves": [
+      { "hp": 1, "groups": [{ "enemy": "encyclopedie", "count": 7, "interval": 1.4, "delay": 0 }] },
+      { "hp": 1.3, "groups": [{ "enemy": "marquepage", "count": 16, "interval": 0.7, "delay": 0 }] },
+      { "hp": 1.54, "groups": [{ "enemy": "grillepain", "count": 11, "interval": 1, "delay": 0 }] },
+      { "hp": 1.98, "groups": [{ "enemy": "encyclopedie", "count": 11, "interval": 1, "delay": 0 },{ "enemy": "marquepage", "count": 6, "interval": 0.9, "delay": 3 }] },
+      { "hp": 2.55, "groups": [{ "enemy": "chandelle", "count": 9, "interval": 1.1, "delay": 0 },{ "enemy": "marquepage", "count": 8, "interval": 0.8, "delay": 3 }] },
+      { "hp": 3.21, "special": "cuirasse", "groups": [{ "enemy": "encyclopedie", "count": 15, "interval": 0.85, "delay": 0 }] },
+      { "hp": 3.96, "groups": [{ "enemy": "marquepage", "count": 30, "interval": 0.4, "delay": 0 },{ "enemy": "signet", "count": 1, "interval": 1, "delay": 4 }] },
+      { "hp": 4.75, "groups": [{ "enemy": "cocotte", "count": 14, "interval": 0.95, "delay": 0 },{ "enemy": "dictionnaire", "count": 1, "interval": 1, "delay": 5 }] },
+      { "hp": 5.63, "groups": [{ "enemy": "parapluie", "count": 20, "interval": 0.55, "delay": 0 },{ "enemy": "marquepage", "count": 10, "interval": 0.7, "delay": 3 }] },
+      { "hp": 6.51, "special": "savon", "groups": [{ "enemy": "encyclopedie", "count": 18, "interval": 0.75, "delay": 0 }] },
+      { "hp": 7.48, "groups": [{ "enemy": "boule", "count": 16, "interval": 0.75, "delay": 0 },{ "enemy": "signet", "count": 2, "interval": 4, "delay": 4 }] },
+      { "hp": 8.45, "groups": [{ "enemy": "encyclopedie", "count": 14, "interval": 0.85, "delay": 0 },{ "enemy": "dictionnaire", "count": 2, "interval": 4, "delay": 4 },{ "enemy": "marquepage", "count": 12, "interval": 0.7, "delay": 3 }] }
+    ]
+  },
+  {
+    "id": "6-4",
+    "theme": "bibliotheque",
+    "name": "L'Oreille de Gloutombre",
+    "story": "Elle t'entend réfléchir. Pense moins fort.",
+    "prismes": 400,
+    "drops": [ { "id": "encyclopedie", "weight": 25 }, { "id": "marquepage", "weight": 25 }, { "id": "bocal", "weight": 14 }, { "id": "colle", "weight": 18 }, { "id": "mini-oreille", "weight": 18 } ],
+    "trophy": "mini-oreille",
+    "emblem": "oreille",
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 225, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 4 ], [ 1, 4 ], [ 1, 1 ], [ 4, 1 ], [ 4, 4 ], [ 6, 4 ], [ 6, 1 ], [ 9, 1 ], [ 9, 4 ], [ 11, 4 ], [ 11, 2 ] ], "detour": { "every": 2, "path": [ [ 0, 4 ], [ 1, 4 ], [ 1, 7 ], [ 4, 7 ], [ 4, 4 ], [ 6, 4 ], [ 6, 7 ], [ 9, 7 ], [ 9, 4 ], [ 11, 4 ], [ 11, 2 ] ] }, "slots": [ [ 2, 3 ], [ 3, 3 ], [ 2, 5 ], [ 3, 5 ], [ 5, 3 ], [ 5, 5 ], [ 7, 3 ], [ 8, 3 ], [ 7, 5 ], [ 8, 5 ], [ 5, 2 ], [ 5, 6 ], [ 10, 3 ], [ 10, 5 ], [ 2, 4 ], [ 7, 4 ], [ 10, 2 ], [ 3, 4 ] ], "pedestal": 17 },
+    "waves": [
+      { "hp": 1, "groups": [{ "enemy": "encyclopedie", "count": 6, "interval": 1.6, "delay": 0 }] },
+      { "hp": 1.3, "groups": [{ "enemy": "marquepage", "count": 14, "interval": 0.75, "delay": 0 }] },
+      { "hp": 1.19, "groups": [{ "enemy": "encyclopedie", "count": 9, "interval": 1.2, "delay": 0 }] },
+      { "hp": 1.56, "groups": [{ "enemy": "ourson", "count": 12, "interval": 0.95, "delay": 0 }] },
+      { "hp": 2.04, "groups": [{ "enemy": "marquepage", "count": 24, "interval": 0.5, "delay": 0 },{ "enemy": "chandelle", "count": 3, "interval": 2, "delay": 3 }] },
+      { "hp": 2.65, "groups": [{ "enemy": "encyclopedie", "count": 13, "interval": 1, "delay": 0 },{ "enemy": "marquepage", "count": 5, "interval": 1, "delay": 3 }] },
+      { "hp": 3.33, "groups": [{ "enemy": "grillepain", "count": 15, "interval": 0.8, "delay": 0 }] },
+      { "hp": 4.15, "special": "ruee", "groups": [{ "enemy": "encyclopedie", "count": 16, "interval": 0.8, "delay": 0 },{ "enemy": "dictionnaire", "count": 1, "interval": 1, "delay": 5 }] },
+      { "hp": 5.03, "groups": [{ "enemy": "marquepage", "count": 34, "interval": 0.36, "delay": 0 },{ "enemy": "signet", "count": 1, "interval": 1, "delay": 4 }] },
+      { "hp": 5.98, "groups": [{ "enemy": "cocotte", "count": 14, "interval": 0.9, "delay": 0 },{ "enemy": "autocuiseur", "count": 1, "interval": 1, "delay": 5 }] },
+      { "hp": 7, "special": "cuirasse", "groups": [{ "enemy": "encyclopedie", "count": 18, "interval": 0.7, "delay": 0 },{ "enemy": "marquepage", "count": 10, "interval": 0.8, "delay": 3 }] },
+      { "hp": 8.09, "groups": [{ "enemy": "boule", "count": 18, "interval": 0.65, "delay": 0 },{ "enemy": "signet", "count": 2, "interval": 4, "delay": 3 }] },
+      { "hp": 9.25, "groups": [{ "enemy": "encyclopedie", "count": 20, "interval": 0.65, "delay": 0 },{ "enemy": "dictionnaire", "count": 1, "interval": 1, "delay": 5 }] },
+      { "hp": 10.47, "special": "trempee", "groups": [{ "enemy": "marquepage", "count": 36, "interval": 0.32, "delay": 0 },{ "enemy": "ours-foire", "count": 1, "interval": 1, "delay": 3 },{ "enemy": "dictionnaire", "count": 1, "interval": 1, "delay": 7 }] },
+      { "hp": 11.76, "groups": [{ "enemy": "encyclopedie", "count": 12, "interval": 0.95, "delay": 0 },{ "enemy": "oreille", "count": 1, "interval": 1, "delay": 8 },{ "enemy": "marquepage", "count": 14, "interval": 0.8, "delay": 12 }] }
+    ]
   }
 ]

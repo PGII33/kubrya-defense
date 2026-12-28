@@ -25,6 +25,7 @@ const TUNES: Record<string, Tune> = {
   grenier: { bpm: 92, root: -14, scale: [0, 2, 3, 5, 7, 8, 11], chords: [0, 3, 4, 0], beat: 6, voice: "square", lead: "4..2.13..5..6.4.2.0....." },
   mer: { bpm: 88, root: -12, scale: [0, 2, 3, 5, 7, 9, 10], chords: [0, 6, 3, 0], beat: 8, voice: "sine", lead: "4...6.7.8...6...5...3.5.4......." },
   volcan: { bpm: 116, root: -15, scale: [0, 1, 4, 5, 7, 8, 10], chords: [0, 1, 0, 6], beat: 8, voice: "sawtooth", lead: "0.0.1.2.3..2.1..0.0.2.4.3.1....." },
+  bibliotheque: { bpm: 96, root: -13, scale: [0, 2, 3, 5, 7, 8, 11], chords: [0, 5, 3, 4], beat: 8, voice: "sine", lead: "0...2.4.7...6.5.4...2.1.0......." },
   foire: { bpm: 126, root: -8, scale: MAJOR, chords: [0, 4, 1, 4], beat: 6, voice: "square", lead: "2.4.6.4.8.6.5.3.1.4....." },
 };
 export type Mood = 0 | 1 | 2;
