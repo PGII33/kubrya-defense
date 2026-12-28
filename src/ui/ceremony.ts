@@ -1,0 +1,292 @@
+import type { Rarity } from "../core/rules";
+
+/** Animations plein écran de l'invocation et de l'évolution, dessinées en 2D : elles ne décident de rien, tout est déjà enregistré. */
+const RANKS: Rarity[] = ["brut", "taille", "poli", "grave", "runique", "primordial"];
+const COLORS: Record<Rarity, string> = { brut: "#b9c0cd", taille: "#7ed957", poli: "#5fb4ff", grave: "#c08cff", runique: "#ffd24d", primordial: "#ff6a55" };
+const CORE = "#6ff0e4";
+const GLUE = "#ffb3d1";
+const GOLD = "#ffd24d";
+
+export interface Summoned { face: string; name: string; rarity: Rarity }
+interface Stage { ctx: CanvasRenderingContext2D; w: number; h: number; cx: number; cy: number; unit: number }
+
+const clamp = (n: number) => Math.min(1, Math.max(0, n));
+/** Avancement de 0 à 1 entre deux instants. */
+const span = (t: number, from: number, to: number) => clamp((t - from) / (to - from));
+const smooth = (n: number) => n * n * (3 - 2 * n);
+const pop = (n: number) => (n <= 0 ? 0 : 1 + 2.7 * (n - 1) ** 3 + 1.7 * (n - 1) ** 2);
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function shade(hex: string, k: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const part = (shift: number) => Math.round(k > 1 ? 255 - (255 - ((n >> shift) & 255)) * (2 - k) : ((n >> shift) & 255) * k);
+  return `rgb(${part(16)},${part(8)},${part(0)})`;
+}
+/** Un cube vu de trois quarts, centré sur (x, y). */
+function cube({ ctx }: Stage, x: number, y: number, size: number, color: string, alpha = 1) {
+  if (size < 0.5 || alpha <= 0) return;
+  const [a, b] = [size * 0.87, size * 0.5];
+  const face = (points: number[], k: number) => {
+    ctx.fillStyle = shade(color, k);
+    ctx.beginPath();
+    for (let i = 0; i < points.length; i += 2) ctx.lineTo(x + points[i]!, y + points[i + 1]!);
+    ctx.fill();
+  };
+  ctx.globalAlpha = alpha;
+  face([0, -size, a, -b, 0, 0, -a, -b], 1.35);
+  face([-a, -b, 0, 0, 0, size, -a, b], 1);
+  face([a, -b, 0, 0, 0, size, a, b], 0.72);
+  ctx.globalAlpha = 1;
+}
+function rays({ ctx, w, h }: Stage, x: number, y: number, color: string, turn: number, alpha: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(turn);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  const far = Math.hypot(w, h);
+  for (let i = 0; i < 12; i++) {
+    ctx.rotate(Math.PI / 6);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(far, -far * 0.09);
+    ctx.lineTo(far, far * 0.09);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+function glow({ ctx, w, h }: Stage, x: number, y: number, radius: number, color: string, alpha: number) {
+  if (radius <= 0) return;
+  const light = ctx.createRadialGradient(x, y, 0, x, y, radius);
+  light.addColorStop(0, color);
+  light.addColorStop(1, "transparent");
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = light;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = 1;
+}
+function flash({ ctx, w, h }: Stage, alpha: number) {
+  if (alpha <= 0) return;
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = 1;
+}
+/** Éclats projetés autour d'un point. since : secondes depuis l'explosion. */
+function shards(stage: Stage, x: number, y: number, since: number, colors: string[], count: number, force: number) {
+  if (since <= 0 || since > 1.2) return;
+  for (let i = 0; i < count; i++) {
+    const angle = i * 2.39996;
+    const speed = force * stage.unit * (0.35 + ((i * 7) % 11) / 14);
+    const ease = 1 - (1 - since / 1.2) ** 2;
+    cube(stage, x + Math.cos(angle) * speed * ease, y + Math.sin(angle) * speed * ease + since * since * stage.unit * 0.5, stage.unit * (0.035 + ((i * 5) % 7) * 0.007) * (1 - since / 1.2), colors[i % colors.length]!);
+  }
+}
+function portrait({ ctx }: Stage, image: CanvasImageSource, x: number, y: number, size: number, alpha = 1) {
+  if (size <= 0) return;
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(image, x - size / 2, y - size / 2, size, size);
+  ctx.globalAlpha = 1;
+}
+function label({ ctx, w }: Stage, text: string, y: number, size: number, color: string, alpha: number) {
+  ctx.globalAlpha = alpha;
+  ctx.textAlign = "center";
+  ctx.font = `${size}px "Lilita One", system-ui, sans-serif`;
+  const fit = Math.min(1, (w - 32) / ctx.measureText(text).width);
+  if (fit < 1) ctx.font = `${size * fit}px "Lilita One", system-ui, sans-serif`;
+  ctx.fillStyle = color;
+  ctx.fillText(text, w / 2, y);
+  ctx.globalAlpha = 1;
+}
+
+/** Joue une scène jusqu'au bout ou jusqu'à un appui. Si l'animation échoue ou est désactivée, on passe directement à la suite. */
+function run(seconds: number, faces: string[], draw: (stage: Stage, t: number, images: HTMLImageElement[]) => void): Promise<void> {
+  if (calm()) return Promise.resolve();
+  const box = document.createElement("div");
+  box.className = "ceremony";
+  box.innerHTML = `<canvas></canvas><p>Toucher pour passer</p>`;
+  const canvas = box.querySelector("canvas")!;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return Promise.resolve();
+  document.body.append(box);
+  return new Promise((resolve) => {
+    let done = false;
+    const end = () => {
+      if (done) return;
+      done = true;
+      removeEventListener("keydown", key, true);
+      box.remove();
+      resolve();
+    };
+    const key = (event: KeyboardEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat && ["Enter", " ", "Escape"].includes(event.key)) end();
+    };
+    addEventListener("keydown", key, true);
+    // Le geste qui a lancé l'animation ne doit pas la passer.
+    setTimeout(() => box.addEventListener("pointerdown", () => box.addEventListener("click", end)), 250);
+    const images = faces.map((src) => Object.assign(new Image(), { src }));
+    Promise.all(images.map((image) => image.decode())).then(() => {
+      let t = 0;
+      let last = performance.now();
+      const frame = (now: number) => {
+        if (done) return;
+        t += Math.min(0.05, (now - last) / 1000);
+        last = now;
+        const ratio = Math.min(devicePixelRatio, 2);
+        const [w, h] = [box.clientWidth, box.clientHeight];
+        if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) [canvas.width, canvas.height] = [Math.round(w * ratio), Math.round(h * ratio)];
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        try {
+          draw({ ctx, w, h, cx: w / 2, cy: h * 0.46, unit: Math.min(w, h * 0.8, 620) }, t, images);
+        } catch {
+          return end();
+        }
+        if (t >= seconds) end();
+        else requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    }).catch(end);
+  });
+}
+
+/** Cubes du noyau, du fond vers l'avant pour qu'ils se recouvrent bien. */
+const NUCLEUS = (() => {
+  const cells: [number, number, number][] = [];
+  for (let x = -2; x <= 2; x++) for (let y = -3; y <= 3; y++) for (let z = -2; z <= 2; z++) if ((x / 2.3) ** 2 + (y / 3.4) ** 2 + (z / 2.3) ** 2 <= 1) cells.push([x, y, z]);
+  return cells.sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]);
+})();
+const GATHER = 1.35;
+const BURST = 2.45;
+
+/** Les fragments s'assemblent, le noyau grimpe de rareté en rareté, puis éclate. */
+export function playSummon(gains: Summoned[]): Promise<void> {
+  const many = gains.length > 1;
+  const best = Math.max(...gains.map((g) => RANKS.indexOf(g.rarity)));
+  // Les raretés hautes marquent un temps avant de se montrer.
+  let at = BURST + 0.75;
+  const reveals = gains.map((g) => {
+    const rare = RANKS.indexOf(g.rarity) >= RANKS.indexOf("grave");
+    if (many && rare) at += 0.35;
+    const time = at;
+    at += rare ? 0.4 : 0.17;
+    return { time, rare };
+  });
+  return run(many ? at + 0.9 : BURST + 2, gains.map((g) => g.face), (stage, t, images) => {
+    const { cx, cy, unit, w, h } = stage;
+    const climb = Math.floor(span(t, GATHER, BURST - 0.15) * best + 0.001);
+    const color = t < GATHER ? CORE : COLORS[RANKS[Math.max(1, climb)]!];
+    const charge = span(t, GATHER, BURST);
+    if (t < BURST) {
+      glow(stage, cx, cy, unit * (0.25 + charge * 0.6), color, 0.25 + charge * 0.45);
+      const size = unit * 0.05;
+      const shake = charge * charge * unit * 0.018;
+      const [ox, oy] = [cx + Math.sin(t * 71) * shake, cy + Math.cos(t * 83) * shake];
+      NUCLEUS.forEach(([x, y, z], i) => {
+        const wait = ((i * 13) % NUCLEUS.length) / NUCLEUS.length * 0.55;
+        const n = smooth(span(t, wait, wait + 0.8));
+        const [tx, ty] = [ox + (x - z) * size * 0.87, oy + (x + z) * size * 0.5 + y * size];
+        const angle = i * 2.39996 + (1 - n) * 3.2;
+        const far = (1 - n) * unit * 1.1;
+        cube(stage, tx + Math.cos(angle) * far, ty + Math.sin(angle) * far, size * (0.55 + n * 0.45), (x + y + z) % 3 ? color : accent(color), clamp(n * 6));
+      });
+      return;
+    }
+    const since = t - BURST;
+    const top = COLORS[RANKS[best]!];
+    if (!many) {
+      rays(stage, cx, cy, top, t * 0.35, 0.22 * span(since, 0, 0.4));
+      glow(stage, cx, cy, unit * 0.6, top, 0.5);
+      shards(stage, cx, cy, since, [top, CORE, "#ffffff"], 60, 1.1);
+      portrait(stage, images[0]!, cx, cy, unit * 0.62 * pop(span(since, 0.1, 0.6)));
+      label(stage, gains[0]!.name, cy + unit * 0.45, unit * 0.09, "#fff6df", span(since, 0.5, 0.8));
+      flash(stage, 1 - span(since, 0, 0.45));
+      return;
+    }
+    glow(stage, cx, cy, unit, top, 0.16);
+    const columns = w > h ? 5 : w > 420 ? 4 : 3;
+    const lines = Math.ceil(gains.length / columns);
+    const cell = Math.min((w - 24) / columns, (h * 0.82) / lines, 170);
+    gains.forEach((gain, i) => {
+      const row = Math.floor(i / columns);
+      const inRow = Math.min(columns, gains.length - row * columns);
+      const tx = cx + ((i % columns) - (inRow - 1) / 2) * cell;
+      const ty = h * 0.47 + (row - (lines - 1) / 2) * cell;
+      const fly = 1 - (1 - span(since, 0, 0.6)) ** 3;
+      const [x, y] = [cx + (tx - cx) * fly, cy + (ty - cy) * fly];
+      const { time, rare } = reveals[i]!;
+      const open = span(t, time, time + 0.3);
+      const tint = COLORS[gain.rarity];
+      if (open > 0) {
+        glow(stage, x, y, cell * (rare ? 0.75 : 0.5), tint, rare ? 0.85 : 0.5);
+        portrait(stage, images[i]!, x, y, cell * 0.92 * pop(open));
+      } else {
+        // Un grave tremble avant de s'ouvrir.
+        const nervous = rare ? span(t, time - 0.7, time) * cell * 0.05 : 0;
+        cube(stage, x + Math.sin(t * 60 + i) * nervous, y + Math.sin(t * 5 + i) * cell * 0.03, cell * 0.24, tint);
+      }
+      shards(stage, x, y, t - time, [tint, "#ffffff"], rare ? 26 : 9, rare ? 0.5 : 0.24);
+    });
+    shards(stage, cx, cy, since, [top, CORE, "#ffffff"], 40, 1.1);
+    flash(stage, 1 - span(since, 0, 0.45));
+  });
+}
+const accent = (color: string) => (color === CORE ? "#c9fffa" : color);
+
+const MERGE = 1.4;
+const TURN = 2.9;
+
+/** Les exemplaires fusionnent, la silhouette hésite entre ses deux formes, puis la nouvelle se montre. */
+export function playEvolution(before: string, after: string, name: string, copies: number): Promise<void> {
+  let ghosts: HTMLCanvasElement[] | null = null;
+  return run(TURN + 1.9, [before, after], (stage, t, images) => {
+    const { cx, cy, unit } = stage;
+    ghosts ??= images.map(silhouette);
+    if (t < MERGE) {
+      const n = smooth(span(t, 0.25, MERGE));
+      glow(stage, cx, cy, unit * (0.2 + n * 0.4), GLUE, 0.2 + n * 0.5);
+      for (let i = 0; i < copies; i++) {
+        const angle = (i / copies) * Math.PI * 2 - Math.PI / 2 + n * n * 5;
+        const far = unit * 0.33 * (1 - n);
+        portrait(stage, images[0]!, cx + Math.cos(angle) * far, cy + Math.sin(angle) * far, unit * (0.26 + n * 0.24) * pop(span(t, i * 0.06, i * 0.06 + 0.3)));
+      }
+      // La Colle monte et s'enroule autour d'eux.
+      for (let i = 0; i < 26; i++) {
+        const life = (t * 0.9 + i * 0.137) % 1;
+        const angle = i * 2.39996 + life * 4;
+        const far = unit * 0.5 * (1 - life);
+        cube(stage, cx + Math.cos(angle) * far, cy + Math.sin(angle) * far, unit * 0.022 * (1 - life * 0.6), GLUE, Math.sin(life * Math.PI));
+      }
+      return;
+    }
+    if (t < TURN) {
+      const n = span(t, MERGE, TURN);
+      rays(stage, cx, cy, GOLD, t * 0.5, 0.05 + n * 0.16);
+      glow(stage, cx, cy, unit * (0.45 + n * 0.35), n < 0.5 ? GLUE : GOLD, 0.6);
+      // De plus en plus vite.
+      const second = Math.sin(n * n * 46) > 1 - n * 1.6;
+      portrait(stage, images[0]!, cx, cy, unit * 0.5, 1 - span(t, MERGE, MERGE + 0.25));
+      portrait(stage, ghosts[second ? 1 : 0]!, cx, cy, unit * (0.5 + n * 0.08) * (1 + Math.sin(t * 40) * 0.012 * n), span(t, MERGE, MERGE + 0.25));
+      return;
+    }
+    const since = t - TURN;
+    rays(stage, cx, cy, GOLD, t * 0.35, 0.22);
+    glow(stage, cx, cy, unit * 0.65, GOLD, 0.55);
+    shards(stage, cx, cy, since, [GOLD, GLUE, "#ffffff"], 70, 1.2);
+    portrait(stage, images[1]!, cx, cy, unit * 0.66 * pop(span(since, 0, 0.5)));
+    label(stage, `${name} !`, cy + unit * 0.47, unit * 0.09, "#fff6df", span(since, 0.4, 0.7));
+    flash(stage, 1 - span(since, 0, 0.5));
+  });
+}
+function silhouette(image: HTMLImageElement): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [image.naturalWidth, image.naturalHeight];
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(image, 0, 0);
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  return canvas;
+}

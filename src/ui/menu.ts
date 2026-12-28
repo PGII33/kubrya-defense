@@ -7,6 +7,7 @@ import { baseId, findLevel, HARD, isHard } from "../core/levels";
 import { levelsOf } from "../core/sim";
 import type { Catalog, LevelDef, PathIndex, TowerDef } from "../core/types";
 import { bonusText, FACTION, hint, RARITY, ROLE, statsOf, strongAgainst } from "./labels";
+import { playEvolution, playSummon } from "./ceremony";
 import { closeSheet, openSheet } from "./sheet";
 
 type Tab = "histoire" | "tours" | "invocation";
@@ -22,6 +23,8 @@ export class Menu {
   private root = document.querySelector<HTMLElement>("#menu")!;
   private tab: Tab = "histoire";
   private profile!: Profile;
+  /** Une animation est en cours. */
+  private busy = false;
 
   constructor(private catalog: Catalog, private faces: Record<string, string>, private actions: MenuActions) {
     this.root.addEventListener("click", (event) => {
@@ -204,8 +207,12 @@ export class Menu {
       path0: () => this.unitSheet(unit, 0),
       path1: () => this.unitSheet(unit, 1),
       team: () => { this.update(toggleTeam(this.profile, unit.id)); this.unitSheet(unit, path); },
-      evolve: () => {
+      evolve: async () => {
+        if (this.busy) return;
         this.update(evolve(this.catalog, this.profile, unit.id));
+        this.busy = true;
+        await playEvolution(this.faces[unit.id]!, this.faces[`${unit.id}-2`]!, unit.paths[1]!.name, COPIES_TO_EVOLVE);
+        this.busy = false;
         openSheet(`<div class="cast reveal r-${unit.rarity}"><img src="${this.faces[`${unit.id}-2`]}" alt="" /></div><h1 id="screen-title">${unit.name} a évolué !</h1>
           <p>Au niveau 3, tu pourras maintenant choisir « ${unit.paths[1]!.name} » : ${unit.paths[1]!.summary}</p><button class="btn go" data-id="close">Superbe</button>`, { close: () => this.unitSheet(unit, 1) });
       },
@@ -230,10 +237,14 @@ export class Menu {
       <h2>Taux</h2><table class="rates"><tbody>${rates}</tbody></table>
       <p class="note">Les Bruts ne s'invoquent pas : ils se gagnent dans l'Histoire. Un exemplaire en trop rend des Prismes. Aucun achat en argent réel.</p></section>`;
   }
-  private pull(count: 1 | 10) {
+  private async pull(count: 1 | 10) {
     const result = pull(this.catalog, this.profile, count);
-    if (!result) return;
+    if (!result || this.busy) return;
+    // Enregistré avant l'animation : la passer ou fermer l'onglet ne change rien.
     this.update(result.profile);
+    this.busy = true;
+    await playSummon(result.gains.map(({ id }) => ({ face: this.faces[id]!, name: this.catalog.towers[id]!.name, rarity: this.catalog.towers[id]!.rarity })));
+    this.busy = false;
     const card = (gain: Gain, i: number) => {
       const unit = this.catalog.towers[gain.id]!;
       return `<li class="r-${unit.rarity}" style="--i:${i}"><img src="${this.faces[unit.id]}" alt="" /><b>${unit.short}</b><small>${RARITY[unit.rarity]}</small><em>${gain.isNew ? "Nouveau" : gain.refund ? `+${gain.refund} Prismes` : "+1 exemplaire"}</em></li>`;
