@@ -7,6 +7,16 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
+## 0.4.0 (28 décembre 2026)
+- Bouton « Auto » : les vagues s'enchaînent dès que la précédente est vaincue. La première attend toujours le joueur. Réglage gardé sur l'appareil.
+- Cinématique d'invocation : le noyau se reforme, annonce son rang, puis le personnage s'assemble cube par cube. On peut l'accélérer ou tout passer.
+- Quatrième thème, le Garde-manger gelé : 4 niveaux, le Glaçon, la Moufle et un nouveau boss, le Nez.
+- Cinquième thème, les Fourneaux du dessous : 4 niveaux, l'Allumette, la Casserole et un nouveau boss, le Ventre.
+- Six personnages à gagner dans l'Histoire : Glaçon, Moufle, Allumette, Casserole (Bruts), Petit Nez (Taillé) et Petit Ventre (Poli).
+- Bonus et malus visibles : un signe flotte au-dessus des tours et des monstres touchés, et le panneau montre les valeurs réelles en vert.
+- Page « Bonus et malus » (pause et menu Tours) : ce que fait chaque effet et comment ils se cumulent.
+- Équilibrage : un bonus de dégâts renforce aussi les brûlures.
+
 ## 0.3.0 (27 décembre 2026)
 - Correction : « Revendre » est en haut du panneau, loin d'« Améliorer », et demande une confirmation. Le choix de branche ignore les appuis trop rapides.
 - Vitesse x1, x2, x3 et x4.

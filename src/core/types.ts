@@ -3,6 +3,11 @@ import type { Faction, Nature, Rarity, Role } from "./rules";
 export type TargetMode = "premier" | "solide" | "proche";
 /** aura : aide les tours voisines. invocation : envoie des alliés sur le chemin. aucune : ne fait que récolter. */
 export type AttackKind = "tir" | "onde" | "aura" | "invocation" | "aucune";
+/** Bonus d'aura : vitesse d'attaque, dégâts, portée. */
+export type AuraKind = "haste" | "boost" | "reach";
+export interface AuraBonus { kind: AuraKind; value: number; /** Tour qui donne ce bonus. */ from: number }
+/** Tout ce qui peut toucher une tour ou un ennemi pendant un moment. */
+export type EffectKind = AuraKind | "stun" | "slow" | "freeze" | "burn" | "mark" | "rush" | "shield";
 /** depart : possédé d'office. histoire : butin des niveaux. gacha : Invocation. */
 export type Source = "depart" | "histoire" | "gacha";
 /** Branche d'amélioration choisie au niveau 3 : 0 = d'origine, 1 = débloquée par l'évolution. */
@@ -58,6 +63,10 @@ export interface BossDef {
   steal: number;
   /** 0 : pas de bouclier. */
   shieldEvery: number; shieldTime: number;
+  /** Touche toutes les tours à portée, et non une seule. */
+  stunAll?: boolean;
+  /** Avale un monstre voisin et regagne cette part de ses points de vie. */
+  devour?: { every: number; range: number; heal: number };
 }
 export interface EnemyDef {
   id: string; name: string; model: string; nature: Nature; note: string;
@@ -73,6 +82,12 @@ export interface EnemyDef {
   spit: { every: number; enemy: string; count: number } | null;
   /** Ennemis libérés à sa mort. */
   split: { enemy: string; count: number } | null;
+  /** Coups arrêtés net avant d'être blessé, brûlures exclues. */
+  lid?: number;
+  /** Vitesse en plus sous la moitié de ses points de vie. */
+  rage?: number;
+  /** Vitesse donnée aux voisins. */
+  rush?: number;
   /** Sa version élite, qui est aussi l'évolution du personnage. */
   elite: string | null;
   boss: BossDef | null;
@@ -103,7 +118,7 @@ export interface ThemeDef {
   sky: string[]; ground: string[]; road: string[]; soil: string[]; slot: string[];
   /** Couleur des lignes du menu, si le sol est trop clair pour du texte blanc. */
   card?: string;
-  decor: "foret" | "grenier" | "recif"; sun: string; light: number;
+  decor: "foret" | "grenier" | "recif" | "glacier" | "fourneau"; sun: string; light: number;
 }
 /** Tout ce que contient le jeu. */
 export interface Catalog {
@@ -140,7 +155,9 @@ export interface Enemy {
   freezeTicks: number;
   /** Après un gel ou un recul, l'ennemi y résiste un moment : pas de blocage infini. */
   immuneTicks: number;
-  stunIn: number; spitIn: number; shieldIn: number; shieldTicks: number;
+  stunIn: number; spitIn: number; shieldIn: number; shieldTicks: number; devourIn: number;
+  /** Coups que son couvercle arrête encore. */
+  lid: number;
 }
 export interface Projectile {
   id: number; from: string; x: number; y: number; targetId: number;
@@ -154,6 +171,8 @@ export type GameEvent =
   | { type: "fuite"; damage: number }
   | { type: "tir" | "onde" | "pose" | "amelioration" | "morsure" | "invocation"; tower: number }
   | { type: "recolte"; tower: number; gain: number }
+  | { type: "festin"; x: number; y: number; enemy: string; eaten: string }
+  | { type: "couvercle"; x: number; y: number; enemy: string }
   | { type: "vol"; x: number; y: number; gain: number }
   | { type: "vague"; wave: number; bonus: number };
 

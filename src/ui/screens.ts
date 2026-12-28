@@ -2,16 +2,35 @@ import { COPIES_TO_EVOLVE, type Reward } from "../core/profile";
 import { isHard } from "../core/levels";
 import { TICKS_PER_SECOND } from "../core/sim";
 import type { Catalog, GameState, LevelDef } from "../core/types";
-import { RARITY } from "./labels";
+import type { EffectKind } from "../core/types";
+import { EFFECT_ICON } from "../render/icons";
+import { EFFECT_TEXT, RARITY } from "./labels";
 import { openSheet } from "./sheet";
 
 type Faces = Record<string, string>;
 
-export function showPause(resume: () => void, restart: () => void, quit: () => void) {
+export function showPause(resume: () => void, restart: () => void, quit: () => void, effects: () => void) {
   openSheet(`<h1 id="screen-title">Pause</h1><p>Gloutombre en profite pour se curer les dents.</p>
     <button class="btn go" data-id="close">Reprendre</button>
+    <button class="btn" data-id="effects">Bonus et malus</button>
     <button class="btn" data-id="restart">Recommencer</button>
-    <button class="btn" data-id="quit">Abandonner<small>Sans récompense</small></button>`, { close: resume, restart, quit });
+    <button class="btn" data-id="quit">Abandonner<small>Sans récompense</small></button>`, { close: resume, restart, quit, effects });
+}
+
+/** Mode d'emploi des pictogrammes et du cumul des bonus. */
+export function showEffects(back: () => void) {
+  const list = (...kinds: EffectKind[]) => `<ul class="effects">${kinds.map((kind) => `<li><img src="${EFFECT_ICON[kind]}" alt="" /><div><b>${EFFECT_TEXT[kind][0]}</b><span>${EFFECT_TEXT[kind][1]}</span></div></li>`).join("")}</ul>`;
+  openSheet(`<h1 id="screen-title">Bonus et malus</h1><p>Ces signes flottent au-dessus des tours et des monstres tant que l'effet dure.</p>
+    <h2>Sur tes tours</h2>${list("haste", "boost", "reach", "stun")}
+    <h2>Comment ça se cumule</h2><ul class="rules">
+      <li><b>Deux fois le même bonus</b> : seul le plus fort compte. Dégâts +30 % et dégâts +50 % donnent +50 %.</li>
+      <li><b>Des bonus différents</b> agissent ensemble. Dégâts +50 % et vitesse +20 % donnent 1,5 × 1,2 = 1,8 fois plus de dégâts.</li>
+      <li><b>Le bonus de faction</b> se multiplie avec ceux des tours voisines. Il est déjà compris dans les chiffres affichés.</li>
+      <li><b>Une aura</b> n'aide ni une autre aura, ni la récolte régulière de Boulon.</li></ul>
+    <h2>Sur les monstres</h2>${list("slow", "freeze", "burn", "mark", "rush", "shield")}
+    <p class="note">Là aussi, le même effet ne s'additionne pas : le plus fort reste.</p>
+    <button class="btn go" data-id="close">Compris</button>`, { close: back });
+  document.querySelector("#screen")!.scrollTop = 0;
 }
 
 export function showEnd(catalog: Catalog, level: LevelDef, state: GameState, reward: Reward, copies: number, faces: Faces,

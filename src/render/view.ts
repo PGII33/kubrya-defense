@@ -1,11 +1,13 @@
 import {
   Box3, BoxGeometry, Color, DirectionalLight, DoubleSide, DynamicDrawUsage, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
-  MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, RingGeometry, Scene, Vector3, WebGLRenderer,
+  CanvasTexture, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, PerspectiveCamera, PlaneGeometry, RingGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer,
 } from "three";
 import { pathLength, pointAt } from "../core/path";
-import { BRANCH_LEVEL, enemyPosition, rangeOf } from "../core/sim";
-import type { Content, Enemy, GameEvent, GameState, ThemeDef } from "../core/types";
+import { BRANCH_LEVEL, enemyEffects, enemyPosition, rangeOf, towerEffects } from "../core/sim";
+import type { Content, EffectKind, Enemy, GameEvent, GameState, ThemeDef } from "../core/types";
+import { Cinema } from "./cinema";
 import { Effects } from "./effects";
+import { EFFECT_ART, EFFECT_KINDS } from "./icons";
 import { bakeIsland } from "./island";
 import { MODELS, PARTS } from "./models";
 import { meshOf } from "./voxel";
@@ -15,6 +17,7 @@ const ROAD_Y = -0.25;
 const PAD_Y = 0.25;
 const MAX_BARS = 160;
 const MAX_SHOTS = 128;
+const MAX_BADGES = 96;
 const COLORS: Record<string, string[]> = {
   "theiere-2": ["#8f3560", "#efbf46", "#fff3d2"],
   parapluie: ["#4f78c4", "#f0c850"],
@@ -28,6 +31,16 @@ const COLORS: Record<string, string[]> = {
   botte: ["#8a5a3c", "#a36d4a", "#f5f2ea"],
   "botte-2": ["#3d6b58", "#ffd24d", "#8a5a3c"],
   main: ["#563873", "#8b62ad", "#fff3d2", "#ffd24d"],
+  glacon: ["#a9e4fa", "#e9fbff", "#6cc3ea"],
+  "glacon-2": ["#5fb8e4", "#c4eefc", "#ffffff"],
+  moufle: ["#d8483f", "#fff3dc", "#c23c35"],
+  "moufle-2": ["#c8232c", "#ffd24d", "#fff6df"],
+  casserole: ["#3f74c4", "#f2f6fb", "#ffb84a"],
+  "casserole-2": ["#aab4c6", "#d8342f", "#f4f7fb"],
+  allumette: ["#d8342f", "#f0d5a4", "#ff9b3d"],
+  "allumette-2": ["#ffd24d", "#7ffbe6", "#ff9db0", "#2f3f94"],
+  nez: ["#563873", "#8b62ad", "#8ff0d8"],
+  ventre: ["#563873", "#b6e36c", "#fff3d2", "#7a4f98"],
   theiere: ["#4c9a90", "#efbf46", "#3a7d75"],
   chaussette: ["#f5f2ea", "#ec5b4c"],
   machoire: ["#563873", "#fff3d2", "#a63d5e", "#ff9b3d"],
@@ -40,6 +53,8 @@ const SHOTS: Record<string, string[]> = {
   maestro: ["#ffe58a", "#a9f0d0"], minuit: ["#c9b8ff", "#fff3d2"], nilo: ["#7ffbe6", "#ffffff"],
   bocal: ["#8fd8ea", "#c8f0fa", "#ffffff"], botte: ["#8a5a3c", "#f5f2ea"], loupiote: ["#ffe27a", "#7ffbe6"], ronce: ["#d9f0a8", "#e24d6b"], cigale: ["#ff9db0", "#ffd24d"],
   "mini-machoire": ["#fff3d2", "#a63d5e"], "mini-oeil": ["#c98cff", "#ff6a55"], "mini-main": ["#ffd24d", "#8b62ad"],
+  glacon: ["#8fd6f4", "#e9fbff", "#ffffff"], moufle: ["#ff9a8f", "#fff3dc"], allumette: ["#ff7a2f", "#ffd24d", "#7ffbe6"], casserole: ["#ffb84a", "#ff7a2f"],
+  "mini-nez": ["#8ff0d8", "#e9fbff"], "mini-ventre": ["#b6e36c", "#eaff7a", "#7fbf4d"],
 };
 
 interface Actor { group: Group; parts: Mesh<BoxGeometry, MeshLambertMaterial>[]; flash: number; action: number; level: number; type: string }
@@ -65,6 +80,14 @@ export class View {
   private pips = new InstancedMesh(new BoxGeometry(0.12, 0.12, 0.12), new MeshLambertMaterial({ color: "#ffd24d", emissive: "#6b4a00" }), 80);
   private range = new Mesh(new RingGeometry(0.965, 1, 72), new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.9, side: DoubleSide, depthTest: false }));
   private marker = new Mesh(new RingGeometry(0.62, 0.74, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: "#ffd24d", side: DoubleSide, depthTest: false }));
+  /** Une planche par effet : les pictogrammes flottent au-dessus des tours et des ennemis. */
+  private badges = new Map(EFFECT_KINDS.map((kind) => {
+    const map = new CanvasTexture(EFFECT_ART[kind]);
+    map.colorSpace = SRGBColorSpace;
+    map.magFilter = NearestFilter;
+    return [kind, new InstancedMesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map, depthTest: false }), MAX_BADGES)];
+  }));
+  readonly cinema: Cinema;
   private matrix = new Matrix4();
   private time = 0;
   private coreHit = 0;
@@ -88,7 +111,9 @@ export class View {
 
     this.scene.add(this.core);
 
-    for (const mesh of [this.bars, this.shots, this.pips]) {
+    this.cinema = new Cinema(this.renderer);
+    for (const mesh of this.badges.values()) mesh.renderOrder = 6;
+    for (const mesh of [this.bars, this.shots, this.pips, ...this.badges.values()]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false;
       mesh.count = 0;
@@ -239,7 +264,11 @@ export class View {
         const def = this.content.enemies[event.enemy]!;
         const colors = COLORS[def.model]!;
         if (def.flying) p.y += FLY_HEIGHT;
-        if (event.type === "touche") this.effects.burst(p.x, p.y, p.z, colors, 2, 1, 0.06);
+        if (event.type === "couvercle") this.effects.burst(p.x, p.y + 0.5, p.z, ["#ffffff", "#dfe7f2"], 3, 1.4, 0.05);
+        else if (event.type === "festin") {
+          this.effects.burst(p.x, p.y + 0.3, p.z, COLORS[this.content.enemies[event.eaten]!.model]!, 14, 2, 0.1);
+          for (const enemy of state.enemies) if (enemy.type === event.enemy) this.enemies.get(enemy.id)!.action = 1;
+        } else if (event.type === "touche") this.effects.burst(p.x, p.y, p.z, colors, 2, 1, 0.06);
         else {
           this.effects.burst(p.x, p.y, p.z, colors, def.boss ? 90 : def.coreDamage > 1 ? 30 : 11, def.boss ? 4 : 1.8, def.boss ? 0.22 : 0.1);
           if (def.boss) this.shake = 0.6;
@@ -318,6 +347,7 @@ export class View {
     const before = new Map(previous.enemies.map((e) => [e.id, e]));
     const positions = new Map<number, Vector3>();
     let bar = 0;
+    for (const mesh of this.badges.values()) mesh.count = 0;
 
     for (const enemy of state.enemies) {
       const actor = this.enemies.get(enemy.id)!;
@@ -332,6 +362,7 @@ export class View {
       actor.group.position.copy(position);
       this.pose(actor, enemy, dist, Math.atan2(at.dx, at.dy), dt, moving);
       bar = this.bar(enemy, position, bar);
+      this.badge(enemyEffects(this.content, state, enemy), position, this.barHeight(enemy) + 0.24, 0.27);
     }
     this.bars.count = bar;
     this.bars.instanceMatrix.needsUpdate = true;
@@ -356,7 +387,8 @@ export class View {
       } else actor.group.rotation.y = this.cameraAngle() + Math.sin(this.time * 0.8 + tower.id) * 0.25;
       const stunned = tower.stun > 0;
       actor.group.rotation.z = stunned ? 0.3 + Math.sin(this.time * 14) * 0.06 : 0;
-      actor.parts[0]!.material.color.set(stunned ? "#77708c" : "#ffffff");
+      for (const part of actor.parts) part.material.color.set(stunned ? "#77708c" : "#ffffff");
+      this.badge(towerEffects(this.content, state, tower), position, 1.2 * scale, 0.36);
       for (let i = 0; i <= tower.level; i++) {
         const offset = (i - tower.level / 2) * 0.17;
         const angle = this.cameraAngle();
@@ -367,6 +399,8 @@ export class View {
     }
     this.pips.count = pip;
     this.pips.instanceMatrix.needsUpdate = true;
+
+    for (const mesh of this.badges.values()) mesh.instanceMatrix.needsUpdate = true;
 
     const oldAllies = new Map(previous.allies.map((a) => [a.id, a]));
     for (const ally of state.allies) {
@@ -429,16 +463,47 @@ export class View {
       actor.group.position.y += Math.abs(Math.sin(dist * 7)) * 0.1 + Math.sin(actor.action * Math.PI) * 0.4;
       actor.group.rotation.z = Math.sin(dist * 7) * 0.07;
       actor.group.rotation.x = Math.sin(actor.action * Math.PI) * 0.9;
-    } else if (enemy.type === "chaussette" || enemy.type === "botte") {
+    } else if (enemy.type === "nez") {
+      // Il renifle, puis éternue d'un coup vers l'avant.
+      const sneeze = Math.sin(actor.action * Math.PI);
+      actor.group.rotation.x = -0.04 + Math.sin(this.time * 5) * 0.03 + sneeze * 0.55;
+      actor.group.rotation.z = Math.sin(dist * 7) * 0.05;
+      actor.group.scale.setScalar(1 + sneeze * 0.12);
+    } else if (enemy.type === "ventre") {
+      // Il ballotte, et gonfle quand il avale.
+      const gulp = Math.sin(actor.action * Math.PI) * 0.22;
+      const wobble = Math.sin(dist * 8) * 0.03;
+      actor.group.scale.set(1 + wobble + gulp, 1 - wobble + gulp * 0.4, 1 + wobble + gulp);
+      actor.group.rotation.z = Math.sin(dist * 4) * 0.06;
+    } else if (enemy.type === "chaussette" || enemy.type === "botte" || enemy.type === "glacon" || enemy.type === "allumette") {
       actor.group.position.y += Math.abs(Math.sin(dist * 5 + enemy.id)) * 0.2;
       actor.group.rotation.x = Math.sin(dist * 10 + enemy.id * 2) * 0.12;
     } else actor.group.rotation.z = Math.sin(dist * 9 + enemy.id) * 0.11;
+    if (this.content.enemies[enemy.type]!.lid) actor.parts[1]!.visible = enemy.lid > 0;
     const boss = !!this.content.enemies[enemy.type]!.boss;
     const tint = enemy.freezeTicks > 0 ? "#8fc4ff" : enemy.burnTicks > 0 ? (boss ? "#ffe0c8" : "#ffb38a") : enemy.markTicks > 0 ? (boss ? "#e6d0ff" : "#cf9dff") : enemy.slowTicks > 0 ? (boss ? "#d3efc0" : "#b4e37d") : "#ffffff";
     for (const part of actor.parts) {
       part.material.emissive.set("#ffffff").multiplyScalar(actor.flash * 0.55);
       part.material.color.set(tint);
     }
+  }
+
+  private barHeight(enemy: Enemy): number {
+    const def = this.content.enemies[enemy.type]!;
+    return def.boss ? 2.3 : def.coreDamage > 1 ? 1.25 : 1;
+  }
+  /** Rangée de pictogrammes face à la caméra. */
+  private badge(kinds: EffectKind[], position: Vector3, height: number, size: number) {
+    if (!kinds.length) return;
+    const right = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+    const center = position.clone().setY(position.y + height);
+    kinds.forEach((kind, i) => {
+      const mesh = this.badges.get(kind)!;
+      if (mesh.count >= MAX_BADGES) return;
+      const p = center.clone().addScaledVector(right, (i - (kinds.length - 1) / 2) * size * 1.06);
+      this.matrix.makeRotationFromQuaternion(this.camera.quaternion).scale(new Vector3(size, size, 1)).setPosition(p);
+      mesh.setMatrixAt(mesh.count++, this.matrix);
+    });
   }
 
   /** Barre de vie face à la caméra : un fond puis un remplissage. Masquée tant que l'ennemi est intact. */
@@ -448,7 +513,7 @@ export class View {
     const width = boss ? 1.7 : 0.6, thick = boss ? 0.16 : 0.09;
     const ratio = Math.max(0, enemy.hp / enemy.maxHp);
     const right = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
-    const center = position.clone().setY(position.y + (boss ? 2.3 : this.content.enemies[enemy.type]!.coreDamage > 1 ? 1.25 : 1));
+    const center = position.clone().setY(position.y + this.barHeight(enemy));
     const put = (length: number, height: number, shift: number, color: string) => {
       const p = center.clone().addScaledVector(right, shift);
       this.matrix.makeRotationFromQuaternion(this.camera.quaternion).scale(new Vector3(length, height, 1)).setPosition(p);

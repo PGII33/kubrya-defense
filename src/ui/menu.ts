@@ -5,7 +5,8 @@ import { factionsOf, FACTION_STEPS } from "../core/factions";
 import { baseId, findLevel, HARD, isHard } from "../core/levels";
 import { levelsOf } from "../core/sim";
 import type { Catalog, LevelDef, PathIndex, TowerDef } from "../core/types";
-import { bonusText, FACTION, hint, RARITY, ROLE, statsOf, strongAgainst } from "./labels";
+import { auraNotes, bonusText, FACTION, hint, RARITY, ROLE, statsOf, strongAgainst } from "./labels";
+import { showEffects } from "./screens";
 import { closeSheet, openSheet } from "./sheet";
 
 type Tab = "histoire" | "tours" | "invocation";
@@ -14,6 +15,8 @@ const TABS: [Tab, string][] = [["histoire", "Histoire"], ["tours", "Tours"], ["i
 export interface MenuActions {
   play(levelId: string): void;
   change(profile: Profile): void;
+  /** Joue la cinématique, puis appelle done. */
+  summon(gains: Gain[], done: () => void): void;
 }
 
 /** Menus entre les parties. Toute la progression passe par les fonctions de core/profile. */
@@ -30,6 +33,7 @@ export class Menu {
       if (go === "tab") this.open(arg as Tab);
       else if (go === "level") this.levelSheet(this.catalog.levels.find((l) => l.id === arg)!);
       else if (go === "unit") this.unitSheet(this.catalog.towers[arg!]!);
+      else if (go === "effects") showEffects(closeSheet);
       else if (go === "pull") this.pull(Number(arg) as 1 | 10);
     });
   }
@@ -132,6 +136,7 @@ export class Menu {
       return `<button class="unit r-${unit.rarity}" data-go="unit" data-arg="${unit.id}"><img src="${this.face(unit.id)}" alt="" /><b>${unit.short}</b><small>${state}</small>${team.includes(unit.id) ? '<em>Équipe</em>' : ""}</button>`;
     }).join("");
     return `<section class="team"><h2>Ton équipe</h2><div class="slots">${slots}</div>${this.bonuses()}</section>
+      <button class="btn effects-help" data-go="effects">Comprendre les bonus et malus</button>
       <section><h2>Collection <span class="count">${Object.keys(units).length} sur ${all.length}</span></h2><div class="grid">${cards}</div></section>`;
   }
   private bonuses(): string {
@@ -166,7 +171,7 @@ export class Menu {
       <button class="btn up" data-id="evolve" aria-disabled="${!canEvolve(this.catalog, this.profile, unit.id)}">Faire évoluer</button></div>`;
     openSheet(`<div class="cast r-${unit.rarity}"><img src="${this.faces[path === 1 ? `${unit.id}-2` : unit.id]}" alt="" class="${path === 1 && !owned.evolved ? "shadow" : ""}" /></div>
       <h1 id="screen-title">${unit.name}</h1><p class="tags"><b class="r-${unit.rarity}">${RARITY[unit.rarity]}</b> ${ROLE[unit.role]}, ${FACTION[unit.faction]}<br />${strongAgainst(unit.nature)}</p>
-      <p class="lore">${unit.lore}</p><p>${unit.summary}${unit.max ? ` ${unit.max} au maximum par partie.` : ""}</p>
+      <p class="lore">${unit.lore}</p><p>${unit.summary}${unit.max ? ` ${unit.max} au maximum par partie.` : ""}</p>${auraNotes(unit) ? `<p class="note">${auraNotes(unit)}</p>` : ""}
       <h2>À partir du niveau 3</h2>
       <div class="segment" role="group" aria-label="Branche">${unit.paths.map((p, i) => `<button data-id="path${i}" aria-pressed="${i === path}">${p.name}${i === 1 && !owned.evolved ? " (évolution)" : ""}</button>`).join("")}</div>
       <p class="branch">${branch.summary}</p>${table}${evolution}
@@ -205,14 +210,18 @@ export class Menu {
   private pull(count: 1 | 10) {
     const result = pull(this.catalog, this.profile, count);
     if (!result) return;
+    closeSheet();
     this.update(result.profile);
+    this.actions.summon(result.gains, () => this.pulled(result.gains, count));
+  }
+  private pulled(gains: Gain[], count: 1 | 10) {
     const card = (gain: Gain, i: number) => {
       const unit = this.catalog.towers[gain.id]!;
       return `<li class="r-${unit.rarity}" style="--i:${i}"><img src="${this.faces[unit.id]}" alt="" /><b>${unit.short}</b><small>${RARITY[unit.rarity]}</small><em>${gain.isNew ? "Nouveau" : gain.refund ? `+${gain.refund} Prismes` : "+1 exemplaire"}</em></li>`;
     };
     const again = this.profile.prismes >= count * PULL_COST;
-    openSheet(`<h1 id="screen-title">${result.gains.some((g) => g.isNew) ? "Quelqu'un se réveille !" : "Des visages connus"}</h1>
-      <ul class="pulls${count === 1 ? " one" : ""}">${result.gains.map(card).join("")}</ul>
+    openSheet(`<h1 id="screen-title">${gains.some((g) => g.isNew) ? "Quelqu'un se réveille !" : "Des visages connus"}</h1>
+      <ul class="pulls${count === 1 ? " one" : ""}">${gains.map(card).join("")}</ul>
       <div class="two"><button class="btn" data-id="again" aria-disabled="${!again}">Encore ${count}</button><button class="btn go" data-id="close">Continuer</button></div>`, { close: closeSheet, again: () => this.pull(count) }, true);
   }
 }

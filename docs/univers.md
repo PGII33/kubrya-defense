@@ -36,6 +36,12 @@ L'évolution débloque la seconde branche d'améliorations (voir `regles.md`). L
 | Chandelle | Bibelots | Brut | Veilleuse : brûle longtemps | Grand chandelier : 5 flammes |
 | Bocal | Bibelots | Brut | Jet d'eau : ralentit | Aquarium : vague glacée de zone |
 | Botte trouée | Bibelots | Brut | Semelle de plomb : gros coup | Cuissarde : piétine tout autour |
+| Glaçon | Bibelots | Brut | Glace pilée : fige et rebondit | Iceberg : fige tout autour |
+| Moufle esseulée | Bibelots | Brut | Paire de moufles : dégâts des voisines | Gant de boxe : dégâts et vitesse |
+| Allumette | Bibelots | Brut | Longue allumette : très longue portée | Feu d'artifice : explose au loin |
+| Casserole | Bibelots | Brut | Friture : brûle tout autour | Cocotte-minute : explosion énorme |
+| Petit Nez | Morceaux | Taillé | Gros rhume : ralentit et fragilise | Atchoum final : repousse en plus |
+| Petit Ventre | Morceaux | Poli | Brûlures d'estomac : flaque d'acide | Gouffre acide : fragilise en plus |
 | Petite Mâchoire | Morceaux | Taillé | Croqueuse : morsure énorme | Gueule béante : avale et fige |
 | Loupiote | Abyssaires | Taillé | Falot : portée des voisines | Grande baudroie : portée et dégâts |
 | Dame Ronce | Sylvemousse | Poli | Églantier : poison à rebonds | Reine des ronces : trois épines |
@@ -58,5 +64,7 @@ Les rangs affichés sur les planches de `references/` datent d'avant cette éche
 | 1. L'Île mal mâchée (tuto) | Théières, chaussettes, Ébouillanteuse | La Mâchoire : mord les tours, recrache des chaussettes |
 | 2. Le Grenier des orages | Parapluies volants, chandelles qui soignent, Ouragan | L'Œil : hypnotise la meilleure tour, ferme la paupière |
 | 3. La Mer sans fond | Bocaux blindés, bottes pleines de chaussettes, Aquarium, Cuissarde | La Main : assomme les tours, vole des Gravats, sème des bottes |
+| 4. Le Garde-manger gelé | Glaçons que rien ne ralentit, moufles qui pressent les autres, Iceberg, Gant de boxe | Le Nez : éternue sur toutes les tours proches, crache des glaçons |
+| 5. Les Fourneaux du dessous | Casseroles à couvercle, allumettes qui s'emportent, Cocotte-minute, Feu d'artifice | Le Ventre : avale ses voisins pour se soigner |
 
 Chaque boss est un morceau de Gloutombre. Le boss final du jeu sera Gloutombre lui-même, une fois ses morceaux vaincus.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG, contentOf } from "../src/content";
-import { applyCommands, createGame, earlyBonus, enemyPosition, rangeOf, step, TICKS_PER_SECOND } from "../src/core/sim";
+import { applyCommands, aurasOn, autoLaunch, createGame, earlyBonus, enemyEffects, enemyPosition, rangeOf, realLevel, step, TICKS_PER_SECOND, towerEffects } from "../src/core/sim";
 import type { Command, Enemy, GameState } from "../src/core/types";
 import { decide, PLANS } from "./bot";
 
@@ -15,7 +15,7 @@ const advance = (state: GameState, seconds: number) => {
 const poser = (slot: number, tower: string): Command => ({ type: "poser", slot, tower });
 const enemy = (id: number, type: string, dist: number, hp = 1000): Enemy => ({
   id, type, dist, hp, maxHp: 1000, lane: 0, slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0,
-  stunIn: 60, spitIn: 9999, shieldIn: 9999, shieldTicks: 0,
+  stunIn: 60, spitIn: 9999, shieldIn: 9999, shieldTicks: 0, devourIn: 9999, lid: 0,
 });
 /** Une vague en cours avec ces ennemis, et une tour au niveau et sur la branche voulus à la dalle 2, près du début du chemin. */
 const duel = (type: string, level: number, path: 0 | 1, enemies: Enemy[]): GameState => {
@@ -186,6 +186,93 @@ describe("nouveautés 0.3", () => {
       }
     }
   }, 60_000);
+});
+
+describe("nouveautés 0.4", () => {
+  const alone = (...enemies: Enemy[]): GameState => ({ ...rich(), phase: "vague", wave: 1, enemies, nextId: 500 });
+  it("l'enchaînement automatique attend la première vague et la fin de la précédente", () => {
+    expect(autoLaunch(CONTENT, game())).toBe(false);
+    expect(autoLaunch(CONTENT, alone(enemy(1, "theiere", 1)))).toBe(false);
+    const between: GameState = { ...game(), wave: 1, prepTicks: 300 };
+    expect(autoLaunch(CONTENT, between)).toBe(true);
+    expect(step(CONTENT, between, [{ type: "lancerVague" }])).toMatchObject({ wave: 2, gravats: between.gravats + earlyBonus(CONTENT, between) });
+    expect(autoLaunch(CONTENT, { ...between, wave: CONTENT.waves.length })).toBe(false);
+  });
+  it("deux auras du même bonus : seule la plus forte compte ; des bonus différents agissent ensemble", () => {
+    // Les deux dalles les plus proches de celle de Pip, pour être à portée des deux auras.
+    const { slots } = CONTENT.map;
+    const away = (i: number) => Math.hypot(slots[i]![0] - slots[2]![0], slots[i]![1] - slots[2]![1]);
+    const [near, next] = slots.map((_, i) => i).filter((i) => i !== 2).sort((a, b) => away(a) - away(b));
+    const state = applyCommands(CONTENT, duel("pip", 0, 0, []), [poser(near!, "moufle"), poser(next!, "maestro")]);
+    const [pip, glove, maestro] = state.towers as [typeof state.towers[0], typeof state.towers[0], typeof state.towers[0]];
+    const kinds = () => Object.fromEntries(aurasOn(CONTENT, state, pip!).map((b) => [b.kind, b.value]));
+    Object.assign(glove!, { level: 4, path: 1 });
+    Object.assign(maestro!, { level: 4, path: 0 });
+    expect(kinds()).toEqual({ haste: 0.48, boost: 0.5 });
+    Object.assign(maestro!, { path: 1 });
+    expect(kinds()).toEqual({ haste: 0.52, boost: 0.6 });
+    expect(towerEffects(CONTENT, state, pip!)).toEqual(["haste", "boost"]);
+    const real = realLevel(CONTENT, state, pip!), base = CATALOG.towers.pip!.base[0]!;
+    expect(real.damage).toBeCloseTo(base.damage! * 1.6);
+    expect(real.cooldown).toBeCloseTo(base.cooldown / 1.52);
+    expect(aurasOn(CONTENT, state, maestro!)).toEqual([]);
+    maestro!.stun = glove!.stun = 10;
+    expect(kinds()).toEqual({});
+    expect(towerEffects(CONTENT, state, glove!)).toEqual(["stun"]);
+  });
+  it("aucune aura n'accélère la récolte de Boulon", () => {
+    const income = (helper: string[]) => {
+      let state = applyCommands(CONTENT, duel("boulon", 0, 0, [{ ...enemy(1, "theiere", 0), freezeTicks: 9999 }]), helper.map((t, i) => poser(3 + i, t)));
+      state = { ...state, towers: state.towers.map((t) => (t.type === "boulon" ? t : { ...t, level: 4 })) };
+      return advance(state, 20.5).gravats - state.gravats;
+    };
+    expect(income(["maestro", "moufle"])).toBe(income([]));
+    expect(income([])).toBeGreaterThan(0);
+  });
+  it("un bonus de dégâts renforce aussi les brûlures", () => {
+    const burn = (level: number) => {
+      const state = applyCommands(CONTENT, duel("chandelle", 0, 0, [enemy(1, "theiere", 2)]), [poser(3, "moufle")]);
+      if (level) state.towers[1]!.level = level;
+      else state.towers = [state.towers[0]!];
+      return advance(state, 0.6).enemies[0]!.burn;
+    };
+    expect(burn(4)).toBeCloseTo(burn(0) * 1.3);
+  });
+  it("rien ne ralentit, ne fige ni ne repousse un Glaçon", () => {
+    for (const type of ["mousso", "minuit", "parapluie"]) {
+      const free = advance(alone(enemy(1, "glacon", 1.5)), 1).enemies[0]!.dist;
+      const held = advance(duel(type, 0, 0, [enemy(1, "glacon", 1.5)]), 1);
+      expect(held.enemies[0]!.dist).toBeCloseTo(free);
+      expect(enemyEffects(CONTENT, held, held.enemies[0]!)).not.toContain("slow");
+    }
+  });
+  it("la Moufle presse ses voisins, pas elle-même ; l'Allumette blessée accélère", () => {
+    const run = (...enemies: Enemy[]) => advance(alone(...enemies), 1).enemies.map((e, i) => e.dist - enemies[i]!.dist);
+    const [tea, glove] = run(enemy(1, "theiere", 3), enemy(2, "moufle", 3));
+    expect(tea).toBeCloseTo(0.85 * 1.4);
+    expect(glove).toBeCloseTo(1);
+    expect(run(enemy(1, "allumette", 3, 400))[0]).toBeCloseTo(1.1 * 1.8);
+    expect(run(enemy(1, "allumette", 3, 900))[0]).toBeCloseTo(1.1);
+  });
+  it("le couvercle arrête les premiers coups, pas les brûlures", () => {
+    const pot = (type: string) => advance(duel(type, 0, 0, [{ ...enemy(1, "casserole", 2), lid: 2 }]), 1).enemies[0]!;
+    expect(pot("pip")).toMatchObject({ hp: 1000 });
+    expect(pot("chandelle").hp).toBeLessThan(1000);
+    expect(advance(duel("coucou", 0, 0, [{ ...enemy(1, "casserole", 2), lid: 2 }]), 2).enemies[0]!.hp).toBeLessThan(1000);
+  });
+  it("le Nez assomme toutes les tours proches d'un coup", () => {
+    const state = applyCommands(CONTENT, duel("pip", 0, 0, [enemy(1, "nez", 1)]), [poser(0, "pip")]);
+    expect(advance(state, 2.1).towers.every((t) => t.stun > 0)).toBe(true);
+  });
+  it("le Ventre avale un monstre voisin pour se soigner, sans récompense", () => {
+    const start = alone({ ...enemy(1, "ventre", 3, 500), devourIn: 5 }, enemy(2, "chaussette", 3.2));
+    const after = advance(start, 0.5);
+    expect(after.enemies.map((e) => e.type)).toEqual(["ventre"]);
+    expect(after.enemies[0]!.hp).toBeCloseTo(550);
+    expect(after).toMatchObject({ gravats: start.gravats, kills: 0 });
+    // Seul, il n'a rien à manger.
+    expect(advance(alone({ ...enemy(1, "ventre", 3, 500), devourIn: 5 }), 0.5).enemies[0]!.hp).toBe(500);
+  });
 });
 
 describe("boss", () => {

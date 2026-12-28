@@ -189,6 +189,81 @@ const MAIN: VoxelBox[] = [
   // Cicatrice et verrues.
   [-9, -3, 24, 24, 6, 6, "#a63d5e"], [-7, -7, 23, 25, 6, 6, "#fff3d2"], [-5, -5, 23, 25, 6, 6, "#fff3d2"], ...ball(9, 14, 6, 1.6, 1.6, 1.6, "#8b62ad"), ...ball(14, 14, 3, 1.5, 1.5, 1.5, "#8b62ad"),
 ];
+/** Cylindre debout. */
+const disc = (r: number, y0: number, y1: number, color: string, cx = 0, cz = 0): VoxelBox[] => {
+  const boxes: VoxelBox[] = [];
+  for (let x = -Math.floor(r); x <= r; x++)
+    for (let z = -Math.floor(r); z <= r; z++) if (x * x + z * z <= r * r) boxes.push([cx + x, cx + x, y0, y1, cz + z, cz + z, color]);
+  return boxes;
+};
+const GLACON: VoxelBox[] = [
+  [-4, -2, 0, 1, -1, 2, "#3f8fc4"], [2, 4, 0, 1, -1, 2, "#3f8fc4"],
+  [-5, 5, 2, 12, -5, 5, "#a9e4fa"], [-5, 5, 2, 3, -5, 5, "#6cc3ea"], [-4, 4, 12, 12, -4, 4, "#e9fbff"], [-5, 5, 13, 13, -5, -5, "#e9fbff"], [-5, -5, 13, 13, -5, 1, "#e9fbff"],
+  [-5, -5, 5, 11, 5, 5, "#e9fbff"], [-4, -3, 11, 11, 6, 6, "#ffffff"], [5, 5, 4, 7, 5, 5, "#6cc3ea"],
+  [-3, -2, 7, 9, 6, 6, "#16324f"], [2, 3, 7, 9, 6, 6, "#16324f"], [-3, -3, 9, 9, 6, 6, "#ffffff"], [2, 2, 9, 9, 6, 6, "#ffffff"], [-1, 1, 5, 5, 6, 6, "#16324f"],
+  // Un petit pois, pris dans la glace depuis des années.
+  [3, 4, 4, 5, 6, 6, "#7ed957"], [-6, -6, 5, 8, -2, 1, "#c9f1ff"], [6, 6, 8, 10, -1, 2, "#c9f1ff"],
+];
+const MOUFLE: VoxelBox[] = [
+  [-4, 4, 0, 3, -3, 3, "#fff3dc"], [-4, 4, 1, 1, -4, 4, "#fff3dc"], [-4, 4, 3, 3, -4, 4, "#e8d8b8"],
+  [-5, 5, 4, 12, -3, 3, "#d8483f"], ...ball(0, 12, 0, 5.4, 4.4, 3.4, "#d8483f"), [-5, 5, 5, 5, -3, 3, "#fff3dc"], [-4, -4, 5, 5, 4, 4, "#d8483f"],
+  ...ball(7, 9, 0, 2.6, 3.6, 2.6, "#c23c35"), [5, 6, 5, 8, -2, 2, "#c23c35"],
+  [-3, -2, 10, 12, 4, 4, "#ffffff"], [1, 2, 10, 12, 4, 4, "#ffffff"], [-2, -2, 10, 11, 5, 5, "#29213c"], [1, 1, 10, 11, 5, 5, "#29213c"],
+  [-2, 1, 8, 8, 4, 4, "#7a1f22"], [-3, -3, 9, 9, 4, 4, "#7a1f22"], [2, 2, 9, 9, 4, 4, "#7a1f22"], [-1, 0, 14, 14, 4, 4, "#fff3dc"],
+];
+const ALLUMETTE: VoxelBox[] = [
+  [-3, -2, 0, 0, 0, 2, "#7a5236"], [2, 3, 0, 0, 0, 2, "#7a5236"], [-2, -2, 1, 2, 0, 1, "#c9a271"], [2, 2, 1, 2, 0, 1, "#c9a271"],
+  [-2, 2, 2, 12, -2, 2, "#f0d5a4"], [-2, -2, 3, 11, 2, 2, "#d9b67e"], [1, 1, 5, 9, 3, 3, "#d9b67e"],
+  [-4, -3, 6, 7, 0, 1, "#c9a271"], [-5, -5, 7, 10, 0, 1, "#c9a271"], [3, 4, 6, 7, 0, 1, "#c9a271"], [5, 5, 7, 10, 0, 1, "#c9a271"],
+  ...ball(0, 15, 0, 4.2, 4.4, 4, "#d8342f"), [-3, -2, 15, 16, 4, 4, "#fff3dc"], [2, 3, 15, 16, 4, 4, "#fff3dc"], [-2, -2, 15, 15, 5, 5, "#29213c"], [2, 2, 15, 15, 5, 5, "#29213c"],
+  [-3, -1, 17, 17, 4, 4, "#6e1416"], [1, 3, 17, 17, 4, 4, "#6e1416"], [-1, 1, 13, 13, 4, 4, "#6e1416"],
+  [-1, 1, 19, 20, -1, 1, "#ff9b3d"], [0, 0, 21, 22, 0, 0, "#ffe58a"], [1, 1, 20, 21, 0, 0, "#ff9b3d"],
+];
+const CASSEROLE: VoxelBox[] = [
+  [-4, -2, 0, 1, -1, 3, "#29406b"], [2, 4, 0, 1, -1, 3, "#29406b"],
+  ...disc(6.4, 2, 8, "#3f74c4"), ...disc(6.4, 2, 2, "#2f5a9c"), ...disc(6.8, 9, 9, "#f2f6fb"), ...disc(5.4, 9, 9, "#ffb84a"),
+  [-13, -7, 7, 8, -1, 1, "#2b2f42"], [-14, -14, 7, 8, -1, 1, "#ffd24d"],
+  [-3, -2, 5, 7, 6, 7, "#fff6df"], [2, 3, 5, 7, 6, 7, "#fff6df"], [-2, -2, 5, 6, 8, 8, "#1b2132"], [2, 2, 5, 6, 8, 8, "#1b2132"], [-4, -1, 8, 8, 6, 7, "#1f3a68"], [1, 4, 8, 8, 6, 7, "#1f3a68"],
+  [-1, 1, 3, 3, 7, 7, "#1b2132"],
+];
+const CASSEROLE_COUVERCLE: VoxelBox[] = [...disc(6.6, 10, 10, "#dfe7f2"), ...disc(5, 11, 11, "#c3cfdf"), ...disc(3, 12, 12, "#dfe7f2"), [-1, 1, 13, 14, -1, 1, "#d8342f"], [-4, -4, 11, 11, 3, 3, "#ffffff"]];
+const CASSEROLE_2: VoxelBox[] = [
+  [-5, -3, 0, 1, -1, 3, "#2b2f42"], [3, 5, 0, 1, -1, 3, "#2b2f42"],
+  ...disc(7.4, 2, 11, "#aab4c6"), ...disc(7.4, 2, 3, "#7f8aa0"), ...disc(7.6, 7, 7, "#d8342f"), ...disc(7.6, 12, 12, "#dfe7f2"),
+  [-11, -8, 9, 10, -2, 2, "#2b2f42"], [8, 11, 9, 10, -2, 2, "#2b2f42"],
+  [-4, -2, 9, 11, 7, 8, "#ffe58a"], [2, 4, 9, 11, 7, 8, "#ffe58a"], [-3, -3, 9, 10, 9, 9, "#1b2132"], [3, 3, 9, 10, 9, 9, "#1b2132"], [-5, -1, 12, 12, 7, 8, "#1b2132"], [1, 5, 12, 12, 7, 8, "#1b2132"],
+  [-3, 3, 4, 5, 8, 8, "#1b2132"], [-3, -3, 5, 5, 9, 9, "#ffffff"], [-1, -1, 5, 5, 9, 9, "#ffffff"], [1, 1, 5, 5, 9, 9, "#ffffff"], [3, 3, 5, 5, 9, 9, "#ffffff"],
+];
+const COUVERCLE_2: VoxelBox[] = [
+  ...disc(7.2, 13, 13, "#7f8aa0"), ...disc(6, 14, 14, "#aab4c6"), ...disc(3.6, 15, 15, "#aab4c6"), [-6, 6, 16, 16, -1, 1, "#2b2f42"], [-1, 1, 16, 18, -1, 1, "#ffd24d"], [0, 0, 19, 19, 0, 0, "#d8342f"],
+  // Il siffle.
+  ...ball(4, 20, 0, 2, 1.6, 1.8, "#f4f7fb"), ...ball(6, 23, 0, 1.5, 1.4, 1.4, "#ffffff"), ...ball(-4, 21, 0, 1.6, 1.4, 1.4, "#f4f7fb"),
+];
+/** Un nez sur pattes : l'arête monte vers l'arrière, le bout avance. */
+const nose = (skin: string, light: string, dark: string, drip: string): VoxelBox[] => [
+  [-5, -3, 0, 1, -2, 2, dark], [3, 5, 0, 1, -2, 2, dark],
+  ...ball(0, 5.6, 1, 4.6, 4, 5.2, skin), ...ball(-4.6, 4.6, 0, 3.2, 3, 3.8, skin), ...ball(4.6, 4.6, 0, 3.2, 3, 3.8, skin),
+  ...[8, 9, 10, 11, 12, 13, 14, 15, 16, 17].map((y): VoxelBox => [y < 12 ? -3 : -2, y < 12 ? 3 : 2, y, y, -4, 5 - Math.round((y - 8) * 0.55), skin]),
+  [-1, 0, 7, 8, 6, 6, light], [-1, -1, 9, 13, 3, 4, light],
+  [-3, -2, 2, 3, 4, 5, "#291a3a"], [2, 3, 2, 3, 4, 5, "#291a3a"], [-3, -3, 0, 1, 5, 5, drip], [2, 3, -1, 1, 5, 5, drip], [2, 2, -2, -1, 5, 5, drip],
+  [-5, -3, 11, 13, 0, 2, "#fff3d2"], [3, 5, 11, 13, 0, 2, "#fff3d2"], [-4, -4, 11, 12, 3, 3, "#291a3a"], [4, 4, 11, 12, 3, 3, "#291a3a"], [-6, -3, 14, 14, 0, 3, dark], [3, 6, 14, 14, 0, 3, dark],
+  ...ball(3.5, 8, 4, 1.3, 1.3, 1.3, light), [4, 4, 9, 11, 4, 4, dark],
+];
+/** Un ventre sur pattes : une bouche au milieu, une serviette autour du cou. */
+const belly = (skin: string, light: string, dark: string, acid: string): VoxelBox[] => [
+  [-5, -2, 0, 1, -2, 3, dark], [2, 5, 0, 1, -2, 3, dark],
+  ...ball(0, 8.5, 0, 8, 7, 6.6, skin), ...ball(0, 8, 2.4, 5.8, 5.2, 5, light),
+  [-9, -8, 6, 10, -1, 1, dark], [8, 9, 6, 10, -1, 1, dark],
+  // La bouche, et ce qui en déborde.
+  [-4, 4, 6, 8, 7, 7, "#291a3a"], [-3, 3, 6, 6, 7, 7, acid], [-4, -4, 8, 8, 8, 8, "#fff3d2"], [-2, -2, 8, 8, 8, 8, "#fff3d2"], [0, 0, 8, 8, 8, 8, "#fff3d2"], [2, 2, 8, 8, 8, 8, "#fff3d2"], [4, 4, 8, 8, 8, 8, "#fff3d2"], [-3, -3, 6, 6, 8, 8, "#fff3d2"], [3, 3, 6, 6, 8, 8, "#fff3d2"],
+  [1, 1, 3, 5, 7, 7, acid], [-1, -1, 4, 5, 7, 7, acid],
+  [-4, -2, 11, 12, 6, 7, "#ff9b3d"], [2, 4, 11, 12, 6, 7, "#ff9b3d"], [-3, -3, 11, 11, 8, 8, "#291a3a"], [3, 3, 11, 11, 8, 8, "#291a3a"], [-5, -2, 13, 13, 5, 6, dark], [2, 5, 13, 13, 5, 6, dark],
+  ...disc(4, 15, 15, "#fff6df"), [-3, 3, 16, 16, -2, 2, dark], [-6, -4, 14, 14, -1, 2, "#fff6df"], [4, 6, 14, 14, -1, 2, "#fff6df"], [-1, 1, 14, 15, 3, 5, "#d8483f"],
+];
+const PETIT_NEZ = nose("#7a55a0", "#a07fc4", "#4a2f63", "#8ff0d8");
+const PETIT_VENTRE = belly("#6b4590", "#8f68b4", "#4a2f63", "#b6e36c");
+const NEZ: VoxelBox[] = [...double(nose("#563873", "#8b62ad", "#33233f", "#8ff0d8")), ...ball(-8, 13, 7, 1.8, 1.8, 1.8, "#a63d5e"), [-3, 2, 24, 25, 8, 8, "#a63d5e"]];
+const VENTRE: VoxelBox[] = [...double(belly("#563873", "#7a4f98", "#33233f", "#b6e36c")), [8, 14, 22, 22, 9, 9, "#a63d5e"], [10, 10, 21, 24, 9, 9, "#fff3d2"], [13, 13, 20, 23, 9, 9, "#fff3d2"]];
 const NOYAU: VoxelBox[] = [
   ...ball(0, 7, 0, 4.4, 6.4, 4.4, "#6ff0e4"), ...ball(0, 7, 0, 5.2, 2, 5.2, "#c9fffa"),
   [-1, 1, 14, 14, -1, 1, "#ffffff"],
@@ -274,6 +349,37 @@ const PETITE_MAIN_2: VoxelBox[] = [
   ...hand("#c4474f", "#de6a63", "#ffe58a", "#ffd24d"),
   [0, 3, 16, 16, -2, 2, "#ffd24d"], [1, 2, 16, 17, 3, 3, "#7dffa8"], [-5, 5, 1, 2, -4, 4, "#fff6df"], [-4, -4, 0, 0, -4, 4, "#fff6df"], [4, 4, 0, 0, -4, 4, "#fff6df"],
 ];
+const GLACON_2: VoxelBox[] = [
+  [-6, -3, 0, 1, -2, 3, "#24608f"], [3, 6, 0, 1, -2, 3, "#24608f"],
+  [-8, 8, 2, 8, -6, 6, "#5fb8e4"], [-7, 7, 9, 11, -6, 5, "#8fd6f4"], [-6, 3, 12, 15, -5, 3, "#c4eefc"], [-5, 0, 16, 19, -4, 1, "#e9fbff"], [-4, -2, 20, 22, -3, -1, "#ffffff"], [4, 6, 12, 14, -4, 0, "#c4eefc"], [5, 5, 15, 17, -3, -2, "#ffffff"],
+  [-8, 8, 2, 3, -6, 6, "#3f93c8"], [-9, -9, 3, 7, -3, 3, "#8fd6f4"], [9, 9, 3, 6, -2, 4, "#8fd6f4"],
+  [-5, -3, 7, 9, 7, 7, "#16324f"], [3, 5, 7, 9, 7, 7, "#16324f"], [-4, -4, 8, 8, 8, 8, "#7ffbe6"], [4, 4, 8, 8, 8, 8, "#7ffbe6"], [-6, -2, 10, 10, 6, 7, "#ffffff"], [2, 6, 10, 10, 6, 7, "#ffffff"],
+  [-2, 2, 4, 5, 7, 7, "#16324f"], [-2, -2, 5, 5, 8, 8, "#ffffff"], [2, 2, 5, 5, 8, 8, "#ffffff"], [-6, -6, 0, 1, 6, 6, "#c4eefc"], [6, 6, 0, 1, 6, 6, "#c4eefc"],
+];
+const MOUFLE_2: VoxelBox[] = [
+  [-5, 5, 0, 1, -4, 4, "#ffd24d"], [-4, 4, 2, 5, -4, 4, "#fff6df"], [-4, 4, 3, 3, -5, 5, "#ffd24d"], [-1, 1, 2, 4, 5, 5, "#e6b13a"],
+  ...ball(0, 12, 0, 7.6, 7, 6.4, "#c8232c"), ...ball(0, 16, 1, 6.2, 4, 5.6, "#dd3a3a"), ...ball(8, 10, 2, 2.8, 4, 3, "#a51a26"),
+  [-5, -4, 17, 18, 5, 5, "#ff9a8f"], [-4, -4, 19, 19, 3, 4, "#ffffff"],
+  [-4, -2, 12, 14, 7, 7, "#ffffff"], [2, 4, 12, 14, 7, 7, "#ffffff"], [-3, -3, 12, 13, 8, 8, "#29213c"], [3, 3, 12, 13, 8, 8, "#29213c"], [-5, -1, 15, 15, 7, 7, "#5a0f18"], [1, 5, 15, 15, 7, 7, "#5a0f18"],
+  [-2, 2, 9, 9, 7, 7, "#5a0f18"], [-1, -1, 9, 9, 8, 8, "#ffffff"], [1, 1, 9, 9, 8, 8, "#ffffff"],
+];
+const ALLUMETTE_2: VoxelBox[] = [
+  [0, 0, 0, 7, -3, -3, "#c9a271"], [-1, 1, 5, 6, -1, 1, "#ffe58a"], [-2, 2, 7, 7, -2, 2, "#ff9b3d"], [0, 0, 3, 4, 0, 0, "#ff9b3d"],
+  ...disc(4.3, 8, 18, "#2f3f94"), ...disc(4.5, 9, 9, "#ffd24d"), ...disc(4.5, 18, 18, "#ffd24d"), ...disc(4, 19, 20, "#d8342f"), ...disc(3, 21, 22, "#d8342f"), ...disc(1.5, 23, 24, "#ec5b4c"), [0, 0, 25, 26, 0, 0, "#ffe58a"],
+  [-3, -2, 14, 16, 4, 5, "#fff6df"], [2, 3, 14, 16, 4, 5, "#fff6df"], [-2, -2, 14, 15, 6, 6, "#1b2132"], [2, 2, 14, 15, 6, 6, "#1b2132"], [-4, -1, 17, 17, 4, 5, "#141a4a"], [1, 4, 17, 17, 4, 5, "#141a4a"], [-2, 2, 11, 12, 4, 5, "#141a4a"], [-1, 1, 12, 12, 5, 5, "#ffffff"],
+  [-7, -5, 8, 10, 0, 0, "#ec5b4c"], [-6, -5, 11, 12, 0, 0, "#ec5b4c"], [5, 7, 8, 10, 0, 0, "#ec5b4c"], [5, 6, 11, 12, 0, 0, "#ec5b4c"],
+  [-8, -8, 17, 17, 0, 0, "#ffd24d"], [8, 8, 20, 20, 0, 0, "#7ffbe6"], [-7, -7, 22, 22, 0, 0, "#ff9db0"], [7, 7, 14, 14, 2, 2, "#ffd24d"],
+];
+const PETIT_NEZ_2: VoxelBox[] = [
+  ...nose("#3f8f9c", "#7fd0d4", "#245a68", "#e9fbff"),
+  // Un cache-nez, évidemment.
+  [-5, 5, 8, 10, -5, 5, "#d8483f"], [-3, 3, 8, 10, -4, 4, "#3f8f9c"], [5, 7, 3, 9, 1, 3, "#d8483f"], [5, 7, 4, 4, 1, 3, "#fff3dc"], [-2, 2, 18, 19, -4, 0, "#fff3dc"], [-1, 1, 20, 21, -3, -1, "#d8483f"],
+];
+const PETIT_VENTRE_2: VoxelBox[] = [
+  ...belly("#4f7a35", "#86b04a", "#2f4a26", "#eaff7a"),
+  [-3, 3, 17, 18, -2, 2, "#ffd24d"], [-3, -3, 19, 20, 0, 0, "#ffd24d"], [0, 0, 19, 21, 0, 0, "#ffd24d"], [3, 3, 19, 20, 0, 0, "#ffd24d"],
+  ...ball(-8, 13, 1, 1.6, 1.6, 1.6, "#eaff7a"), ...ball(9, 15, 0, 1.3, 1.3, 1.3, "#eaff7a"), [-11, -10, 3, 9, 1, 1, "#dfe7f2"], [-12, -9, 10, 13, 1, 1, "#dfe7f2"], [-11, -10, 11, 13, 1, 1, "#4f7a35"],
+];
 
 const SIZES: [string, VoxelBox[], VoxelBox[], number][] = [
   ["pip", PIP, PIP_2, 0.055], ["mousso", MOUSSO, MOUSSO_2, 0.056], ["boulon", BOULON, BOULON_2, 0.052], ["theiere", THEIERE, THEIERE_2, 0.055],
@@ -281,6 +387,8 @@ const SIZES: [string, VoxelBox[], VoxelBox[], number][] = [
   ["coucou", COUCOU, COUCOU_2, 0.052], ["maestro", MAESTRO, MAESTRO_2, 0.052], ["minuit", MINUIT, MINUIT_2, 0.05], ["nilo", NILO, NILO_2, 0.054],
   ["bocal", BOCAL, BOCAL_2, 0.05], ["botte", BOTTE, BOTTE_2, 0.05], ["loupiote", LOUPIOTE, LOUPIOTE_2, 0.052], ["ronce", RONCE, RONCE_2, 0.05], ["cigale", CIGALE, CIGALE_2, 0.05],
   ["mini-machoire", PETITE_MACHOIRE, PETITE_MACHOIRE_2, 0.052], ["mini-oeil", PETIT_OEIL, PETIT_OEIL_2, 0.054], ["mini-main", PETITE_MAIN, PETITE_MAIN_2, 0.046],
+  ["glacon", GLACON, GLACON_2, 0.05], ["moufle", MOUFLE, MOUFLE_2, 0.048], ["allumette", ALLUMETTE, ALLUMETTE_2, 0.046], ["casserole", CASSEROLE, CASSEROLE_2, 0.05],
+  ["mini-nez", PETIT_NEZ, PETIT_NEZ_2, 0.052], ["mini-ventre", PETIT_VENTRE, PETIT_VENTRE_2, 0.05],
 ];
 /** « pip-2 » est la forme évoluée de « pip ». */
 export const MODELS: Record<string, VoxelModel> = {
@@ -291,7 +399,11 @@ export const MODELS: Record<string, VoxelModel> = {
   "oeil-globe": bakeModel(OEIL, 0.055),
   "oeil-paupiere": bakeModel(PAUPIERE, 0.055),
   main: bakeModel(MAIN, 0.05),
+  nez: bakeModel(NEZ, 0.052),
+  ventre: bakeModel(VENTRE, 0.052),
+  couvercle: bakeModel(CASSEROLE_COUVERCLE, 0.05),
+  "couvercle-2": bakeModel(COUVERCLE_2, 0.05),
   noyau: bakeModel(NOYAU, 0.07),
 };
 /** Modèles faits de plusieurs morceaux animés. */
-export const PARTS: Record<string, string[]> = { machoire: ["machoire-bas", "machoire-haut"], oeil: ["oeil-globe", "oeil-paupiere"] };
+export const PARTS: Record<string, string[]> = { machoire: ["machoire-bas", "machoire-haut"], oeil: ["oeil-globe", "oeil-paupiere"], casserole: ["casserole", "couvercle"], "casserole-2": ["casserole-2", "couvercle-2"] };

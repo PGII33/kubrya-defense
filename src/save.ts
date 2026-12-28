@@ -16,6 +16,14 @@ export function loadProfile(): Profile {
   return profile ?? newProfile(CATALOG, seed());
 }
 
+/** Réglage de confort, propre à cet appareil. */
+export function loadAuto(): boolean {
+  try { return localStorage.getItem(`${KEY}-auto`) === "1"; } catch { return false; }
+}
+export function saveAuto(on: boolean) {
+  try { localStorage.setItem(`${KEY}-auto`, on ? "1" : "0"); } catch { /* le réglage ne durera que cette visite */ }
+}
+
 /** Renvoie faux si le navigateur refuse d'enregistrer. */
 export function saveProfile(profile: Profile): boolean {
   try {

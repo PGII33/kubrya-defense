@@ -36,6 +36,10 @@ export function bakeIsland(map: MapDef, theme: ThemeDef): VoxelModel {
         boxes.push([x * N, x * N + 1, 0, 0, y * N, y * N + 1, theme.slot[1]!]);
       } else if (theme.decor === "recif") {
         boxes.push(...reef(x * N, y * N, roll, x < 0 || y < 0));
+      } else if (theme.decor === "glacier") {
+        boxes.push(...freezer(x * N, y * N, roll, x < 0 || y < 0));
+      } else if (theme.decor === "fourneau") {
+        boxes.push(...kitchen(x * N, y * N, roll, x < 0 || y < 0));
       } else if (theme.decor === "grenier") {
         boxes.push(...clutter(x * N, y * N, roll, x < 0 || y < 0));
       } else if ((x < 0 || y < 0) && roll < 0.6) {
@@ -86,5 +90,28 @@ function reef(x: number, z: number, roll: number, back: boolean): VoxelBox[] {
   if (roll < 0.2) return [[x, x, 0, 1, z, z, "#3fa883"], [x + 1, x + 1, 0, 0, z + 1, z + 1, "#2f8f72"]];
   if (roll < 0.28) return [[x, x, 0, 0, z, z, "#ff8268"], [x - 1, x + 1, 0, 0, z, z, "#ff8268"], [x, x, 0, 0, z - 1, z + 1, "#ff8268"]];
   if (roll < 0.36) return [[x, x + 1, 0, 1, z, z + 1, "#6d7f8f"]];
+  return [];
+}
+
+/** Garde-manger : sapins enneigés, stalagmites, petits pois surgelés et bâtonnets glacés. */
+function freezer(x: number, z: number, roll: number, back: boolean): VoxelBox[] {
+  if (back && roll < 0.28) return [[x, x, 0, 1, z, z, "#7a5236"], [x - 2, x + 2, 2, 3, z - 2, z + 2, "#3f7f78"], [x - 2, x + 2, 4, 4, z - 1, z + 1, "#ffffff"], [x - 1, x + 1, 5, 6, z - 1, z + 1, "#4a9088"], [x, x, 7, 8, z, z, "#ffffff"]];
+  if (back && roll < 0.5) return [[x - 1, x + 1, 0, 1, z, z + 1, "#8fd0ee"], [x, x + 1, 2, 4, z, z, "#b5e5f8"], [x, x, 5, 7, z, z, "#e9fbff"]];
+  if (roll < 0.1) return [[x, x + 1, 0, 1, z, z + 1, "#b5e5f8"], [x, x, 2, 2, z, z, "#e9fbff"]];
+  if (roll < 0.2) return [[x, x, 0, 0, z, z, "#7ed957"], [x + 1, x + 1, 0, 0, z + 1, z + 1, "#69c247"], [x - 1, x - 1, 0, 0, z + 1, z + 1, "#7ed957"]];
+  if (roll < 0.28) return [[x, x, 0, 0, z, z, "#c9a271"], [x, x, 1, 3, z, z, roll < 0.24 ? "#ff8fae" : "#ffb84a"]];
+  if (roll < 0.42) return [[x, x + 1, 0, 0, z, z, "#ffffff"]];
+  return [];
+}
+
+/** Cuisine en fusion : fourneaux, braises, couverts plantés et flaques de sauce. */
+function kitchen(x: number, z: number, roll: number, back: boolean): VoxelBox[] {
+  if (back && roll < 0.24) return [[x - 1, x + 2, 0, 4, z - 1, z + 1, "#2f2a38"], [x, x + 1, 1, 2, z + 2, z + 2, "#ff9b3d"], [x + 1, x + 1, 5, 9, z, z, "#46404f"], [x, x + 2, 10, 10, z - 1, z + 1, "#46404f"]];
+  if (back && roll < 0.36) return [[x, x, 0, 6, z, z, "#c3cfdf"], [x - 1, x + 1, 6, 6, z, z, "#c3cfdf"], [x - 1, x - 1, 7, 9, z, z, "#dfe7f2"], [x + 1, x + 1, 7, 9, z, z, "#dfe7f2"], [x, x, 7, 9, z, z, "#dfe7f2"]];
+  if (back && roll < 0.5) return [[x, x, 0, 6, z, z, "#c3cfdf"], [x - 1, x + 1, 7, 10, z, z, "#dfe7f2"]];
+  if (roll < 0.12) return [[x, x + 1, 0, 1, z, z + 1, "#2f2a38"], [x, x, 1, 1, z, z, "#ff7a2f"]];
+  if (roll < 0.24) return [[x, x, 0, 0, z, z, "#ff7a2f"], [x + 1, x + 1, 0, 0, z + 1, z + 1, "#ffb84a"]];
+  if (roll < 0.32) return [[x - 1, x + 1, 0, 0, z, z + 1, "#c4382f"], [x, x, 0, 0, z - 1, z - 1, "#c4382f"]];
+  if (roll < 0.4) return [[x, x, 0, 2, z, z, "#c3cfdf"], [x, x, 3, 3, z, z, "#8a5a38"]];
   return [];
 }

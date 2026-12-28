@@ -5,6 +5,7 @@
 - Un niveau dure de 6 à 15 vagues, soit 3 à 12 minutes. Le dernier niveau d'un thème finit par un boss.
 - Chaque ennemi vaincu donne des **Gravats**, qui servent à poser et améliorer les tours (5 niveaux).
 - Gravats et améliorations disparaissent à la fin.
+- Les vagues s'enchaînent seules après 12 s, ou tout de suite avec « Auto » (et le bonus de lancement anticipé). La première attend le joueur.
 - Un boss qui atteint le Noyau en croque 8 points de vie sur 20, puis repart du début.
 
 ## Fin de niveau
@@ -29,6 +30,19 @@ Calculés sur l'équipe avant la partie (`src/core/factions.ts`). Pip compte dan
 | Orphéons | Vitesse d'attaque +8 % | +18 % |
 | Bibelots | Dégâts +8 % | +18 % |
 | Morceaux | Tours 8 % moins chères | 16 % |
+
+## Bonus et malus en partie
+Les règles sont dans `aurasOn` et `withAuras` (`src/core/sim.ts`), les textes affichés dans `EFFECT_TEXT` (`src/ui/labels.ts`) : les garder d'accord.
+
+| Bonus d'aura | Agit sur | N'agit pas sur |
+|---|---|---|
+| Vitesse d'attaque | Tirs, ondes, invocations, donc aussi les Gravats volés à chaque coup (Petite Main) | La récolte régulière de Boulon |
+| Dégâts | Coups, brûlures, alliées invoquées | Gravats, durée des effets |
+| Portée | Distance de visée | Rayon d'explosion, autres auras |
+
+- Même bonus reçu deux fois : seul le plus fort compte. Bonus différents : ils agissent ensemble. Le bonus de faction se multiplie avec eux.
+- Une aura n'aide pas une autre aura. Une tour assommée n'attaque plus, ne récolte plus et n'aide plus.
+- Sur un monstre aussi, un même effet (ralenti, brûlure, fragilisé) ne s'additionne pas : le plus fort reste.
 
 ## Évolution (permanente)
 - 5 exemplaires d'un personnage + de la **Colle** (3 pour un Brut, 4 Taillé, 5 Poli, 6 Gravé).
@@ -59,6 +73,7 @@ Calculés sur l'équipe avant la partie (`src/core/factions.ts`). Pip compte dan
 - Un personnage manquant apparaît en ombre, avec un indice : Histoire, Gacha ou les deux.
 - Pip, Mousso et Boulon sont donnés au départ.
 - Après un gel ou un recul, un ennemi y résiste 2,5 s. Un coup sur un Bocal est amorti, pas les brûlures.
+- Le couvercle d'une Casserole arrête ses 4 premiers coups : l'inverse du Bocal, il craint les petits coups rapides.
 - Deux auras du même genre ou deux soigneurs ne se cumulent pas.
 
 Les nombres sont des points de départ, à régler en jouant. `tests/balance.test.ts` vérifie que chaque niveau reste gagnable avec l'équipe de départ, et en Indigeste avec une équipe évoluée.

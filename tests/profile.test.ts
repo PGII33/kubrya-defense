@@ -50,7 +50,7 @@ describe("fin de niveau", () => {
     const { profile, reward } = win(normal, "1-1+");
     expect(reward).toMatchObject({ firstClear: true, prismes: 208 });
     expect(parseProfile(CATALOG, JSON.stringify(profile))!.cleared).toEqual({ "1-1": 17, "1-1+": 17 });
-    expect([nextLevelId(CATALOG, "1-4+"), nextLevelId(CATALOG, "3-4")]).toEqual(["2-1+", null]);
+    expect([nextLevelId(CATALOG, "1-4+"), nextLevelId(CATALOG, "5-4")]).toEqual(["2-1+", null]);
   });
   it("les butins suivent la table du niveau", () => {
     const seen = new Set<string>();

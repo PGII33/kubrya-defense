@@ -3,13 +3,14 @@ import "./ui/style.css";
 import { CATALOG, contentOf } from "./content";
 import { isUnlocked, settle, teamOf, type Profile } from "./core/profile";
 import { baseId, findLevel, isHard, nextLevelId } from "./core/levels";
-import { applyCommands, createGame, isOver, rangeOf, step, TICKS_PER_SECOND } from "./core/sim";
+import { applyCommands, autoLaunch, createGame, isOver, rangeOf, step, TICKS_PER_SECOND } from "./core/sim";
 import type { Command, Content, GameEvent, GameState, LevelDef } from "./core/types";
 import { View } from "./render/view";
-import { loadProfile, newSeed, saveProfile } from "./save";
+import { loadAuto, loadProfile, newSeed, saveAuto, saveProfile } from "./save";
 import { Hud } from "./ui/hud";
+import { Invocation } from "./ui/invocation";
 import { Menu } from "./ui/menu";
-import { showEnd, showPause } from "./ui/screens";
+import { showEffects, showEnd, showPause } from "./ui/screens";
 import { closeSheet, escapeSheet } from "./ui/sheet";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
@@ -17,7 +18,7 @@ const app = document.querySelector<HTMLElement>("#app")!;
 const stage = document.querySelector<HTMLElement>("#stage")!;
 const floats = document.querySelector<HTMLElement>("#floats")!;
 const view = new View(canvas);
-const faces = view.portraits([...Object.keys(CATALOG.towers), ...Object.keys(CATALOG.towers).map((id) => `${id}-2`), "machoire", "oeil", "main", "noyau"]);
+const faces = view.portraits([...Object.keys(CATALOG.towers), ...Object.keys(CATALOG.towers).map((id) => `${id}-2`), "machoire", "oeil", "main", "nez", "ventre", "noyau"]);
 
 /** Tout ce qui n'existe que pendant une partie. */
 interface Match { level: LevelDef; content: Content; state: GameState; previous: GameState; accumulator: number; endDelay: number }
@@ -29,15 +30,24 @@ let previewRange: number | null = null;
 let paused = false;
 let speed = 1;
 const MAX_SPEED = 4;
+let auto = loadAuto();
 
 const hud = new Hud(faces, {
   send,
   close: () => select(null),
   togglePause: () => pause(!paused),
   toggleSpeed: () => { speed = (speed % MAX_SPEED) + 1; },
+  toggleAuto: () => { saveAuto(auto = !auto); },
   preview: (range) => { previewRange = range; },
 });
-const menu = new Menu(CATALOG, faces, { play, change: remember });
+const invocation = new Invocation(CATALOG, view.cinema);
+const menu = new Menu(CATALOG, faces, {
+  play, change: remember,
+  summon: (gains, done) => {
+    menu.hide();
+    invocation.play(gains, () => { menu.show(profile, "invocation"); done(); });
+  },
+});
 
 function remember(next: Profile) {
   profile = next;
@@ -123,7 +133,7 @@ function pause(value: boolean) {
   if (!match || isOver(match.state)) return;
   const { level } = match;
   paused = value;
-  if (paused) showPause(() => pause(false), () => play(level.id), () => openMenu("histoire"));
+  if (paused) showPause(() => pause(false), () => play(level.id), () => openMenu("histoire"), () => showEffects(() => pause(true)));
   else closeSheet();
 }
 
@@ -160,6 +170,7 @@ canvas.addEventListener("pointermove", (event) => {
 canvas.addEventListener("pointerleave", () => { hovered = null; });
 addEventListener("keydown", (event) => {
   if (event.repeat) return;
+  if (event.key === "Escape" && invocation.active) return invocation.end();
   if (event.key === "Escape" && escapeSheet()) return;
   if (!match || isOver(match.state)) return;
   if (event.key === "Escape" && selected !== null) select(null);
@@ -178,14 +189,14 @@ function frame(now: number) {
   const real = (now - last) / 1000;
   const dt = Math.min(real, 0.1);
   last = now;
-  if (!match) return;
+  if (!match) return invocation.update(dt);
   const { content } = match;
   if (!paused && !isOver(match.state)) {
     match.accumulator += dt * speed;
     while (match.accumulator >= TICK && !isOver(match.state)) {
       match.accumulator -= TICK;
       match.previous = match.state;
-      match.state = step(content, match.state);
+      match.state = step(content, match.state, auto && autoLaunch(content, match.state) ? [{ type: "lancerVague" }] : []);
       react(match, match.state.events);
     }
     if (isOver(match.state)) {
@@ -203,7 +214,7 @@ function frame(now: number) {
   const shown = selected ?? hovered;
   const tower = shown === null ? undefined : state.towers.find((t) => t.slot === shown);
   view.select(shown, tower ? rangeOf(content, state, tower) : selected === null ? 0 : previewRange ?? content.towers[state.team[0]!.id]!.base[0]!.range);
-  hud.update(state, selected, paused, speed);
+  hud.update(state, selected, paused, speed, auto);
   view.render(previous, state, isOver(state) ? 1 : accumulator / TICK, paused ? 0 : dt, !paused);
   if (!paused && view.adapt(real)) reframe();
 }
