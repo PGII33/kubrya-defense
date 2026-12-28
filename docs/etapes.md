@@ -10,3 +10,19 @@
 5. **Contenu** : autres thèmes et boss, Runiques et Primordiaux, musique, équilibrage.
 
 Les versions sont décrites dans `CHANGELOG.md`. Équilibrage : des robots jouent chaque niveau dans `tests/balance.test.ts` (équipes dans `tests/bot.ts`).
+
+## Suite décidée avec Micky (28 décembre 2026)
+
+À faire dans cet ordre, une étape à la fois.
+
+1. **Gardiens (0.6.0)**
+   - Les Runiques deviennent des gardiens. Le Primordial est supprimé : le Runique est le sommet.
+   - Un socle unique par carte, réservé au gardien. On ne le pose qu'une fois par partie.
+   - 6e place réservée dans l'équipe : les 5 tours et leurs bonus de faction ne changent pas.
+   - Un effet actif, réservé aux gardiens. Sa jauge se remplit avec les ennemis vaincus.
+   - Obtention : un offert, d'autres par des épreuves, d'autres au gacha.
+   - Épreuve : une carte spéciale où le gardien est le boss, avec son propre pouvoir. Le battre le fait rejoindre l'équipe.
+   - Première version : 3 gardiens, un par façon de l'obtenir.
+   - Chaque niveau reste gagnable sans gardien.
+2. **Variété et spectacle** : ce qui manque le plus aujourd'hui selon Micky. Contenu à définir avec lui.
+3. **À plusieurs** : même carte ensemble, duel, et classement entre amis. Pas d'échanges de personnages.
