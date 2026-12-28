@@ -216,6 +216,14 @@ describe("déroulé", () => {
     expect(earlyBonus(CONTENT, between)).toBe(24);
     expect(advance(between, 13)).toMatchObject({ wave: 2, gravats: between.gravats });
   });
+  it("en automatique, la suivante part après une seconde, bonus compris, mais jamais la première", () => {
+    const start = applyCommands(CONTENT, game(), [{ type: "auto", on: true }]);
+    expect(advance(start, 60).wave).toBe(0);
+    const between: GameState = { ...start, wave: 1, prepTicks: 12 * TICKS_PER_SECOND };
+    expect(advance(between, 0.9).wave).toBe(1);
+    expect(advance(between, 1.1)).toMatchObject({ wave: 2, gravats: between.gravats + 22 });
+    expect(advance(applyCommands(CONTENT, between, [{ type: "auto", on: false }]), 5).wave).toBe(1);
+  });
   it("sans défense, le Noyau tombe et la partie se fige", () => {
     let state = game();
     for (let i = 0; i < 20_000 && state.phase !== "defaite"; i++) state = step(CONTENT, state, [{ type: "lancerVague" }]);

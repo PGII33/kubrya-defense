@@ -26,6 +26,8 @@ export interface Profile {
   team: string[];
   /** Meilleurs points de vie du Noyau par niveau gagné. */
   cleared: Record<string, number>;
+  /** Dernier choix du joueur pour les vagues automatiques. */
+  auto: boolean;
 }
 export interface Gain { id: string; isNew: boolean; refund: number }
 export interface Reward {
@@ -39,7 +41,7 @@ export function newProfile(catalog: Catalog, seed: number): Profile {
   return {
     version: 1, rng: seed | 0, prismes: 0, colle: 0, pity: 0,
     units: Object.fromEntries(starters.map((id) => [id, { copies: 1, evolved: false }])),
-    team: starters, cleared: {},
+    team: starters, cleared: {}, auto: false,
   };
 }
 
@@ -165,7 +167,7 @@ export function parseProfile(catalog: Catalog, text: string | null): Profile | n
     }
     const team = Array.isArray(raw.team) ? [...new Set(raw.team)].filter((id) => id in profile.units).slice(0, TEAM_SIZE) : [];
     if (team.length) profile.team = team;
-    return Object.assign(profile, { prismes: count(raw.prismes), colle: count(raw.colle), pity: count(raw.pity) });
+    return Object.assign(profile, { prismes: count(raw.prismes), colle: count(raw.colle), pity: count(raw.pity), auto: raw.auto === true });
   } catch {
     return null;
   }

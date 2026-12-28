@@ -49,7 +49,7 @@ function play(levelId: string) {
   const team = teamOf(profile);
   const content = contentOf(levelId, team);
   const theme = CATALOG.themes.find((t) => t.id === level.theme)!;
-  const state = createGame(content, team, newSeed());
+  const state = createGame(content, team, newSeed(), profile.auto);
   match = { level, content, state, previous: state, accumulator: 0, endDelay: 0 };
   document.body.style.setProperty("--sky", `linear-gradient(${theme.sky.join(",")})`);
   view.load(content, theme);
@@ -83,6 +83,7 @@ function send(command: Command) {
   match.state = applyCommands(match.content, match.state, [command]);
   react(match, match.state.events);
   if (command.type === "revendre") select(null);
+  if (command.type === "auto") remember({ ...profile, auto: command.on });
 }
 
 function react({ state, content, level }: Match, events: GameEvent[]) {

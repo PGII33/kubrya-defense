@@ -166,6 +166,8 @@ export interface GameState {
   wave: number;
   /** Pas restants avant le lancement automatique ; -1 : attend le joueur. */
   prepTicks: number;
+  /** La vague suivante part seule. La première attend toujours le joueur. */
+  auto: boolean;
   gravats: number; coreHp: number; kills: number; nextId: number;
   towers: Tower[]; enemies: Enemy[]; projectiles: Projectile[]; allies: Ally[];
   spawnQueue: { at: number; enemy: string; hp: number }[];
@@ -178,4 +180,6 @@ export type Command =
   | { type: "ameliorer"; id: number; path?: PathIndex }
   | { type: "revendre"; id: number }
   | { type: "cibler"; id: number; target: TargetMode }
-  | { type: "lancerVague" };
+  | { type: "lancerVague" }
+  /** Vagues automatiques : la suivante part dès que la précédente est vaincue. */
+  | { type: "auto"; on: boolean };

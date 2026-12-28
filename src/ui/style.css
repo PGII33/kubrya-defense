@@ -51,6 +51,12 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .row { display: flex; align-items: center; gap: 10px; }
 .row > .grow { flex: 1; min-width: 0; }
 .wide { width: 100%; }
+.launch { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.auto { display: grid; place-items: center; align-content: center; gap: 6px; padding: 6px 12px; font-size: 16px; }
+.auto i { width: 36px; height: 14px; border-radius: 4px; background: var(--ink); }
+.auto i::before { content: ""; display: block; width: 18px; height: 14px; border-radius: 4px; background: var(--soft); transition: transform .15s; }
+.auto[aria-pressed=true] i { background: #1f5c54; }
+.auto[aria-pressed=true] i::before { transform: translateX(18px); background: var(--teal); }
 .foes { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--text); font-weight: 600; }
 .foes span { display: inline-flex; align-items: center; gap: 4px; }
 .foes img { width: 34px; height: 34px; }

@@ -9,6 +9,8 @@ const PROJECTILE_SPEED = 9;
 const ALLY_SPEED = 1.7;
 const ALLY_REACH = 0.35;
 const HEAL_RANGE = 1.3;
+/** Avec les vagues automatiques, temps de souffler entre deux vagues, en secondes. */
+const AUTO_PAUSE = 1;
 /** Durée pendant laquelle un ennemi résiste après un gel ou un recul. */
 const IMMUNITY = 2.5;
 /** Part des dégâts qui passe à travers la paupière d'un boss. */
@@ -21,8 +23,9 @@ const BOUNCE_RANGE = 1.8;
 const BOUNCE_DAMAGE = 0.7;
 const ticks = (seconds: number) => Math.round(seconds * TICKS_PER_SECOND);
 
-export function createGame(content: Content, team: TeamMember[], seed: number): GameState {
+export function createGame(content: Content, team: TeamMember[], seed: number, auto = false): GameState {
   return {
+    auto,
     tick: 0, rng: seed | 0, phase: "preparation", team, wave: 0, prepTicks: -1,
     gravats: content.map.startGravats, coreHp: content.map.coreHp, kills: 0, nextId: 1,
     towers: [], enemies: [], projectiles: [], allies: [], spawnQueue: [], events: [],
@@ -78,7 +81,8 @@ export function step(content: Content, previous: GameState, commands: Command[] 
   state.tick++;
   if (state.phase === "preparation") {
     if (state.prepTicks > 0) state.prepTicks--;
-    if (state.prepTicks === 0) launch(content, state);
+    const rested = state.prepTicks > 0 && state.prepTicks <= ticks(content.map.prepTime - AUTO_PAUSE);
+    if (state.prepTicks === 0 || (state.auto && rested)) launch(content, state);
   }
   spawn(content, state);
   moveEnemies(content, state);
@@ -119,6 +123,10 @@ function run(content: Content, state: GameState, command: Command) {
   if (isOver(state)) return;
   if (command.type === "lancerVague") {
     if (canLaunch(content, state)) launch(content, state);
+    return;
+  }
+  if (command.type === "auto") {
+    state.auto = command.on;
     return;
   }
   if (command.type === "poser") {

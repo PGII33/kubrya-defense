@@ -70,7 +70,10 @@ export class Hud {
     else if (action === "speed") this.actions.toggleSpeed();
     else if (action === "close") this.actions.close();
     else if (action === "launch") this.actions.send({ type: "lancerVague" });
-    else if (action === "place") this.actions.send({ type: "poser", slot: Number(button.dataset.slot), tower: tower! });
+    else if (action === "auto") {
+      this.actions.send({ type: "auto", on: !this.state.auto });
+      this.toast(this.state.auto ? "Vagues automatiques coupées" : "La vague suivante partira seule");
+    } else if (action === "place") this.actions.send({ type: "poser", slot: Number(button.dataset.slot), tower: tower! });
     else if (action === "upgrade") this.actions.send({ type: "ameliorer", id: Number(id), path: Number(button.dataset.path ?? 0) as PathIndex });
     else if (action === "sell") this.actions.send({ type: "revendre", id: Number(id) });
     else if (action === "target") this.actions.send({ type: "cibler", id: Number(id), target: target as TargetMode });
@@ -139,8 +142,9 @@ export class Hud {
       const bonus = earlyBonus(content, state);
       const left = Math.ceil(state.prepTicks / TICKS_PER_SECOND);
       this.text("small", !ready ? "Les ennemis arrivent encore" : state.wave === 0 ? "Pose d'abord une ou deux tours"
-        : `+${bonus} Gravats si tu lances maintenant${state.phase === "preparation" ? ` (départ dans ${left} s)` : ""}`, launch);
+        : state.auto && state.phase === "preparation" ? "C'est parti" : `+${bonus} Gravats si tu lances maintenant${state.phase === "preparation" ? ` (départ dans ${left} s)` : ""}`, launch);
     }
+    this.panel.querySelector('[data-do="auto"]')?.setAttribute("aria-pressed", String(state.auto));
     for (const card of this.panel.querySelectorAll<HTMLElement>("[data-tower]")) {
       const def = content.towers[card.dataset.tower!]!;
       this.disable(card, !canPlace(content, state, slot!, def.id));
@@ -172,7 +176,8 @@ export class Hud {
       return `<span><img src="${this.faces[model]}" alt="" />${count > 1 ? `${count} × ` : ""}${name}</span>`;
     }).join("");
     return `<div><h2>Vague ${this.state.wave + 1}</h2><div class="foes">${foes}</div></div>
-      <button class="btn go wide" data-do="launch">Lancer la vague<small></small></button>`;
+      <div class="launch"><button class="btn go" data-do="launch">Lancer la vague<small></small></button>
+      <button class="btn auto" data-do="auto" aria-pressed="false" aria-label="Vagues automatiques">Auto<i></i></button></div>`;
   }
 
   private slotHtml(slot: number): string {
