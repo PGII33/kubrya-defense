@@ -17,7 +17,7 @@ const app = document.querySelector<HTMLElement>("#app")!;
 const stage = document.querySelector<HTMLElement>("#stage")!;
 const floats = document.querySelector<HTMLElement>("#floats")!;
 const view = new View(canvas);
-const faces = view.portraits([...Object.keys(CATALOG.towers), ...Object.keys(CATALOG.towers).map((id) => `${id}-2`), "machoire", "oeil", "main", "noyau"]);
+const faces = view.portraits([...Object.keys(CATALOG.towers), ...Object.keys(CATALOG.towers).map((id) => `${id}-2`), ...Object.values(CATALOG.enemies).filter((e) => e.boss).map((e) => e.model), "noyau"]);
 
 /** Tout ce qui n'existe que pendant une partie. */
 interface Match { level: LevelDef; content: Content; state: GameState; previous: GameState; accumulator: number; endDelay: number }

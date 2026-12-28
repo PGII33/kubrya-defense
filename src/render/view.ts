@@ -28,6 +28,16 @@ const COLORS: Record<string, string[]> = {
   botte: ["#8a5a3c", "#a36d4a", "#f5f2ea"],
   "botte-2": ["#3d6b58", "#ffd24d", "#8a5a3c"],
   main: ["#563873", "#8b62ad", "#fff3d2", "#ffd24d"],
+  grillepain: ["#c9d2dc", "#e0a85a", "#ff7a3d"],
+  "grillepain-2": ["#4b3a44", "#ff7a3d", "#ffd24d"],
+  cocotte: ["#c8402f", "#dfe5ec", "#ffffff"],
+  "cocotte-2": ["#2f4858", "#ffd24d", "#ffffff"],
+  langue: ["#e0708a", "#f59bb0", "#563873", "#fff3d2"],
+  ourson: ["#b98052", "#f2d9b8", "#e24d6b"],
+  "ourson-2": ["#5b6fb5", "#ffd24d", "#f2d9b8"],
+  boule: ["#cfeefa", "#ffffff", "#b5473f"],
+  "boule-2": ["#7f9ee0", "#ffffff", "#c9b8ff"],
+  nez: ["#563873", "#8b62ad", "#9be38a"],
   theiere: ["#4c9a90", "#efbf46", "#3a7d75"],
   chaussette: ["#f5f2ea", "#ec5b4c"],
   machoire: ["#563873", "#fff3d2", "#a63d5e", "#ff9b3d"],
@@ -39,6 +49,8 @@ const SHOTS: Record<string, string[]> = {
   chandelle: ["#ff9b3d", "#ffe58a"], mousso: ["#b6e36c", "#7fbf4d", "#e9ffc0"], coucou: ["#ffd24d", "#fff3d2"], boulon: ["#5a3b2a", "#ffd24d"],
   maestro: ["#ffe58a", "#a9f0d0"], minuit: ["#c9b8ff", "#fff3d2"], nilo: ["#7ffbe6", "#ffffff"],
   bocal: ["#8fd8ea", "#c8f0fa", "#ffffff"], botte: ["#8a5a3c", "#f5f2ea"], loupiote: ["#ffe27a", "#7ffbe6"], ronce: ["#d9f0a8", "#e24d6b"], cigale: ["#ff9db0", "#ffd24d"],
+  grillepain: ["#e0a85a", "#ff7a3d", "#ffd24d"], cocotte: ["#ffffff", "#dfe5ec", "#ff9b3d"], ourson: ["#e24d6b", "#ffd9c9"], boule: ["#ffffff", "#bfe6f5"],
+  "mini-langue": ["#f59bb0", "#e0708a"], "mini-nez": ["#9be38a", "#d8f7cf"],
   "mini-machoire": ["#fff3d2", "#a63d5e"], "mini-oeil": ["#c98cff", "#ff6a55"], "mini-main": ["#ffd24d", "#8b62ad"],
 };
 
@@ -247,6 +259,9 @@ export class View {
       } else if (event.type === "explosion") {
         const p = this.world(event.x, event.y, 0.15);
         this.effects.ring(p.x, p.y, p.z, event.radius, SHOTS[event.from]!.slice(1), 0.28);
+      } else if (event.type === "releve") {
+        const p = this.world(event.x, event.y, 0.3);
+        this.effects.burst(p.x, p.y, p.z, ["#ffffff", "#ffd24d", "#e24d6b"], 16, 1.8);
       } else if (event.type === "fuite") {
         this.coreHit = 1;
         this.shake = 0.35;
@@ -429,6 +444,23 @@ export class View {
       actor.group.position.y += Math.abs(Math.sin(dist * 7)) * 0.1 + Math.sin(actor.action * Math.PI) * 0.4;
       actor.group.rotation.z = Math.sin(dist * 7) * 0.07;
       actor.group.rotation.x = Math.sin(actor.action * Math.PI) * 0.9;
+    } else if (enemy.type === "langue") {
+      // Elle s'étire et se tasse en avançant, puis se jette en avant pour lécher.
+      const lick = Math.sin(actor.action * Math.PI);
+      const wave = Math.sin(dist * 6) * 0.07;
+      actor.group.scale.set(1 - wave, 1 + wave, 1 + lick * 0.35);
+      actor.group.rotation.x = lick * 0.7;
+    } else if (enemy.type === "nez") {
+      // Il inspire en gonflant, puis éternue.
+      const swell = enemy.stunIn < 30 ? (30 - Math.max(0, enemy.stunIn)) / 30 : 0;
+      actor.group.scale.setScalar(1 + swell * 0.16);
+      actor.group.rotation.x = -swell * 0.35 + Math.sin(actor.action * Math.PI) * 0.8;
+      actor.group.rotation.z = Math.sin(dist * 6) * 0.06;
+    } else if (enemy.type === "cocotte" || enemy.type === "autocuiseur") {
+      // Sous pression, elle tremble.
+      const angry = enemy.hp <= enemy.maxHp / 2;
+      actor.group.rotation.z = angry && moving ? Math.sin(this.time * 45 + enemy.id) * 0.09 : Math.sin(dist * 9 + enemy.id) * 0.09;
+      if (angry && moving && Math.random() < dt * 9) this.effects.burst(actor.group.position.x, 0.75, actor.group.position.z, ["#ffffff", "#dfe5ec"], 2, 0.9, 0.09);
     } else if (enemy.type === "chaussette" || enemy.type === "botte") {
       actor.group.position.y += Math.abs(Math.sin(dist * 5 + enemy.id)) * 0.2;
       actor.group.rotation.x = Math.sin(dist * 10 + enemy.id * 2) * 0.12;

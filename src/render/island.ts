@@ -34,10 +34,8 @@ export function bakeIsland(map: MapDef, theme: ThemeDef): VoxelModel {
       if (slots.has(key(x, y))) {
         boxes.push(cell(x, y, 0, 0, theme.slot[0]!));
         boxes.push([x * N, x * N + 1, 0, 0, y * N, y * N + 1, theme.slot[1]!]);
-      } else if (theme.decor === "recif") {
-        boxes.push(...reef(x * N, y * N, roll, x < 0 || y < 0));
-      } else if (theme.decor === "grenier") {
-        boxes.push(...clutter(x * N, y * N, roll, x < 0 || y < 0));
+      } else if (theme.decor !== "foret") {
+        boxes.push(...DECOR[theme.decor](x * N, y * N, roll, x < 0 || y < 0));
       } else if ((x < 0 || y < 0) && roll < 0.6) {
         // Arbres seulement au fond, dans les deux orientations : ils ne cachent ni dalle ni ennemi.
         const [vx, vz] = [x * N, y * N];
@@ -88,3 +86,25 @@ function reef(x: number, z: number, roll: number, back: boolean): VoxelBox[] {
   if (roll < 0.36) return [[x, x + 1, 0, 1, z, z + 1, "#6d7f8f"]];
   return [];
 }
+
+/** Cuisine sur volcan : fours allumés, piles d'assiettes, braises et poivriers. */
+function kitchen(x: number, z: number, roll: number, back: boolean): VoxelBox[] {
+  if (back && roll < 0.24) return [[x - 1, x + 2, 0, 5, z - 1, z + 1, "#7f8794"], [x, x + 1, 1, 3, z + 2, z + 2, "#ff9b3d"], [x, x + 1, 1, 1, z + 2, z + 2, "#ffd24d"], [x - 1, x + 2, 6, 6, z - 1, z + 1, "#4b4f5c"], [x + 1, x + 1, 7, 10, z, z, "#4b4f5c"]];
+  if (back && roll < 0.42) return [...[0, 1, 2, 3, 4].map((y): VoxelBox => [x - 1, x + 1, y, y, z - 1, z + 1, y % 2 ? "#c9d2dc" : "#f4f1ea"]), [x, x, 5, 6, z, z, "#c8402f"]];
+  if (roll < 0.1) return [[x, x + 1, 0, 0, z, z + 1, "#ff7a3d"], [x, x, 0, 0, z, z, "#ffd24d"]];
+  if (roll < 0.2) return [[x, x, 0, 2, z, z, "#f4f1ea"], [x, x, 3, 3, z, z, "#8a5a3c"]];
+  if (roll < 0.3) return [[x, x + 1, 0, 1, z, z, "#3a2c36"], [x, x, 2, 2, z, z, "#ff7a3d"]];
+  if (roll < 0.38) return [[x + 1, x + 1, 0, 0, z - 1, z - 1, "#ff9b3d"]];
+  return [];
+}
+
+/** Fête foraine sous la neige : sapins, chapiteaux rayés, sucres d'orge et cadeaux. */
+function fair(x: number, z: number, roll: number, back: boolean): VoxelBox[] {
+  if (back && roll < 0.24) return [[x, x, 0, 1, z, z, "#6b4a32"], [x - 2, x + 2, 2, 3, z - 1, z + 1, "#3f7f6a"], [x - 1, x + 1, 4, 5, z - 1, z + 1, "#4a917a"], [x - 1, x + 1, 6, 6, z, z, "#ffffff"], [x, x, 7, 8, z, z, "#ffffff"], [x - 2, x - 2, 4, 4, z, z, "#ffffff"], [x + 2, x + 2, 4, 4, z, z, "#ffffff"]];
+  if (back && roll < 0.42) return [...[-1, 0, 1, 2].map((i): VoxelBox => [x + i, x + i, 0, 4, z - 1, z + 1, i % 2 ? "#e24d6b" : "#fff6ef"]), [x - 1, x + 2, 5, 5, z - 1, z + 1, "#ffd24d"], [x, x + 1, 6, 7, z, z, "#e24d6b"], [x, x, 8, 9, z, z, "#ffd24d"]];
+  if (roll < 0.1) return [[x, x, 0, 0, z, z, "#e24d6b"], [x, x, 1, 1, z, z, "#ffffff"], [x, x, 2, 2, z, z, "#e24d6b"], [x + 1, x + 1, 2, 2, z, z, "#ffffff"]];
+  if (roll < 0.2) return [[x, x + 1, 0, 1, z, z + 1, roll < 0.15 ? "#5b8fd6" : "#c08cff"], [x, x, 2, 2, z, z, "#ffd24d"]];
+  if (roll < 0.36) return [[x, x + 1, 0, 0, z, z + 1, "#ffffff"], [x, x, 1, 1, z, z, "#ffffff"]];
+  return [];
+}
+const DECOR = { grenier: clutter, recif: reef, cuisine: kitchen, foire: fair };

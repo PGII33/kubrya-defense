@@ -58,6 +58,10 @@ export interface BossDef {
   steal: number;
   /** 0 : pas de bouclier. */
   shieldEvery: number; shieldTime: number;
+  /** Tours assommées à chaque attaque ; 1 par défaut. */
+  targets?: number;
+  /** Part de ses points de vie que le boss récupère à chaque attaque réussie. */
+  drain?: number;
 }
 export interface EnemyDef {
   id: string; name: string; model: string; nature: Nature; note: string;
@@ -73,6 +77,12 @@ export interface EnemyDef {
   spit: { every: number; enemy: string; count: number } | null;
   /** Ennemis libérés à sa mort. */
   split: { enemy: string; count: number } | null;
+  /** Les brûlures ne lui font rien. */
+  fireproof?: boolean;
+  /** Multiplie sa vitesse quand il a perdu la moitié de sa vie. */
+  rage?: number;
+  /** Se relève une fois, avec cette part de ses points de vie. */
+  revive?: number;
   /** Sa version élite, qui est aussi l'évolution du personnage. */
   elite: string | null;
   boss: BossDef | null;
@@ -103,7 +113,7 @@ export interface ThemeDef {
   sky: string[]; ground: string[]; road: string[]; soil: string[]; slot: string[];
   /** Couleur des lignes du menu, si le sol est trop clair pour du texte blanc. */
   card?: string;
-  decor: "foret" | "grenier" | "recif"; sun: string; light: number;
+  decor: "foret" | "grenier" | "recif" | "cuisine" | "foire"; sun: string; light: number;
 }
 /** Tout ce que contient le jeu. */
 export interface Catalog {
@@ -141,6 +151,8 @@ export interface Enemy {
   /** Après un gel ou un recul, l'ennemi y résiste un moment : pas de blocage infini. */
   immuneTicks: number;
   stunIn: number; spitIn: number; shieldIn: number; shieldTicks: number;
+  /** S'est déjà relevé. */
+  revived: boolean;
 }
 export interface Projectile {
   id: number; from: string; x: number; y: number; targetId: number;
@@ -154,6 +166,7 @@ export type GameEvent =
   | { type: "fuite"; damage: number }
   | { type: "tir" | "onde" | "pose" | "amelioration" | "morsure" | "invocation"; tower: number }
   | { type: "recolte"; tower: number; gain: number }
+  | { type: "releve"; x: number; y: number }
   | { type: "vol"; x: number; y: number; gain: number }
   | { type: "vague"; wave: number; bonus: number };
 

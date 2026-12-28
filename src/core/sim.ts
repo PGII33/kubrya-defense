@@ -9,6 +9,8 @@ const PROJECTILE_SPEED = 9;
 const ALLY_SPEED = 1.7;
 const ALLY_REACH = 0.35;
 const HEAL_RANGE = 1.3;
+/** Temps qu'il faut à un ennemi pour se relever, en secondes. */
+const REVIVE_TIME = 0.8;
 /** Avec les vagues automatiques, temps de souffler entre deux vagues, en secondes. */
 const AUTO_PAUSE = 1;
 /** Durée pendant laquelle un ennemi résiste après un gel ou un recul. */
@@ -177,7 +179,7 @@ function addEnemy(content: Content, state: GameState, type: string, hpScale: num
   state.enemies.push({
     id: state.nextId++, type, hp, maxHp: hp, dist,
     lane: def.boss ? 0 : (random(state) - 0.5) * 0.44,
-    slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0, shieldTicks: 0,
+    slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0, shieldTicks: 0, revived: false,
     stunIn: def.boss ? ticks(def.boss.stunEvery) : 0,
     spitIn: def.spit ? ticks(def.spit.every) : 0,
     shieldIn: def.boss ? ticks(def.boss.shieldEvery) : 0,
@@ -208,7 +210,8 @@ function moveEnemies(content: Content, state: GameState) {
       enemy.freezeTicks--;
       continue;
     }
-    enemy.dist += def.speed * (1 - enemy.slow * (1 - def.slowResist)) * DT;
+    const rage = def.rage && enemy.hp <= enemy.maxHp / 2 ? def.rage : 1;
+    enemy.dist += def.speed * rage * (1 - enemy.slow * (1 - def.slowResist)) * DT;
     if (def.boss) runBoss(content, state, enemy);
     if (def.spit && --enemy.spitIn <= 0) {
       enemy.spitIn = ticks(def.spit.every);
@@ -249,12 +252,16 @@ function runBoss(content: Content, state: GameState, enemy: Enemy) {
     const near = state.towers
       .map((tower) => ({ tower, d: distance2(from, slotPoint(content, tower)) }))
       .filter(({ tower, d }) => tower.stun === 0 && d <= boss.stunRange ** 2)
-      .sort((a, b) => (boss.prey === "forte" ? b.tower.invested - a.tower.invested : 0) || a.d - b.d)[0];
+      .sort((a, b) => (boss.prey === "forte" ? b.tower.invested - a.tower.invested : 0) || a.d - b.d)
+      .slice(0, boss.targets ?? 1);
     // Sans proie à portée, le boss garde son attaque prête.
-    if (near) {
-      near.tower.stun = ticks(boss.stunTime);
+    if (near.length) {
+      for (const { tower } of near) {
+        tower.stun = ticks(boss.stunTime);
+        state.events.push({ type: "morsure", tower: tower.id });
+      }
       enemy.stunIn = ticks(boss.stunEvery);
-      state.events.push({ type: "morsure", tower: near.tower.id });
+      if (boss.drain && enemy.hp > 0) enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.maxHp * boss.drain);
       const gain = Math.min(state.gravats, boss.steal);
       state.gravats -= gain;
       if (gain) state.events.push({ type: "vol", x: from.x, y: from.y, gain });
@@ -289,11 +296,11 @@ function hurt(content: Content, state: GameState, enemy: Enemy, damage: number, 
 
 /** Effets durables d'un coup : ralentissement, brûlure, gel et recul. */
 function afflict(def: EnemyDef, enemy: Enemy, level: TowerLevel) {
-  if (level.slow && level.slow >= enemy.slow) {
+  if (level.slow && def.slowResist < 1 && level.slow >= enemy.slow) {
     enemy.slow = level.slow;
     enemy.slowTicks = ticks(level.slowTime!);
   }
-  if (level.burn && level.burn >= enemy.burn) {
+  if (level.burn && !def.fireproof && level.burn >= enemy.burn) {
     enemy.burn = level.burn;
     enemy.burnTicks = ticks(level.burnTime!);
   }
@@ -439,6 +446,13 @@ function moveAllies(content: Content, state: GameState) {
 }
 
 function collectDefeated(content: Content, state: GameState) {
+  for (const enemy of state.enemies) {
+    const { revive } = content.enemies[enemy.type]!;
+    if (enemy.hp > 0 || !revive || enemy.revived) continue;
+    Object.assign(enemy, { revived: true, hp: Math.round(enemy.maxHp * revive), burn: 0, burnTicks: 0, freezeTicks: ticks(REVIVE_TIME) });
+    const { x, y } = enemyPosition(content, enemy);
+    state.events.push({ type: "releve", x, y });
+  }
   const fallen = state.enemies.filter((enemy) => enemy.hp <= 0);
   state.enemies = state.enemies.filter((enemy) => {
     if (enemy.hp > 0) return true;

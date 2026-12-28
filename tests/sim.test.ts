@@ -15,7 +15,7 @@ const advance = (state: GameState, seconds: number) => {
 const poser = (slot: number, tower: string): Command => ({ type: "poser", slot, tower });
 const enemy = (id: number, type: string, dist: number, hp = 1000): Enemy => ({
   id, type, dist, hp, maxHp: 1000, lane: 0, slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0,
-  stunIn: 60, spitIn: 9999, shieldIn: 9999, shieldTicks: 0,
+  stunIn: 60, spitIn: 9999, shieldIn: 9999, shieldTicks: 0, revived: false,
 });
 /** Une vague en cours avec ces ennemis, et une tour au niveau et sur la branche voulus à la dalle 2, près du début du chemin. */
 const duel = (type: string, level: number, path: 0 | 1, enemies: Enemy[]): GameState => {
@@ -157,6 +157,27 @@ describe("nouveautés 0.3", () => {
     expect(damage(0.5)).toBeCloseTo(damage(0) * 1.5);
     expect(advance(duel("mini-oeil", 0, 0, [enemy(1, "theiere", 2)]), 1).enemies[0]!.mark).toBeGreaterThan(0);
   });
+  it("le Grille-pain ignore les brûlures, la Boule à neige ignore le froid", () => {
+    const burnt = (type: string) => advance(duel("chandelle", 0, 0, [enemy(1, type, 2)]), 1).enemies[0]!.burn;
+    expect(burnt("theiere")).toBeGreaterThan(0);
+    expect(burnt("grillepain")).toBe(0);
+    const globe = advance(duel("minuit", 0, 0, [enemy(1, "boule", 2)]), 0.5);
+    expect(lost(globe)[0]).toBeGreaterThan(0);
+    expect(globe.enemies[0]!.dist).toBeCloseTo(2 + 0.5 * CONTENT.enemies.boule!.speed);
+  });
+  it("la Cocotte-minute accélère à la moitié de sa vie", () => {
+    const run = (hp: number) => advance({ ...game(), phase: "vague", wave: 1, enemies: [enemy(1, "cocotte", 2, hp)] }, 1).enemies[0]!.dist - 2;
+    expect(run(400)).toBeCloseTo(run(1000) * CONTENT.enemies.cocotte!.rage!);
+  });
+  it("l'Ourson se relève une fois, et ne rapporte qu'à la seconde", () => {
+    const start: GameState = { ...game(), phase: "vague", wave: 1, enemies: [enemy(1, "ourson", 2, 0)] };
+    const up = step(CONTENT, start);
+    expect(up.enemies[0]).toMatchObject({ hp: 500, revived: true });
+    expect(up.gravats).toBe(start.gravats);
+    const down = step(CONTENT, { ...up, enemies: [{ ...up.enemies[0]!, hp: 0 }] });
+    expect(down.enemies).toHaveLength(0);
+    expect(down.gravats).toBe(start.gravats + CONTENT.enemies.ourson!.reward);
+  });
   it("Loupiote allonge la portée des voisines, la Petite Main rapporte en frappant", () => {
     const alone = duel("pip", 0, 0, []);
     const lit = applyCommands(CONTENT, alone, [poser(3, "loupiote")]);
@@ -200,6 +221,16 @@ describe("boss", () => {
     expect(state.towers.find((t) => t.type === "pip")!.stun).toBe(0);
     const damage = (shieldTicks: number) => lost(advance(duel("pip", 0, 0, [{ ...enemy(1, "oeil", 2), shieldTicks }]), 0.7))[0]!;
     expect(damage(300)).toBeLessThan(damage(0) * 0.3);
+  });
+  it("la Langue assomme deux tours et se soigne, le Nez en assomme quatre", () => {
+    const attack = (type: string) => {
+      const start = applyCommands(CONTENT, { ...rich(), phase: "vague", wave: 1, enemies: [{ ...enemy(1, type, 4, 500), stunIn: 1 }] }, [0, 2, 3, 4, 1].map((s) => poser(s, "boulon")).slice(0, 3).concat([poser(4, "loupiote"), poser(1, "loupiote")]));
+      return step({ ...CONTENT, enemies: { ...CONTENT.enemies, [type]: { ...CONTENT.enemies[type]!, boss: { ...CONTENT.enemies[type]!.boss!, stunRange: 20 } } } }, start);
+    };
+    const tongue = attack("langue");
+    expect(tongue.towers.filter((t) => t.stun > 0)).toHaveLength(2);
+    expect(tongue.enemies[0]!.hp).toBeCloseTo(530);
+    expect(attack("nez").towers.filter((t) => t.stun > 0)).toHaveLength(4);
   });
   it("un boss croque une partie du Noyau puis recommence le chemin", () => {
     const state = advance({ ...rich(), phase: "vague", wave: 15, enemies: [enemy(1, "machoire", 29.9)] }, 1);

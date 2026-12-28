@@ -378,5 +378,125 @@
         { "cost": 930, "range": 3.6, "cooldown": 2, "damage": 420, "freeze": 1 }
       ] }
     ]
+  },
+  {
+    "id": "grillepain", "attack": "tir", "max": null, "groundOnly": false, "tag": "Deux tartines",
+    "summary": "Lance deux tartines brûlantes sur deux ennemis.",
+    "base": [
+      { "cost": 55, "range": 2, "cooldown": 1.3, "damage": 11, "targets": 2 },
+      { "cost": 50, "range": 2.1, "cooldown": 1.3, "damage": 20, "targets": 2 }
+    ],
+    "paths": [
+      { "name": "Bien doré", "attack": "tir", "summary": "Des tartines toujours plus lourdes.", "levels": [
+        { "cost": 90, "range": 2.15, "cooldown": 1.2, "damage": 36, "targets": 2 },
+        { "cost": 155, "range": 2.3, "cooldown": 1.15, "damage": 62, "targets": 2 },
+        { "cost": 240, "range": 2.45, "cooldown": 1.1, "damage": 98, "targets": 2 }
+      ] },
+      { "name": "Carbonisateur", "attack": "tir", "summary": "Des tartines en feu, qui explosent à l'arrivée.", "levels": [
+        { "cost": 225, "range": 2.25, "cooldown": 1.25, "damage": 44, "targets": 2, "splash": 0.75, "burn": 22, "burnTime": 3 },
+        { "cost": 385, "range": 2.4, "cooldown": 1.2, "damage": 76, "targets": 2, "splash": 0.85, "burn": 38, "burnTime": 3 },
+        { "cost": 600, "range": 2.6, "cooldown": 1.15, "damage": 122, "targets": 3, "splash": 0.95, "burn": 62, "burnTime": 3 }
+      ] }
+    ]
+  },
+  {
+    "id": "cocotte", "attack": "onde", "max": null, "groundOnly": false, "tag": "Jet de vapeur",
+    "summary": "Lâche sa vapeur d'un coup sur tout ce qui l'entoure.",
+    "base": [
+      { "cost": 65, "range": 1.8, "cooldown": 2.2, "damage": 26 },
+      { "cost": 60, "range": 1.9, "cooldown": 2.2, "damage": 46 }
+    ],
+    "paths": [
+      { "name": "Sous pression", "attack": "onde", "summary": "Une seule vapeur, mais quelle vapeur.", "levels": [
+        { "cost": 100, "range": 2, "cooldown": 2.1, "damage": 84 },
+        { "cost": 170, "range": 2.1, "cooldown": 2, "damage": 142 },
+        { "cost": 265, "range": 2.25, "cooldown": 1.9, "damage": 228 }
+      ] },
+      { "name": "Autocuiseur", "attack": "onde", "summary": "Une explosion de vapeur qui brûle longtemps.", "levels": [
+        { "cost": 250, "range": 2.05, "cooldown": 2, "damage": 130, "burn": 26, "burnTime": 3 },
+        { "cost": 425, "range": 2.2, "cooldown": 1.9, "damage": 222, "burn": 44, "burnTime": 3 },
+        { "cost": 660, "range": 2.35, "cooldown": 1.8, "damage": 360, "burn": 70, "burnTime": 3 }
+      ] }
+    ]
+  },
+  {
+    "id": "mini-langue", "attack": "tir", "max": 3, "groundOnly": false, "tag": "Englue",
+    "summary": "Lèche un ennemi, qui reste bien collé.",
+    "base": [
+      { "cost": 75, "range": 2.2, "cooldown": 1.3, "damage": 30, "slow": 0.4, "slowTime": 1.8 },
+      { "cost": 70, "range": 2.3, "cooldown": 1.3, "damage": 52, "slow": 0.45, "slowTime": 1.8 }
+    ],
+    "paths": [
+      { "name": "Fine bouche", "attack": "tir", "summary": "Goûte une cible : ralentie et fragilisée.", "levels": [
+        { "cost": 110, "range": 2.45, "cooldown": 1.2, "damage": 90, "slow": 0.5, "slowTime": 2, "mark": 0.15, "markTime": 3 },
+        { "cost": 190, "range": 2.6, "cooldown": 1.15, "damage": 150, "slow": 0.55, "slowTime": 2, "mark": 0.2, "markTime": 3 },
+        { "cost": 295, "range": 2.8, "cooldown": 1.1, "damage": 240, "slow": 0.6, "slowTime": 2, "mark": 0.25, "markTime": 3 }
+      ] },
+      { "name": "Grande lampée", "attack": "onde", "summary": "Lèche toute la route d'un seul coup.", "levels": [
+        { "cost": 275, "range": 2.3, "cooldown": 1.4, "damage": 125, "slow": 0.55, "slowTime": 2, "mark": 0.2, "markTime": 3 },
+        { "cost": 475, "range": 2.5, "cooldown": 1.3, "damage": 212, "slow": 0.6, "slowTime": 2, "mark": 0.3, "markTime": 3 },
+        { "cost": 740, "range": 2.7, "cooldown": 1.2, "damage": 335, "slow": 0.65, "slowTime": 2, "mark": 0.4, "markTime": 3 }
+      ] }
+    ]
+  },
+  {
+    "id": "ourson", "attack": "tir", "max": null, "groundOnly": false, "tag": "Câlin",
+    "summary": "Serre un ennemi dans ses bras, qui ne bouge plus.",
+    "base": [
+      { "cost": 60, "range": 1.7, "cooldown": 2, "damage": 22, "freeze": 0.5 },
+      { "cost": 55, "range": 1.8, "cooldown": 2, "damage": 38, "freeze": 0.6 }
+    ],
+    "paths": [
+      { "name": "Câlin serré", "attack": "tir", "summary": "Des câlins de plus en plus longs. Trop longs.", "levels": [
+        { "cost": 95, "range": 1.9, "cooldown": 1.9, "damage": 66, "freeze": 0.7 },
+        { "cost": 160, "range": 2.05, "cooldown": 1.85, "damage": 112, "freeze": 0.8 },
+        { "cost": 250, "range": 2.2, "cooldown": 1.8, "damage": 178, "freeze": 0.9 }
+      ] },
+      { "name": "Ours de foire", "attack": "onde", "summary": "Un câlin collectif, sans demander l'avis de personne.", "levels": [
+        { "cost": 235, "range": 1.95, "cooldown": 1.9, "damage": 82, "freeze": 0.6 },
+        { "cost": 400, "range": 2.1, "cooldown": 1.85, "damage": 140, "freeze": 0.7 },
+        { "cost": 625, "range": 2.3, "cooldown": 1.8, "damage": 228, "freeze": 0.8 }
+      ] }
+    ]
+  },
+  {
+    "id": "boule", "attack": "onde", "max": null, "groundOnly": false, "tag": "Neige",
+    "summary": "Fait neiger autour d'elle : tout ralentit, même en vol.",
+    "base": [
+      { "cost": 65, "range": 1.8, "cooldown": 1.4, "damage": 6, "slow": 0.25, "slowTime": 1.5 },
+      { "cost": 60, "range": 1.9, "cooldown": 1.4, "damage": 11, "slow": 0.3, "slowTime": 1.5 }
+    ],
+    "paths": [
+      { "name": "Flocons", "attack": "onde", "summary": "Une neige fine qui tombe loin.", "levels": [
+        { "cost": 95, "range": 2.05, "cooldown": 1.3, "damage": 20, "slow": 0.36, "slowTime": 1.6 },
+        { "cost": 160, "range": 2.25, "cooldown": 1.2, "damage": 34, "slow": 0.42, "slowTime": 1.6 },
+        { "cost": 255, "range": 2.45, "cooldown": 1.1, "damage": 54, "slow": 0.48, "slowTime": 1.7 }
+      ] },
+      { "name": "Grande tempête", "attack": "onde", "summary": "Un blizzard qui blesse autant qu'il ralentit.", "levels": [
+        { "cost": 235, "range": 2.1, "cooldown": 1.2, "damage": 46, "slow": 0.46, "slowTime": 1.7 },
+        { "cost": 400, "range": 2.3, "cooldown": 1.1, "damage": 80, "slow": 0.52, "slowTime": 1.8 },
+        { "cost": 640, "range": 2.6, "cooldown": 1, "damage": 132, "slow": 0.58, "slowTime": 1.8 }
+      ] }
+    ]
+  },
+  {
+    "id": "mini-nez", "attack": "onde", "max": 2, "groundOnly": false, "tag": "Éternue",
+    "summary": "Un éternuement qui fait reculer tout le monde.",
+    "base": [
+      { "cost": 80, "range": 2.1, "cooldown": 2, "damage": 24, "push": 0.25 },
+      { "cost": 75, "range": 2.2, "cooldown": 2, "damage": 42, "push": 0.3 }
+    ],
+    "paths": [
+      { "name": "Atchoum", "attack": "onde", "summary": "Plus fort, plus loin, plus humide.", "levels": [
+        { "cost": 120, "range": 2.35, "cooldown": 1.9, "damage": 74, "push": 0.4 },
+        { "cost": 205, "range": 2.5, "cooldown": 1.85, "damage": 124, "push": 0.5 },
+        { "cost": 320, "range": 2.7, "cooldown": 1.8, "damage": 198, "push": 0.6 }
+      ] },
+      { "name": "Grand rhume", "attack": "onde", "summary": "Repousse la foule et la laisse affaiblie.", "levels": [
+        { "cost": 300, "range": 2.5, "cooldown": 1.9, "damage": 116, "push": 0.7, "mark": 0.25, "markTime": 4 },
+        { "cost": 510, "range": 2.7, "cooldown": 1.85, "damage": 196, "push": 0.9, "mark": 0.35, "markTime": 4 },
+        { "cost": 800, "range": 2.95, "cooldown": 1.8, "damage": 318, "push": 1.1, "mark": 0.45, "markTime": 4 }
+      ] }
+    ]
   }
 ]
