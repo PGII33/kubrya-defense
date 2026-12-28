@@ -37,6 +37,14 @@ export function bakeIsland(map: MapDef, main: ThemeDef, themes: ThemeDef[]): Vox
       const edge = gap(nearest, x, y) === 1;
       if (road.has(key(x, y))) {
         boxes.push(cell(x, y, -3, -2, theme.road[(x + y) & 1]!));
+        if (theme.decor === "gare") {
+          // Des rails d'une case à l'autre, sur leurs traverses.
+          const [vx, vz] = [x * N, y * N];
+          const along = road.has(key(x - 1, y)) || road.has(key(x + 1, y));
+          const across = road.has(key(x, y - 1)) || road.has(key(x, y + 1));
+          if (along) boxes.push([vx - 1, vx + 2, -2, -2, vz - 1, vz - 1, "#a9b4c2"], [vx - 1, vx + 2, -2, -2, vz + 2, vz + 2, "#a9b4c2"]);
+          if (across) boxes.push([vx - 1, vx - 1, -2, -2, vz - 1, vz + 2, "#a9b4c2"], [vx + 2, vx + 2, -2, -2, vz - 1, vz + 2, "#a9b4c2"]);
+        }
         continue;
       }
       // Bords grignotés : Gloutombre est passé par là.
@@ -136,4 +144,14 @@ function shelves(x: number, z: number, roll: number, back: boolean): VoxelBox[] 
   if (roll < 0.38) return [[x, x, 0, 1, z, z, "#e0cfa2"], [x, x, 2, 2, z, z, "#ff9b3d"]];
   return [];
 }
-const DECOR = { rayons: shelves, grenier: clutter, recif: reef, cuisine: kitchen, foire: fair };
+/** Gare : horloges de quai, réverbères, malles oubliées et feux de voie. */
+function station(x: number, z: number, roll: number, back: boolean): VoxelBox[] {
+  if (back && roll < 0.24) return [[x, x, 0, 7, z, z, "#33384a"], [x - 1, x + 1, 8, 10, z, z + 1, "#efbf46"], [x, x, 9, 10, z + 2, z + 2, "#29213c"], [x - 1, x + 1, 8, 10, z + 1, z + 1, "#fff6df"], [x, x, 9, 9, z + 2, z + 2, "#29213c"]];
+  if (back && roll < 0.42) return [[x, x, 0, 6, z, z, "#33384a"], [x - 1, x + 1, 7, 7, z, z, "#33384a"], [x - 1, x - 1, 5, 6, z, z, "#ffe58a"], [x + 1, x + 1, 5, 6, z, z, "#ffe58a"]];
+  if (roll < 0.1) return [[x, x + 1, 0, 1, z, z, "#b5703a"], [x, x, 2, 2, z, z, "#8a5028"]];
+  if (roll < 0.2) return [[x, x + 1, 0, 0, z, z + 1, "#33507a"], [x, x + 1, 1, 1, z, z, "#7a3b34"]];
+  if (roll < 0.28) return [[x, x, 0, 2, z, z, "#5f6b7c"], [x, x, 3, 3, z, z, roll < 0.24 ? "#e24d4b" : "#7ed957"]];
+  if (roll < 0.36) return [[x - 1, x + 2, 0, 0, z, z, "#efbf46"]];
+  return [];
+}
+const DECOR = { gare: station, rayons: shelves, grenier: clutter, recif: reef, cuisine: kitchen, foire: fair };

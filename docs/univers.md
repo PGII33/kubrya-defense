@@ -45,6 +45,11 @@ L'évolution débloque la seconde branche d'améliorations (voir `regles.md`). L
 | Petite Oreille | Morceaux | Poli | Oreille attentive : dégâts des voisines | Grand pavillon : aussi leur portée |
 | Barbe-Lierre | Sylvemousse | Gravé | Lierre grimpant : attache, les coups se partagent | Barbe millénaire : attache plus et ralentit |
 | Voilette | Abyssaires | Poli | Robe d'orage : cloue les volants au sol | Grand voile : trois éclairs |
+| Valise | Bibelots | Brut | Bagage cabine : envoie des alliés | Malle-cabine : bien plus d'alliés |
+| Réveil | Bibelots | Brut | Double cloche : ralentit, fige une fois sur trois | Carillon : plus fort et plus loin |
+| Petit Pied | Morceaux | Taillé | Talon : écrase le sol | Grand saut : repousse et fragilise |
+| Monsieur Rouille | Rouagiers | Poli | Pluie acide : ronge les cuirasses, réveille les tours | Grand décapeur : fragilise bien plus |
+| L'Aiguilleur | Rouagiers | Runique | Chef d'aiguillage : renvoie à l'entrée | Grand triage : en renvoie jusqu'à cinq |
 | Petite Langue | Morceaux | Taillé | Fine bouche : englue et fragilise | Grande lampée : toute la zone |
 | Petit Nez | Morceaux | Poli | Atchoum : repousse | Grand rhume : repousse et fragilise |
 | Petite Mâchoire | Morceaux | Taillé | Croqueuse : morsure énorme | Gueule béante : avale et fige |
@@ -70,6 +75,7 @@ Les **gardiens** ont une rareté comme les autres, mais pas d'évolution :
 | Papi Souche | Sylvemousse | Poli | Grand ronflement : fige le sol |
 | Capitaine Scaphandre | Abyssaires | Gravé | Marée haute : repousse tout |
 | Mémé Armoire | Bibelots | Gravé | Grand déballage : dix Bibelots remontent le chemin |
+| Le Chef de gare | Rouagiers | Runique | Train de marchandises : traverse tout, rapporte des Gravats |
 | Maître Bourdon | Orphéons | Runique | Crescendo : accélère toutes les tours |
 
 Les rangs affichés sur les planches de `references/` datent d'avant cette échelle : ce tableau fait foi.
@@ -84,5 +90,6 @@ Les rangs affichés sur les planches de `references/` datent d'avant cette éche
 | 4. Les Cuisines du volcan | Grille-pain ignifugés, cocottes sous pression, Carbonisateur, Autocuiseur | La Langue : lèche deux tours et se soigne |
 | 5. La Foire gelée | Oursons qui se relèvent, boules à neige, Ours de foire, Grande tempête | Le Nez : son éternuement assomme quatre tours |
 | 6. La Bibliothèque qui chuchote | Encyclopédies blindées, marque-pages volants, Grand dictionnaire, Signet royal | L'Oreille : fait taire les deux tours les plus actives |
+| 7. La Gare des heures perdues | Valises, Réveils qui accélèrent les autres, Malle-cabine, Carillon | Le Pied : saute trois cases et assomme les tours où il retombe |
 
 Chaque boss est un morceau de Gloutombre. Le boss final du jeu sera Gloutombre lui-même, une fois ses morceaux vaincus.

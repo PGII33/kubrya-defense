@@ -52,7 +52,7 @@ describe("fin de niveau", () => {
     const { profile, reward } = win(normal, "1-1+");
     expect(reward).toMatchObject({ firstClear: true, prismes: 208 });
     expect(parseProfile(CATALOG, JSON.stringify(profile))!.cleared).toEqual({ "1-1": 17, "1-1+": 17 });
-    expect([nextLevelId(CATALOG, "1-4+"), nextLevelId(CATALOG, "3-4"), nextLevelId(CATALOG, "6-4")]).toEqual(["2-1+", "4-1", null]);
+    expect([nextLevelId(CATALOG, "1-4+"), nextLevelId(CATALOG, "3-4"), nextLevelId(CATALOG, "7-4")]).toEqual(["2-1+", "4-1", null]);
   });
   it("les butins suivent la table du niveau", () => {
     const seen = new Set<string>();
@@ -105,7 +105,8 @@ describe("bannières", () => {
       const banner = bannerAt(CATALOG, hour);
       expect(ids(hour)).toEqual(ids(hour));
       expect(new Set(banner).size).toBe(banner.length);
-      expect(banner.map((t) => t.rarity)).toEqual(["taille", "taille", "poli", "poli", "grave", "runique"]);
+      expect(banner.map((t) => t.rarity)).toEqual(["taille", "taille", "poli", "poli", "grave", "runique", "runique"]);
+      expect(banner.filter((t) => t.power)).toHaveLength(1);
     }
     expect(BANNER_SIZE.brut).toBe(0);
   });
@@ -113,7 +114,7 @@ describe("bannières", () => {
     for (const hour of hours) expect(starOf(bannerAt(CATALOG, hour))).not.toBe(starOf(bannerAt(CATALOG, hour + 1)));
     for (const { id } of gachaPool(CATALOG)) {
       const seen = hours.filter((hour) => ids(hour).includes(id));
-      for (let i = 1; i < seen.length; i++) expect(seen[i]! - seen[i - 1]!).toBeLessThanOrEqual(7);
+      for (let i = 1; i < seen.length; i++) expect(seen[i]! - seen[i - 1]!).toBeLessThanOrEqual(9);
     }
   });
   it("ne donne que ses propres personnages, même à la garantie", () => {
@@ -154,10 +155,13 @@ describe("gardiens", () => {
   });
   it("est garanti en 120 tirages, et un doublon rend 150 Prismes sans évolution", () => {
     const ready = { ...fresh(), prismes: 100, runiquePity: RUNIQUE_PITY - 1 };
-    const first = pull(CATALOG, ready, 1, BANNER)!;
+    // Une bannière a aussi un Runique ordinaire : la garantie donne l'un ou l'autre.
+    expect(["bourdon", "aiguilleur"]).toContain(pull(CATALOG, ready, 1, BANNER)!.gains[0]!.id);
+    const only = BANNER.filter((t) => t.id !== "aiguilleur");
+    const first = pull(CATALOG, ready, 1, only)!;
     expect(first.gains[0]).toMatchObject({ id: "bourdon", isNew: true });
     expect(first.profile).toMatchObject({ runiquePity: 0, pity: 0, guardian: "bourdon" });
-    const again = pull(CATALOG, { ...first.profile, prismes: 100, runiquePity: RUNIQUE_PITY - 1 }, 1, BANNER)!;
+    const again = pull(CATALOG, { ...first.profile, prismes: 100, runiquePity: RUNIQUE_PITY - 1 }, 1, only)!;
     expect(again.gains[0]).toMatchObject({ isNew: false, refund: 150 });
     expect(canEvolve(CATALOG, { ...first.profile, colle: 99, units: { bourdon: { copies: 5, evolved: false } } }, "bourdon")).toBe(false);
   });

@@ -213,7 +213,8 @@ function react({ state, content }: Match, events: GameEvent[]) {
     } else if (event.type === "recolte") {
       const tower = state.towers.find((t) => t.id === event.tower);
       if (tower) float(...content.map.slots[tower.slot]!, `+${event.gain}`);
-    } else if (event.type === "maree") hud.toast("La marée monte ! Elle assomme les tours au bord du chemin.", 2600);
+    } else if (event.type === "maree") hud.toast(`${event.look === "train" ? "Un train passe ! Il" : "La marée monte ! Elle"} assomme les tours au bord du chemin.`, 2600);
+    else if (event.type === "butin") float(event.x, event.y, `+${event.gain}`);
     else if (event.type === "porte") hud.toast("Une porte s'ouvre au milieu du chemin !", 2000);
     else if (event.type === "pouvoir") {
       const tower = state.towers.find((t) => t.id === event.tower)!;

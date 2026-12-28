@@ -493,6 +493,72 @@ const VOILETTE: VoxelBox[] = [
   ...[[-4, 3], [4, 3], [0, 4], [-4, -3], [4, -3], [0, -3]].flatMap(([x, z], i): VoxelBox[] => [[x!, x!, 6, 10, z!, z!, "#d97fc0"], [x! + (i % 2 ? 1 : -1), x! + (i % 2 ? 1 : -1), 3, 6, z!, z!, "#f0a8d8"], [x!, x!, 1, 2, z!, z!, i % 2 ? "#7ffbe6" : "#ffd6f0"]]),
   [-3, 3, 19, 19, -2, 2, "#4a2f66"], [-2, 2, 20, 21, -1, 1, "#4a2f66"], [3, 4, 20, 22, 0, 0, "#7ffbe6"],
 ];
+/** Une valise bourrée, qui marche sur ses roulettes. */
+const VALISE: VoxelBox[] = [
+  [-6, -5, 0, 1, -2, 2, "#29213c"], [5, 6, 0, 1, -2, 2, "#29213c"],
+  [-7, 7, 2, 12, -3, 3, "#b5703a"], [-7, 7, 7, 7, -4, 4, "#8a5028"], [-7, -6, 2, 3, -4, 4, "#e6bf52"], [6, 7, 2, 3, -4, 4, "#e6bf52"], [-7, -6, 11, 12, -4, 4, "#e6bf52"], [6, 7, 11, 12, -4, 4, "#e6bf52"],
+  [-3, -2, 13, 14, 0, 0, "#8a5028"], [2, 3, 13, 14, 0, 0, "#8a5028"], [-3, 3, 15, 15, 0, 0, "#8a5028"],
+  [-4, -2, 9, 11, 4, 4, "#fff6df"], [2, 4, 9, 11, 4, 4, "#fff6df"], [-3, -3, 9, 10, 5, 5, "#29213c"], [3, 3, 9, 10, 5, 5, "#29213c"],
+  // La fermeture en guise de dents, un étiquetage douteux et une manche qui dépasse.
+  ...[-5, -3, -1, 1, 3, 5].map((x): VoxelBox => [x, x, 6, 6, 4, 4, "#fff3d2"]), [3, 6, 4, 5, 4, 4, "#59b3bf"], [-6, -4, 3, 4, 4, 4, "#e24d6b"], [8, 9, 5, 6, 0, 1, "#f5f2ea"], [9, 9, 3, 4, 0, 1, "#ec5b4c"],
+];
+/** Un réveil à deux cloches, en sueur. */
+const REVEIL: VoxelBox[] = [
+  [-4, -3, 0, 1, 0, 1, "#8a5f2c"], [3, 4, 0, 1, 0, 1, "#8a5f2c"],
+  ...ball(0, 7, 0, 6.4, 6.4, 2.6, "#e24d4b"), ...ball(0, 7, 2, 5, 5, 1.4, "#fff6df"),
+  [0, 0, 11, 11, 4, 4, "#29213c"], [0, 0, 3, 3, 4, 4, "#29213c"], [-4, -4, 7, 7, 4, 4, "#29213c"], [4, 4, 7, 7, 4, 4, "#29213c"],
+  [-2, -2, 8, 9, 4, 4, "#29213c"], [2, 2, 8, 9, 4, 4, "#29213c"], [-1, 1, 5, 5, 4, 4, "#a63d5e"], [-1, 1, 6, 6, 4, 4, "#29213c"],
+  ...ball(-4, 14, 0, 2.4, 2, 2, "#efbf46"), ...ball(4, 14, 0, 2.4, 2, 2, "#efbf46"), [0, 0, 13, 16, 0, 0, "#8a5f2c"], [-1, 1, 17, 17, 0, 0, "#8a5f2c"], [7, 7, 9, 10, 1, 1, "#8fd8ea"], [-7, -7, 6, 7, 1, 1, "#8fd8ea"],
+];
+/** Un pied tout seul, orteils devant. */
+const foot = (skin: string, light: string, nail: string, band: string): VoxelBox[] => [
+  [-4, 4, 0, 3, -5, 5, skin], [-3, 3, 4, 5, -5, 3, skin], ...ball(0, 7, -3, 3.6, 3, 3.2, skin), [-3, 3, 9, 13, -6, 0, skin], [-4, 4, 12, 14, -7, 1, band], [-3, 3, 15, 15, -6, 0, "#fff3d2"], [-1, 1, 16, 16, -4, -2, "#fff3d2"],
+  ...[[-4, 3], [-2, 2], [0, 2], [2, 2], [4, 1]].flatMap(([x, h]): VoxelBox[] => [[x! - 1, x!, 0, h!, 6, 7, light], [x! - 1, x!, h!, h!, 8, 8, nail]]),
+  [-3, -2, 5, 6, 3, 4, "#fff6df"], [1, 2, 5, 6, 3, 4, "#fff6df"], [-2, -2, 5, 5, 5, 5, "#29213c"], [2, 2, 5, 5, 5, 5, "#29213c"],
+];
+const PETIT_PIED = foot("#8b62ad", "#b48fd0", "#fff3d2", "#ffd24d");
+/** Un vieil automate rouillé avec un arrosoir d'acide. */
+const ROUILLE: VoxelBox[] = [
+  [-4, -2, 0, 2, -1, 2, "#6d4a35"], [2, 4, 0, 2, -1, 2, "#6d4a35"], [-3, -3, 3, 3, 0, 0, "#8f9bab"], [3, 3, 3, 3, 0, 0, "#8f9bab"],
+  ...[4, 5, 6, 7, 8, 9, 10].flatMap((y): VoxelBox[] => ball(0, y, 0, 4.8, 0.6, 3.8, y === 5 || y === 9 ? "#8a4a2a" : "#b8683a")), [-2, 1, 6, 8, 4, 4, "#8fd268"], [-1, 0, 7, 7, 5, 5, "#d8f7a0"],
+  [-3, 3, 11, 16, -3, 3, "#c98050"], [-3, 3, 13, 14, 4, 4, "#29213c"], [-2, -2, 13, 14, 5, 5, "#ffd24d"], [2, 2, 13, 14, 5, 5, "#ffd24d"], [-2, 2, 11, 11, 4, 4, "#8a4a2a"], [2, 3, 16, 16, 2, 3, "#8fd268"], [-3, -3, 12, 13, 3, 3, "#59b3a0"],
+  [-4, 4, 17, 17, -4, 4, "#6d4a35"], [-2, 2, 18, 20, -2, 2, "#6d4a35"], [-2, 2, 18, 18, -3, 3, "#8fd268"],
+  [-7, -5, 7, 10, -1, 1, "#8f9bab"], [5, 7, 8, 10, -1, 1, "#8f9bab"], [6, 7, 8, 9, 2, 4, "#8f9bab"], [5, 8, 5, 8, 5, 8, "#5f8f7a"], [6, 7, 9, 9, 6, 7, "#5f8f7a"], [9, 10, 7, 8, 6, 7, "#5f8f7a"], [11, 11, 8, 9, 6, 7, "#5f8f7a"], [11, 11, 5, 6, 6, 6, "#8fd268"],
+];
+/** Un aiguilleur à casquette et son grand levier. */
+const AIGUILLEUR: VoxelBox[] = [
+  [-3, -1, 0, 1, -1, 2, "#26222f"], [1, 3, 0, 1, -1, 2, "#26222f"], [-3, -1, 2, 4, -1, 1, "#2b3258"], [1, 3, 2, 4, -1, 1, "#2b3258"],
+  [-4, 4, 5, 10, -2, 2, "#2f4d78"], [0, 0, 5, 9, 3, 3, "#efbf46"], [-4, 4, 5, 5, -2, 3, "#26222f"], [-6, -5, 6, 10, -1, 1, "#26406a"], [5, 6, 8, 10, -1, 3, "#26406a"], [5, 6, 8, 9, 4, 5, "#f0c49a"], [-6, -5, 5, 5, -1, 1, "#f0c49a"],
+  [-4, 4, 11, 16, -3, 3, "#f0c49a"], [-2, -2, 13, 14, 4, 4, "#29213c"], [2, 2, 13, 14, 4, 4, "#29213c"], [-3, 3, 12, 12, 4, 5, "#d5d9e2"], [-4, -4, 11, 12, 4, 4, "#d5d9e2"], [4, 4, 11, 12, 4, 4, "#d5d9e2"], [0, 0, 13, 13, 4, 4, "#d99a78"],
+  [-5, 5, 16, 16, -4, 5, "#26222f"], [-4, 4, 17, 19, -4, 3, "#c43c3a"], [-1, 1, 18, 18, 4, 4, "#ffd24d"], [-4, 4, 17, 17, 4, 4, "#ffd24d"],
+  // Le levier, sa boule rouge et deux flèches.
+  [4, 9, 0, 1, 4, 8, "#5f6b7c"], [6, 6, 2, 12, 6, 6, "#8f9bab"], ...ball(6.5, 14, 6.5, 1.9, 1.9, 1.9, "#e24d4b"), [8, 10, 6, 6, 7, 7, "#7ffbe6"], [10, 10, 5, 7, 7, 7, "#7ffbe6"], [2, 4, 3, 3, 7, 7, "#ffd24d"], [2, 2, 2, 4, 7, 7, "#ffd24d"],
+];
+/** Le Chef de gare : grande moustache, sifflet et montre à gousset. */
+const CHEF: VoxelBox[] = [
+  [-4, -1, 0, 1, -1, 3, "#1f1a28"], [1, 4, 0, 1, -1, 3, "#1f1a28"],
+  ...ball(0, 7, 0, 6.6, 6, 5, "#1d2a4a"), ...[4, 6, 8, 10].map((y): VoxelBox => [0, 0, y, y, 5, 5, "#ffd24d"]), [-6, 6, 3, 3, -4, 4, "#0f1830"], [2, 4, 7, 7, 5, 5, "#ffd24d"], ...ball(4, 5.5, 5, 1.4, 1.4, 0.8, "#fff3d2"),
+  [-8, -7, 7, 11, -1, 2, "#1d2a4a"], [-8, -7, 5, 6, -1, 2, "#fff6df"], [7, 8, 9, 11, -1, 4, "#1d2a4a"], [7, 8, 10, 12, 5, 6, "#fff6df"], [-7, -5, 12, 12, -1, 2, "#ffd24d"], [5, 7, 12, 12, -1, 2, "#ffd24d"],
+  [-4, 4, 13, 18, -3, 4, "#eab58d"], [-2, -2, 16, 17, 5, 5, "#29213c"], [2, 2, 16, 17, 5, 5, "#29213c"], [-1, 1, 15, 15, 5, 6, "#d99a78"], [-6, 6, 13, 14, 5, 6, "#e8ecf5"], [-7, -7, 14, 15, 5, 5, "#e8ecf5"], [7, 7, 14, 15, 5, 5, "#e8ecf5"],
+  [-5, 5, 19, 19, -4, 6, "#0f1830"], [-5, 5, 20, 22, -4, 4, "#c43c3a"], [-5, 5, 20, 20, 5, 5, "#ffd24d"], [-1, 1, 21, 22, 5, 5, "#ffd24d"], [-6, 6, 23, 23, -5, 5, "#a3304f"],
+  // Le disque de départ.
+  [8, 8, 12, 15, 6, 6, "#8a5a38"], ...ball(8, 18, 6, 3, 3, 0.8, "#e24d4b"), ...ball(8, 18, 7, 1.6, 1.6, 0.6, "#fff6df"),
+];
+/** Locomotive et wagon : ils suivent le chemin l'un derrière l'autre. */
+const LOCO: VoxelBox[] = [
+  [-6, 6, 1, 3, -9, 9, "#26222f"], ...[-6, 0, 6].flatMap((z): VoxelBox[] => [[-7, -7, 0, 3, z - 1, z + 1, "#8f9bab"], [7, 7, 0, 3, z - 1, z + 1, "#8f9bab"]]),
+  [-4, 4, 4, 10, -2, 8, "#c43c3a"], [-3, 3, 11, 11, -2, 8, "#a3304f"], [-4, 4, 4, 10, 9, 9, "#26222f"], [-1, 1, 7, 9, 10, 10, "#ffe58a"], [-5, 5, 4, 4, 9, 11, "#efbf46"], [-4, 4, 6, 6, -2, 8, "#efbf46"],
+  [-1, 1, 12, 16, 5, 7, "#26222f"], [-2, 2, 17, 18, 4, 8, "#26222f"], [-1, 1, 12, 13, 1, 2, "#efbf46"], [-5, 5, 4, 14, -9, -3, "#2f4d78"], [-6, 6, 15, 15, -10, -2, "#26222f"], [-5, 5, 10, 12, -7, -5, "#ffe58a"], [-3, 3, 10, 12, -2, -2, "#ffe58a"],
+];
+const WAGON: VoxelBox[] = [
+  [-6, 6, 1, 3, -7, 7, "#26222f"], ...[-4, 4].flatMap((z): VoxelBox[] => [[-7, -7, 0, 3, z - 1, z + 1, "#8f9bab"], [7, 7, 0, 3, z - 1, z + 1, "#8f9bab"]]),
+  [-6, 6, 4, 8, -7, 7, "#8a5a38"], [-6, 6, 6, 6, -7, 7, "#6b4630"], [-5, 5, 9, 10, -6, 6, "#ffd24d"], [-3, 2, 11, 12, -4, 3, "#efbf46"], [-1, 1, 13, 13, -1, 1, "#8fe3ff"],
+];
+/** Barrière rouge et blanche devant une voie fermée. */
+const BARRIERE: VoxelBox[] = [
+  [-8, -7, 0, 9, -1, 1, "#5f6b7c"], [7, 8, 0, 9, -1, 1, "#5f6b7c"], ...[0, 1, 2, 3, 4, 5, 6].map((i): VoxelBox => [-7 + i * 2, -6 + i * 2, 6, 8, 0, 0, i % 2 ? "#fff6ef" : "#e24d4b"]), ...[0, 1, 2, 3, 4, 5, 6].map((i): VoxelBox => [-7 + i * 2, -6 + i * 2, 2, 3, 0, 0, i % 2 ? "#e24d4b" : "#fff6ef"]),
+  [-8, -7, 10, 11, -1, 1, "#ff6a55"], [7, 8, 10, 11, -1, 1, "#ff6a55"],
+];
 /** Un rayonnage qui barre le chemin. */
 const ETAGERE: VoxelBox[] = [
   [-8, 8, 0, 1, -4, 4, "#5a3a26"], [-8, -7, 2, 13, -4, 4, "#6b4630"], [7, 8, 2, 13, -4, 4, "#6b4630"], [-8, 8, 14, 15, -4, 4, "#7d5439"], [-6, 6, 7, 7, -4, 4, "#6b4630"],
@@ -541,6 +607,29 @@ const OREILLE: VoxelBox[] = [
   [-10, -9, 28, 33, 0, 1, "#291a3a"], [-4, -3, 35, 40, 0, 1, "#291a3a"], [4, 5, 36, 42, 0, 1, "#291a3a"], [12, 13, 30, 35, 0, 1, "#291a3a"],
   ...ball(13, 14, 6, 3.4, 3.4, 3, "#d9a441"), ...ball(13, 14, 9, 5, 5, 1.4, "#efbf46"), ...ball(13, 14, 10, 3.6, 3.6, 1, "#29213c"),
 ];
+const VALISE_2 = evolved(VALISE, { "#b5703a": "#33507a", "#8a5028": "#1f3354", "#e6bf52": "#ffd24d" }, [
+  [-6, 6, 13, 17, -3, 3, "#7a3b34"], [-6, 6, 15, 15, -4, 4, "#5a2824"], [-5, 5, 18, 21, -2, 2, "#5f8f7a"], [-1, 1, 19, 20, 3, 3, "#ffd24d"], [-1, 1, 14, 16, 4, 4, "#ffd24d"], [-2, 2, 22, 23, 0, 0, "#3f6352"],
+]);
+const REVEIL_2 = evolved(REVEIL, { "#e24d4b": "#5a2f7a", "#efbf46": "#7ffbe6", "#8a5f2c": "#ffd24d" }, [
+  // Un petit beffroi et un balancier.
+  [-7, 7, 0, 0, -2, 2, "#3f1f5a"], [-6, 6, 17, 18, -2, 2, "#3f1f5a"], [-4, 4, 19, 20, -2, 2, "#5a2f7a"], [-2, 2, 21, 22, -1, 1, "#5a2f7a"], [0, 0, 23, 25, 0, 0, "#ffd24d"], [0, 0, 1, 3, 5, 5, "#ffd24d"], [-1, 1, 0, 1, 5, 5, "#ffd24d"],
+]);
+const PETIT_PIED_2 = evolved(PETIT_PIED, { "#8b62ad": "#3f7f8f", "#b48fd0": "#7fc4d0", "#ffd24d": "#ff8268", "#fff3d2": "#ffe58a" }, [
+  // Un ressort sous le talon et une aile à la cheville.
+  [-3, 3, -2, -2, -5, -1, "#a9b4c2"], [-3, 3, -4, -4, -5, -1, "#a9b4c2"], [-1, 1, -3, -1, -4, -2, "#7f8794"], [5, 6, 9, 11, -4, -3, "#ffffff"], [7, 8, 11, 13, -5, -4, "#ffffff"], [-6, -5, 9, 11, -4, -3, "#ffffff"], [-8, -7, 11, 13, -5, -4, "#ffffff"],
+]);
+const ROUILLE_2 = evolved(ROUILLE, { "#b8683a": "#4a5a52", "#8a4a2a": "#2f3c36", "#c98050": "#66786e", "#8fd268": "#e6ff5a", "#6d4a35": "#26302b", "#5f8f7a": "#d9a441" }, [
+  [-3, 3, 5, 12, -7, -4, "#d9a441"], [-2, 2, 13, 13, -6, -5, "#8a5f2c"], [-1, 1, 7, 10, -8, -8, "#e6ff5a"], [4, 4, 4, 6, 2, 3, "#e6ff5a"], [-4, -4, 2, 5, 2, 2, "#e6ff5a"],
+]);
+const AIGUILLEUR_2 = evolved(AIGUILLEUR, { "#2f4d78": "#5a1f4a", "#26406a": "#451538", "#c43c3a": "#ffd24d", "#e24d4b": "#7ffbe6", "#2b3258": "#33283a" }, [
+  // Une cape et un tableau d'horaires dans le dos.
+  [-5, 5, 2, 10, -4, -3, "#c43c3a"], [-9, 9, 12, 20, -6, -5, "#1f1a28"], ...[14, 16, 18].flatMap((y): VoxelBox[] => [[-8, -5, y, y, -4, -4, "#ffd24d"], [5, 8, y, y, -4, -4, "#7ffbe6"]]), [-9, 9, 21, 21, -6, -5, "#efbf46"],
+]);
+const PIED: VoxelBox[] = [
+  ...double(foot("#563873", "#7a5299", "#fff3d2", "#c43c5e")),
+  // Un pansement, une verrue et une chaîne cassée.
+  [-8, -4, 7, 9, 8, 11, "#f7ddb8"], ...ball(7, 11, 4, 2, 2, 2, "#8b62ad"), [-9, 9, 21, 22, -14, 3, "#8f9bab"], [9, 11, 17, 20, -4, -2, "#8f9bab"], [10, 12, 13, 16, -4, -2, "#5f6b7c"],
+];
 const ENCYCLOPEDIE_2 = evolved(ENCYCLOPEDIE, { "#8a3b34": "#233a5c", "#a8483f": "#2f4d78", "#702c28": "#1a2b45", "#e6bf52": "#d5d9e2" }, [
   // Un monocle, une toque, et des onglets de couleur.
   [1, 1, 8, 12, 5, 5, "#ffd24d"], [4, 4, 8, 12, 5, 5, "#ffd24d"], [1, 4, 8, 8, 5, 5, "#ffd24d"], [1, 4, 12, 12, 5, 5, "#ffd24d"], [-7, 7, 17, 17, -5, 5, "#29213c"], [-4, 4, 18, 19, -3, 3, "#29213c"], [6, 6, 13, 16, 5, 5, "#ffd24d"],
@@ -581,6 +670,8 @@ const SIZES: [string, VoxelBox[], VoxelBox[], number][] = [
   ["bocal", BOCAL, BOCAL_2, 0.05], ["botte", BOTTE, BOTTE_2, 0.05], ["loupiote", LOUPIOTE, LOUPIOTE_2, 0.052], ["ronce", RONCE, RONCE_2, 0.05], ["cigale", CIGALE, CIGALE_2, 0.05],
   ["sporette", SPORETTE, SPORETTE_2, 0.05], ["bernique", BERNIQUE, BERNIQUE_2, 0.054], ["tam", TAM, TAM_2, 0.05],
   ["encyclopedie", ENCYCLOPEDIE, ENCYCLOPEDIE_2, 0.05], ["marquepage", MARQUEPAGE, MARQUEPAGE_2, 0.048], ["mini-oreille", PETITE_OREILLE, PETITE_OREILLE_2, 0.054],
+  ["valise", VALISE, VALISE_2, 0.05], ["reveil", REVEIL, REVEIL_2, 0.05], ["mini-pied", PETIT_PIED, PETIT_PIED_2, 0.054],
+  ["rouille", ROUILLE, ROUILLE_2, 0.05], ["aiguilleur", AIGUILLEUR, AIGUILLEUR_2, 0.05],
   ["lierre", LIERRE, LIERRE_2, 0.05], ["voilette", VOILETTE, VOILETTE_2, 0.05],
   ["grillepain", GRILLEPAIN, GRILLEPAIN_2, 0.052], ["cocotte", COCOTTE, COCOTTE_2, 0.05], ["ourson", OURSON, OURSON_2, 0.05], ["boule", BOULE, BOULE_2, 0.052],
   ["mini-langue", PETITE_LANGUE, PETITE_LANGUE_2, 0.054], ["mini-nez", PETIT_NEZ, PETIT_NEZ_2, 0.052],
@@ -601,6 +692,12 @@ export const MODELS: Record<string, VoxelModel> = {
   scaphandre: bakeModel(SCAPHANDRE, 0.052),
   bourdon: bakeModel(BOURDON, 0.05),
   capitaine: bakeModel(SCAPHANDRE, 0.078),
+  pied: bakeModel(PIED, 0.056),
+  chef: bakeModel(CHEF, 0.048),
+  "grand-chef": bakeModel(CHEF, 0.074),
+  loco: bakeModel(LOCO, 0.056),
+  wagon: bakeModel(WAGON, 0.056),
+  barriere: bakeModel(BARRIERE, 0.056),
   oreille: bakeModel(OREILLE, 0.052),
   etagere: bakeModel(ETAGERE, 0.058),
   armoire: bakeModel(ARMOIRE, 0.045),

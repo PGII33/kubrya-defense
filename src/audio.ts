@@ -79,6 +79,11 @@ export const SOUNDS = {
   "pouvoir-troupe": { gap: 300, play: (k: Kit) => { k.tone({ type: "sawtooth", from: 140, to: 320, time: 0.5, gain: 0.12 }); boom(k, 1.2); for (const at of [0.35, 0.5, 0.65, 0.8, 0.95]) { k.noise({ from: 900, time: 0.05, gain: 0.25, at }); k.tone({ type: "triangle", from: 260, to: 180, time: 0.08, gain: 0.2, at }); } } },
   porte: { gap: 300, play: (k: Kit) => { k.tone({ type: "sawtooth", from: 180, to: 420, time: 0.45, gain: 0.12 }); k.noise({ from: 700, time: 0.12, gain: 0.35, at: 0.42 }); } },
   lien: { gap: 140, minor: true, play: (k: Kit) => { k.tone({ type: "triangle", from: 160, to: 380, time: 0.22, gain: 0.16 }); k.noise({ from: 900, to: 400, time: 0.14, gain: 0.14 }); } },
+  "pouvoir-train": { gap: 300, play: (k: Kit) => { for (const from of [523, 659]) k.tone({ type: "sawtooth", from, time: 0.7, gain: 0.12 }); for (let i = 0; i < 9; i++) k.noise({ from: 600, time: 0.07, gain: 0.3, at: 0.5 + i * 0.13 }); boom(k, 1.4); } },
+  train: { gap: 300, play: (k: Kit) => { for (const from of [440, 554]) k.tone({ type: "sawtooth", from, time: 0.6, gain: 0.12 }); for (let i = 0; i < 8; i++) k.noise({ from: 500, time: 0.07, gain: 0.26, at: 0.3 + i * 0.14 }); } },
+  saut: { gap: 200, play: (k: Kit) => { k.tone({ type: "sine", from: 120, to: 480, time: 0.4, gain: 0.25 }); } },
+  ecrase: { gap: 200, play: (k: Kit) => { boom(k, 1.8); k.noise({ from: 400, time: 0.3, gain: 0.35 }); } },
+  renvoi: { gap: 140, play: (k: Kit) => { k.tone({ type: "square", from: 300, to: 900, time: 0.12, gain: 0.08 }); k.tone({ type: "square", from: 900, to: 300, time: 0.14, gain: 0.08, at: 0.12 }); } },
   rayons: { gap: 300, play: (k: Kit) => { k.noise({ filter: "lowpass", from: 300, to: 160, q: 2, time: 0.8, gain: 0.3 }); boom(k, 0.6); } },
   roulement: { gap: 110, play: (k: Kit) => { k.tone({ type: "sine", from: 180, to: 48, time: 0.3, gain: 0.3 }); k.noise({ from: 500, time: 0.08, gain: 0.18 }); } },
   maree: { gap: 300, play: (k: Kit) => { k.tone({ type: "sawtooth", from: 82, time: 0.9, gain: 0.2 }); k.noise({ from: 200, to: 1300, q: 0.6, time: 1.3, gain: 0.3, at: 0.2 }); } },
@@ -206,6 +211,7 @@ export function playEvents(content: Content, state: GameState, events: GameEvent
       const tower = state.towers.find((t) => t.id === event.tower);
       if (tower) sfx(`tir-${content.towers[tower.type]!.faction}`);
     } else if (event.type === "pouvoir") sfx(`pouvoir-${event.kind}`);
+    else if (event.type === "maree") sfx(event.look === "train" ? "train" : "maree");
     else sfx(event.type);
   }
 }

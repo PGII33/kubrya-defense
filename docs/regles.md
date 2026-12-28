@@ -38,6 +38,7 @@ En mode infini, une vague spéciale précède chaque boss à partir de la vague 
 Dans la Bibliothèque, une carte a deux tracés (`detour` dans `data/levels.json`, `src/core/route.ts`). Ils partent et arrivent au même endroit et ont la même longueur.
 - Le chemin change toutes les 2 ou 3 vagues. Dès qu'une vague est finie, les rayonnages montrent celui de la suivante.
 - Un ennemi garde jusqu'au bout le chemin de sa vague. Alliés et pouvoirs partent sur celui de la vague en cours.
+- Dans la Gare, les deux tracés ont chacun leur entrée. Un tableau (`plan`) donne la voie de chaque vague ; parfois les deux servent, et un ennemi sur deux prend l'autre.
 - Le mode infini n'en a pas. Le défi du jour, si, quand il tombe sur une de ces cartes.
 
 ### À prévoir
@@ -72,8 +73,8 @@ Le tirage vient de la graine. Une relique déjà prise, ou sans effet possible s
 
 ## Défi du jour
 S'ouvre après le niveau 1-4 (`src/core/daily.ts`, règles dans `data/regles-defi.json`). Tout se déduit du jour : même défi et même hasard pour tous, sans serveur.
-- La carte d'un des 24 niveaux, 10 vagues de deux thèmes avec leurs boss, et une règle. Deux jours de suite n'ont jamais la même.
-- Ennemis 1,55 fois plus solides qu'au début du mode infini. Un robot gagne environ un jour sur trois avec l'équipe de départ, sept sur dix avec une équipe complète.
+- La carte d'un des 28 niveaux, 10 vagues de deux thèmes avec leurs boss, et une règle. Deux jours de suite n'ont jamais la même.
+- Ennemis 1,5 fois plus solides qu'au début du mode infini. Un robot gagne environ un jour sur trois avec l'équipe de départ, sept sur dix avec une équipe complète.
 - Première victoire du jour : 290 Prismes et 2 Colle. Ensuite : 40 Prismes. Une défaite rapporte jusqu'à 60 % de ces 40 Prismes et n'empêche pas de réessayer.
 - Le jour change à minuit UTC, soit 1 h du matin en France l'hiver et 2 h l'été.
 - Le meilleur Noyau du jour est enregistré, en vue du classement.
@@ -95,6 +96,9 @@ Loupiote et Maestro aident les tours dans leur cercle, jamais une autre tour de 
 - **Grand coup** (Tam) : un coup sur quatre fait quatre fois ses dégâts. Chez son évolution, lui seul fige.
 - **Attache** (Barbe-Lierre) : ce que subit un ennemi attaché, les autres en subissent une part. Elle ne se transmet qu'une fois. Les brûlures ne se partagent pas.
 - **Clouer** (Voilette) : ses éclairs font environ deux fois plus de dégâts aux volants, qui tombent un moment et subissent alors les effets au sol.
+- **Ronger** (Monsieur Rouille) : retire une part de la cuirasse. Une tour assommée à sa portée se réveille aussi au moins deux fois plus vite.
+- **Renvoyer** (L'Aiguilleur) : un ennemi ordinaire repart de l'entrée, une seule fois. Élites, boss et boules à neige prennent seulement les dégâts.
+- **Meneur** (Réveil ennemi) : ses voisins vont 35 % plus vite, 60 % pour un Carillon. Deux meneurs ne se cumulent pas, et un boss n'en profite pas.
 
 ## Bonus de faction
 Calculés sur l'équipe avant la partie (`src/core/factions.ts`). Pip compte dans toute faction déjà présente.
@@ -128,10 +132,11 @@ Une vague de l'Histoire rapporte 70 points au plus : à partir de Poli, il en fa
 | Papi Souche (Poli) | Offert au 2-4 | Ennemis au sol figés 4 s et +25 % de dégâts reçus. Élites figées 2,8 s, boss ralentis, volants épargnés |
 | Capitaine Scaphandre (Gravé) | Épreuve, ouverte après le 3-4 | Vague depuis le Noyau : 2 fois ses dégâts, recul de 3 cases, 1 pour un boss |
 | Mémé Armoire (Gravé) | Épreuve, ouverte après le 5-4 | Dix Bibelots partent du Noyau. Chacun frappe 6 ennemis au sol, avec 1,5 fois ses dégâts. Volants épargnés |
+| Le Chef de gare (Runique) | Épreuve, ouverte après le 7-4 | Un train part du Noyau : 3,6 fois ses dégâts à tous, 9 Gravats par ennemi touché. Il ne repousse pas |
 | Maître Bourdon (Runique) | Bannières | Tours deux fois plus rapides pendant 9 s, sans effet sur la production |
 
 - Une **épreuve** (`data/trials.json`) est un niveau à part, sans Indigeste, où le gardien est le boss. Celle du Capitaine lance des marées depuis l'entrée :
-  elles assomment les tours au bord du chemin, pas celles en retrait. Celle de Mémé Armoire ouvre des portes au tiers et aux trois cinquièmes du chemin : garder des tours près du Noyau.
+  elles assomment les tours au bord du chemin, pas celles en retrait. Celle de Mémé Armoire ouvre des portes au tiers et aux trois cinquièmes du chemin : garder des tours près du Noyau. Celle du Chef de gare fait passer des trains.
 - Les boules à neige ne sont ni figées ni repoussées par un pouvoir.
 
 ## Évolution (permanente)
@@ -155,8 +160,8 @@ Une vague de l'Histoire rapporte 70 points au plus : à partir de Poli, il en fa
 
 - Une rareté sans personnage est retirée et les taux sont ramenés à 100 %. Le jeu affiche les taux réels.
 - 100 Prismes par tirage. Gravé garanti en 40 tirages au plus, Runique en 120 ; au moins un Poli par tirage de 10.
-- **Bannière** (`src/core/banner.ts`) : 1 gardien, 1 Gravé, 2 Polis et 2 Taillés, seuls à pouvoir sortir. Elle change à chaque heure pleine et se déduit
-  de l'heure : tout le monde a la même, sans serveur. Le Gravé change toujours, et chaque personnage revient en 7 heures au plus.
+- **Bannière** (`src/core/banner.ts`) : 1 gardien, 1 Runique, 1 Gravé, 2 Polis et 2 Taillés, seuls à pouvoir sortir. Elle change à chaque heure pleine et se déduit
+  de l'heure : tout le monde a la même, sans serveur. Le Gravé change toujours, et chaque personnage revient en 9 heures au plus.
 - Les garanties se gardent d'une bannière à l'autre : on peut attendre celui que l'on veut.
 - Aucun achat en argent réel.
 

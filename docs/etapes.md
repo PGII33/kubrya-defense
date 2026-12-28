@@ -12,6 +12,7 @@
    Complétée en 0.9.0 : revenu de vague, vagues spéciales, dangers à prévoir.
    Complétée en 0.10.0 : trois personnages au gacha, bonus de faction à 4 pour tous, épreuve de Mémé Armoire.
    Complétée en 0.11.0 : sixième thème et chemins changeants.
+   Complétée en 0.12.0 : septième thème, double entrée, épreuve du Chef de gare.
 3. **Coop** de 2 à 4 joueurs : serveur Node.js, reconnexion. Colyseus ou simple envoi des commandes : à décider avant de commencer.
 4. **Comptes** : PostgreSQL, progression et tirages vérifiés par le serveur, reprise de la sauvegarde locale.
 5. **Contenu** : trois thèmes jusqu'à la fin de l'Histoire, autres personnages et gardiens, équilibrage.
@@ -51,7 +52,7 @@ Ordre décidé par Micky le 28 décembre 2026 : on finit l'Histoire, puis tout l
 | 0.9.0 | Fait. **Équilibre** : revenu de base par vague et Boulon moins indispensable, menaces visibles avant la partie, vagues spéciales |
 | 0.10.0 | Fait. **Factions complètes** : 3 personnages au gacha, épreuve de Mémé Armoire |
 | 0.11.0 | Fait. **Thème 6**, 2 personnages au gacha |
-| 0.12.0 | **Thème 7**, 2 personnages au gacha, épreuve du Chef de gare |
+| 0.12.0 | Fait. **Thème 7**, 2 personnages au gacha, épreuve du Chef de gare |
 | 0.13.0 | **Thème 8 et fin de l'Histoire**, 2 personnages au gacha, épreuve de Petit Gloutombre |
 | — | Essai avec 3 ou 4 amis, puis corrections |
 | 0.14.0 | **Classement** du défi du jour entre amis, puis **duel** |
@@ -65,7 +66,7 @@ L'Histoire passe de 20 à 32 niveaux.
 | Thème | Monstres | Mécanisme de carte | Boss |
 |---|---|---|---|
 | 6. La Bibliothèque qui chuchote (fait) | Encyclopédie (blindée, perd deux marque-pages), Marque-page (vole très vite) | Les rayonnages coulissent : le chemin alterne entre deux tracés, annoncés une vague avant | L'Oreille : assomme la tour qui attaque le plus |
-| 7. La Gare des heures perdues | Valise (libère son contenu), Réveil (accélère ses voisins) | Deux entrées. Le tableau des départs annonce laquelle sert | Le Pied : saute un morceau du chemin et écrase les tours proches |
+| 7. La Gare des heures perdues (fait) | Valise (libère un Réveil), Réveil (accélère ses voisins) | Deux entrées. Le tableau des départs annonce laquelle sert | Le Pied : saute un morceau du chemin et écrase les tours proches |
 | 8. Le Ventre de Gloutombre | Fourchette tordue (assomme une tour), Couvercle (protège ceux qui le suivent) | Le suc monte : certaines dalles sont noyées pendant une vague, annoncées à l'avance | **Gloutombre**, en trois phases qui reprennent les attaques de ses morceaux |
 
 L'Oreille et le Pied deviennent jouables, comme les autres boss. Le 8-4 se termine par une vraie fin : le monde est recollé.
@@ -86,7 +87,7 @@ Il est maintenant possible avec Pip, et le sera sans lui avec les versions suiva
 | 0.13.0 | Le Chœur des moucherons | Orphéons | Gravé | Essaim qui passe d'un ennemi vaincu au suivant |
 | 0.13.0 | La Recolleuse | Sans-Monde | Runique | Copie l'attaque de la tour voisine la plus forte |
 
-- La bannière gagne une place Runique hors gardien : revoir les taux et la fréquence de retour des personnages.
+- Depuis la 0.12.0, chaque bannière a une place Runique hors gardien. Avec La Recolleuse, elle alternera entre deux personnages.
 - La Recolleuse serait le deuxième Sans-Monde : vérifier les bonus de faction avec elle et Pip ensemble.
 
 ### Épreuves de gardiens
