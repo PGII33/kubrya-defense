@@ -101,6 +101,8 @@ const MAX_HALOS = 160;
 /** Anneau sous la troupe de Mémé Armoire : on la distingue des ennemis. */
 const FRIEND = "#7ed957";
 const MAX_CLOUDS = 80;
+/** Anneau des monstres envoyés par l'adversaire, en duel. */
+const SENT_COLOR = "#ff5a4d";
 const HALO_COLORS = Object.fromEntries(CATALOG.specials.map((s) => [s.id, s.color]));
 /** Une déferlante : la crête, puis deux vagues qui la suivent. Recul en cases et taille. */
 const CRESTS = [[0, 1], [0.75, 0.8], [1.4, 0.6]] as const;
@@ -711,12 +713,12 @@ export class View {
       if (enemy.leap > 0) actor.group.position.y += Math.sin((enemy.leap / (LEAP_TIME * TICKS_PER_SECOND)) * Math.PI) * LEAP_HEIGHT;
       this.roots.get(enemy.id)?.group.position.copy(position).setY(ROAD_Y);
       bar = this.bar(enemy, position, bar);
-      const { special, coreDamage } = this.content.enemies[enemy.type]!;
-      if (special && halo < MAX_HALOS) {
+      const { special, sent, coreDamage } = this.content.enemies[enemy.type]!;
+      if ((special || sent) && halo < MAX_HALOS) {
         const size = coreDamage > 1 ? 1.5 : 1;
         this.matrix.makeRotationY(this.time * 1.5 + enemy.id).scale(new Vector3(size, 1, size)).setPosition(position.x, ROAD_Y + 0.03, position.z);
         this.halos.setMatrixAt(halo, this.matrix);
-        this.halos.setColorAt(halo++, TINT.set(HALO_COLORS[special]!));
+        this.halos.setColorAt(halo++, TINT.set(sent ? SENT_COLOR : HALO_COLORS[special!]!));
       }
     }
     this.drawClouds(state, dt);

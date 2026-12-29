@@ -3,7 +3,7 @@ import { RELIC } from "./relics";
 import { nextRandom } from "./rng";
 import { floodOf, pathOf, routeOf, wayOf, type Route } from "./route";
 import { natureMultiplier, POWER, waveIncome, type Nature } from "./rules";
-import type { AttackKind, BossDef, BossPhase, Command, Content, Enemy, EnemyDef, GameState, PathIndex, PowerDef, Projectile, RelicId, TeamMember, Tower, TowerDef, TowerLevel } from "./types";
+import type { AttackKind, BossDef, BossPhase, Command, Content, Enemy, EnemyDef, GameState, PackDef, PathIndex, PowerDef, Projectile, RelicId, TeamMember, Tower, TowerDef, TowerLevel } from "./types";
 
 export const TICKS_PER_SECOND = 30;
 const DT = 1 / TICKS_PER_SECOND;
@@ -26,6 +26,8 @@ export const LEAP_TIME = 0.8;
 const REVIVE_TIME = 0.8;
 /** Avec les vagues automatiques, temps de souffler entre deux vagues, en secondes. */
 const AUTO_PAUSE = 1;
+/** Duel : temps entre deux envois, en secondes. */
+const SEND_EVERY = 1.5;
 /** Durée pendant laquelle un ennemi résiste après un gel ou un recul. */
 const IMMUNITY = 2.5;
 /** Part des dégâts qui passe à travers la paupière d'un boss. */
@@ -47,7 +49,7 @@ const ticks = (seconds: number) => Math.round(seconds * TICKS_PER_SECOND);
 
 export function createGame(content: Content, team: TeamMember[], seed: number, auto = false): GameState {
   return {
-    auto, run: null,
+    auto, run: null, duel: null,
     tick: 0, rng: seed | 0, phase: "preparation", team, wave: 0, prepTicks: -1,
     gravats: content.map.startGravats, coreHp: content.map.coreHp, kills: 0, nextId: 1, purchases: 0,
     towers: [], enemies: [], projectiles: [], allies: [], tides: [], clouds: [], swarms: [], gauge: 0, frenzyTicks: 0, frenzy: 0, spawnQueue: [], events: [],
@@ -115,11 +117,17 @@ export function canPlace(content: Content, state: GameState, slot: number, type:
 }
 /** On peut lancer dès que la vague précédente est entièrement sortie. */
 export const canLaunch = (content: Content, state: GameState): boolean =>
-  !isOver(state) && state.wave < content.waves.length && state.spawnQueue.length === 0;
+  !isOver(state) && !content.duel && state.wave < content.waves.length && state.spawnQueue.length === 0;
+
+/** Envoi possible tout de suite, ou null. */
+export function canSend(content: Content, state: GameState, id: string): PackDef | null {
+  const pack = content.duel?.packs.find((p) => p.id === id);
+  return pack && state.duel && !isOver(state) && state.wave >= pack.from && state.gravats >= pack.cost && state.tick >= state.duel.readyAt ? pack : null;
+}
 
 /** Gravats gagnés en lançant la prochaine vague maintenant. */
 export function earlyBonus(content: Content, state: GameState): number {
-  if (state.wave === 0) return 0;
+  if (state.wave === 0 || content.duel) return 0;
   const seconds = state.phase === "vague" ? content.map.prepTime : Math.max(0, state.prepTicks) * DT;
   return Math.floor(seconds * content.map.earlyBonusPerSecond);
 }
@@ -136,7 +144,11 @@ export function step(content: Content, previous: GameState, commands: Command[] 
   const state = applyCommands(content, previous, commands);
   if (isOver(state) || state.phase === "choix") return state;
   state.tick++;
-  if (state.phase === "preparation") {
+  if (state.duel) {
+    // En duel, l'horloge commande : une vague part même si la précédente n'est pas finie.
+    if (state.tick >= state.duel.nextWave && state.wave < content.waves.length) launch(content, state);
+    state.prepTicks = Math.max(0, state.duel.nextWave - state.tick);
+  } else if (state.phase === "preparation") {
     if (state.prepTicks > 0) state.prepTicks--;
     const rested = state.prepTicks > 0 && state.prepTicks <= ticks(content.map.prepTime - AUTO_PAUSE);
     if (state.prepTicks === 0 || (state.auto && rested)) launch(content, state);
@@ -161,7 +173,7 @@ export function step(content: Content, previous: GameState, commands: Command[] 
     state.swarms = [];
     state.frenzyTicks = 0;
     state.phase = state.wave < content.waves.length ? "preparation" : state.run ? "choix" : "victoire";
-    state.prepTicks = ticks(content.map.prepTime);
+    if (!state.duel) state.prepTicks = ticks(content.map.prepTime);
     if (state.phase === "choix" && hasRelic(state, "pansement")) mend(content, state);
   }
   return state;
@@ -174,7 +186,7 @@ export function mend(content: Content, state: GameState) {
 
 function copy(state: GameState): GameState {
   return {
-    ...state,
+    ...state, duel: state.duel && { ...state.duel },
     towers: state.towers.map((t) => ({ ...t })),
     enemies: state.enemies.map((e) => ({ ...e })),
     projectiles: state.projectiles.map((p) => ({ ...p, hit: [...p.hit] })),
@@ -205,6 +217,24 @@ function run(content: Content, state: GameState, command: Command) {
   }
   if (command.type === "pouvoir") {
     if (canUsePower(content, state)) unleash(content, state);
+    return;
+  }
+  if (command.type === "envoyer") {
+    const pack = canSend(content, state, command.pack);
+    if (!pack) return;
+    state.gravats -= pack.cost;
+    Object.assign(state.duel!, { income: state.duel!.income + pack.income, readyAt: state.tick + ticks(SEND_EVERY), sent: state.duel!.sent + 1 });
+    state.events.push({ type: "envoi", pack: pack.id });
+    return;
+  }
+  if (command.type === "recevoir") {
+    const pack = content.duel?.packs.find((p) => p.id === command.pack);
+    if (!pack || state.wave === 0) return;
+    const { hp } = content.waves[state.wave - 1]!;
+    for (let i = 0; i < pack.count; i++) state.spawnQueue.push({ at: state.tick + ticks(i * pack.interval), enemy: `${pack.enemy}~envoi`, hp });
+    state.spawnQueue.sort((a, b) => a.at - b.at);
+    state.phase = "vague";
+    state.events.push({ type: "assaut", pack: pack.id });
     return;
   }
   if (command.type === "poser") {
@@ -244,7 +274,8 @@ function launch(content: Content, state: GameState) {
   const bonus = earlyBonus(content, state);
   const wave = content.waves[state.wave]!;
   state.wave++;
-  const income = waveIncome(state.wave);
+  const income = waveIncome(state.wave) + (state.duel?.income ?? 0);
+  if (state.duel) state.duel.nextWave = state.tick + ticks(content.duel!.every);
   state.gravats += bonus + income;
   state.phase = "vague";
   state.prepTicks = 0;

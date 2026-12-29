@@ -1,4 +1,5 @@
 import type { Daily } from "./daily";
+import { DUEL_PAY } from "./duel";
 import { BLOCK, wavesHeld } from "./endless";
 import { baseId, findLevel, HARD, isHard } from "./levels";
 import { parsePlayer, type Player } from "./player";
@@ -46,6 +47,8 @@ export interface Profile {
   daily: { day: number; coreHp: number } | null;
   /** Leçons déjà suivies ou passées. */
   tutorial: Lesson[];
+  /** Duels gagnés et perdus. */
+  duels: { won: number; lost: number };
   /** Identité au classement, choisie au premier envoi d'un score. */
   player: Player | null;
 }
@@ -63,7 +66,7 @@ export function newProfile(catalog: Catalog, seed: number): Profile {
   return {
     version: 1, rng: seed | 0, prismes: 0, colle: 0, pity: 0, runiquePity: 0,
     units: Object.fromEntries(starters.map((id) => [id, { copies: 1, evolved: false }])),
-    team: starters, guardian: null, cleared: {}, auto: false, endless: 0, daily: null, tutorial: [], player: null,
+    team: starters, guardian: null, cleared: {}, auto: false, endless: 0, daily: null, tutorial: [], duels: { won: 0, lost: 0 }, player: null,
   };
 }
 
@@ -149,6 +152,15 @@ export function settleDaily(previous: Profile, { day, level }: Daily, state: Gam
   profile.prismes += prismes;
   profile.colle += colle;
   return { profile, reward: { won, prismes, firstClear, colle, drop: null, gift: null } };
+}
+
+/** Fin d'un duel. won vaut null pour une égalité, payée comme une défaite. */
+export function settleDuel(previous: Profile, won: boolean | null, wave: number): { profile: Profile; prismes: number } {
+  const profile = copy(previous);
+  const prismes = wave < DUEL_PAY.from ? 0 : won ? DUEL_PAY.won : DUEL_PAY.lost;
+  profile.prismes += prismes;
+  if (won !== null) profile.duels[won ? "won" : "lost"]++;
+  return { profile, prismes };
 }
 
 /** Mode infini : ce que rapportent les vagues repoussées. Un palier (toutes les 10 vagues) ne se touche qu'une fois. */
@@ -244,6 +256,7 @@ export function parseProfile(catalog: Catalog, text: string | null): Profile | n
     if (raw.guardian === null) profile.guardian = null;
     else if (typeof raw.guardian === "string" && raw.guardian in profile.units && catalog.towers[raw.guardian]!.power) profile.guardian = raw.guardian;
     profile.player = parsePlayer(raw.player);
+    profile.duels = { won: count(raw.duels?.won), lost: count(raw.duels?.lost) };
     // Une sauvegarde d'avant le tutoriel : ce joueur sait déjà jouer.
     const seen: unknown = raw.tutorial ?? (Object.keys(profile.cleared).length ? LESSONS.filter((id) => id !== "gardien" && id !== "socle") : []);
     profile.tutorial = LESSONS.filter((id) => Array.isArray(seen) && seen.includes(id));

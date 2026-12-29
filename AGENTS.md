@@ -21,7 +21,8 @@ Avant de fusionner un changement visible en jeu : augmente la version de `packag
 Une sauvegarde existante doit rester lisible : si `Profile` (`src/core/profile.ts`) change, adapte `parseProfile` et ses tests.
 
 ## Serveur
-`server/worker.ts`, sur Cloudflare Workers : classement du défi, qui rejoue les parties avec `src/core/`. `npm run serveur` le lance en local, où `npm run dev` le trouve seul. `npm run serveur:publier` le publie.
+`server/worker.ts`, sur Cloudflare Workers : classement du défi, qui rejoue les parties avec `src/core/`, et salons de duel (`server/salon.ts`). `npm run serveur` le lance en local, où `npm run dev` le trouve seul. `npm run serveur:publier` le publie.
 Le jeu et le serveur doivent avoir la même version : publie le serveur à chaque nouvelle version, et change le numéro dès qu'une règle ou une donnée change. Adresse publique dans `.env.production`.
+`npm run essai:publier` met une version à essayer, jeu compris, sur https://kubrya-essai.kubrya-defense.workers.dev, avec ses propres données.
 
 Avant de dire qu'une tâche est finie : tests, build, et essai réel du jeu.

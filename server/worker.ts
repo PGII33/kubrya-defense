@@ -2,11 +2,15 @@ import { DurableObject } from "cloudflare:workers";
 import { version } from "../package.json";
 import { CATALOG } from "../src/content";
 import type { Board, BoardRow, Refusal, Submitted } from "../src/core/board";
+import { cleanCode, CODE_LETTERS, CODE_SIZE } from "../src/core/room";
 import { DAY } from "../src/core/daily";
 import { cleanName, isKey, nameKey } from "../src/core/player";
 import { parseAttempt, replayDaily, type Attempt } from "../src/core/replay";
+import { idOf } from "./identity";
+import { Salon } from "./salon";
 
-interface Env { CLASSEMENT: DurableObjectNamespace<Classement>; FREIN: RateLimit }
+export { Salon };
+interface Env { CLASSEMENT: DurableObjectNamespace<Classement>; SALON: DurableObjectNamespace<Salon>; FREIN: RateLimit }
 
 /** Lignes envoyées au jeu. */
 const SHOWN = 50;
@@ -20,11 +24,7 @@ const isOpen = (day: number) => day === today() || (day === today() - 1 && Date.
 const HEADERS = { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" };
 const refuse = (error: Refusal, status = 400) => Response.json({ error }, { status, headers: HEADERS });
 
-/** La clé du joueur n'est jamais enregistrée, seulement son empreinte. */
-async function idOf(key: string): Promise<string> {
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
-  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
+const newCode = () => [...crypto.getRandomValues(new Uint8Array(CODE_SIZE))].map((n) => CODE_LETTERS[n % CODE_LETTERS.length]).join("");
 
 /** Pseudos et scores, dans une seule base SQLite. */
 export class Classement extends DurableObject<Env> {
@@ -89,6 +89,19 @@ export default {
       const result = await base.submit(await idOf(body.key as string), name, attempt);
       return typeof result === "string" ? refuse(result, result === "pseudo-pris" ? 409 : 400) : Response.json(result, { headers: HEADERS });
     }
+    // Duel : on ouvre un salon, puis chaque joueur s'y connecte avec son code.
+    if (request.method === "POST" && pathname === "/duel") {
+      const { success } = await env.FREIN.limit({ key: `duel ${request.headers.get("CF-Connecting-IP") ?? "local"}` });
+      if (!success) return refuse("trop-vite", 429);
+      const mode = searchParams.get("mode") === "perso" ? "perso" : "prete";
+      for (let i = 0; i < 5; i++) {
+        const code = newCode();
+        if (await env.SALON.getByName(code).open(code, mode)) return Response.json({ code }, { headers: HEADERS });
+      }
+      return refuse("reseau", 503);
+    }
+    const code = pathname.startsWith("/duel/") && cleanCode(pathname.slice(6));
+    if (code && request.headers.get("Upgrade") === "websocket") return env.SALON.getByName(code).fetch(request);
     return new Response("Kubrya Defense", { status: pathname === "/" ? 200 : 404, headers: HEADERS });
   },
 } satisfies ExportedHandler<Env>;

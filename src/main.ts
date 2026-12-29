@@ -4,8 +4,9 @@ import { refreshIfOutdated, startApp } from "./app";
 import { playEvents, sfx, startAudio } from "./audio";
 import { CATALOG, contentOf } from "./content";
 import { DAILY, dailyContent, dailyOf, DAY, type Daily } from "./core/daily";
+import { DUEL } from "./core/duel";
 import { chooseRelic, chooseTheme, createEndless, ENDLESS, relicOffer } from "./core/endless";
-import { isUnlocked, LESSONS, membersOf, settle, settleDaily, settleEndless, teamOf, type Profile, type Reward } from "./core/profile";
+import { isUnlocked, LESSONS, membersOf, settle, settleDaily, settleDuel, settleEndless, teamOf, type Profile, type Reward } from "./core/profile";
 import { floodOf, turnsAt } from "./core/route";
 import { baseId, findLevel, isHard, isTrial, nextLevelId } from "./core/levels";
 import { applyCommands, createGame, isOver, linkedTo, nextIsFree, rangeOf, step, TICKS_PER_SECOND } from "./core/sim";
@@ -15,13 +16,17 @@ import { View } from "./render/view";
 import { clearRun, isSaving, loadProfile, loadRun, newSeed, saveProfile, saveRun } from "./save";
 import { setMusic } from "./music";
 import { motion } from "./settings";
+import { isOnline } from "./online";
+import { cleanCode } from "./core/room";
 import { boardSlot, Entry } from "./ui/board";
 import { playEnding } from "./ui/ceremony";
 import { clearCinema, showBoss, showPower } from "./ui/cinema";
+import { clearSession, DuelLink, DuelRun, loadSession, openRoom } from "./duel";
 import { Coach } from "./ui/coach";
+import { DUEL_WHY, Lobby, showDoor, showDuelEnd, showWaiting } from "./ui/duel";
 import { Hud } from "./ui/hud";
 import { Menu } from "./ui/menu";
-import { relicList, showChoice, showEnd, showEndlessEnd, showEpilogue, showPause, showRelics, showSettings } from "./ui/screens";
+import { relicList, showChoice, showDuelMenu, showEnd, showEndlessEnd, showEpilogue, showPause, showRelics, showSettings } from "./ui/screens";
 import { closeSheet, escapeSheet } from "./ui/sheet";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
@@ -39,6 +44,7 @@ interface Match {
   daily?: Daily;
   /** Défi : tout ce que le joueur fait, pour que le serveur rejoue la partie. */
   attempt?: Attempt;
+  duel?: DuelRun;
   /** Dernier thème affiché. */
   theme: string;
   content: Content; state: GameState; previous: GameState; accumulator: number; endDelay: number;
@@ -58,7 +64,8 @@ let speed = 1;
 interface Film { x: number; y: number; zoom: number; rate: number; left: number; effects: number }
 let film: Film | null = null;
 function shoot(next: Film) {
-  if (motion() === "completes") film = next;
+  // Un duel suit l'horloge du salon : pas de ralenti.
+  if (!match?.duel && motion() === "completes") film = next;
 }
 function cut() {
   film = null;
@@ -76,7 +83,7 @@ const hud = new Hud(faces, {
   resized: () => reframe(),
 });
 const menu = new Menu(CATALOG, faces, {
-  play, change: remember, tutorial: () => { remember({ ...profile, tutorial: [] }); openMenu("histoire"); },
+  play, change: remember, duel: () => door(), tutorial: () => { remember({ ...profile, tutorial: [] }); openMenu("histoire"); },
   ending: () => void ending(() => openMenu("histoire")),
   saved: () => loadRun()?.state ?? null, resume, cash, saving: isSaving,
   // Une vieille sauvegarde ne fait pas perdre le pseudo de cet appareil.
@@ -161,7 +168,77 @@ function show(content: Content, themes: string[]) {
   select(null);
 }
 
-function start(game: Pick<Match, "id" | "daily" | "attempt" | "content" | "state">, themes: string[], title: string) {
+/** Salon ouvert, du choix de l'équipe à la dernière revanche. */
+let link: DuelLink | null = null;
+let lobby: Lobby | null = null;
+/** Bilan affiché : numéro de la manche, et ce qu'elle a rapporté. */
+let verdict: { round: number; wave: number; prismes: number } | null = null;
+
+function leaveDuel() {
+  link?.close();
+  link = lobby = verdict = null;
+  clearSession();
+  openMenu("histoire");
+}
+function door(options: Parameters<typeof showDoor>[2] = {}) {
+  showDoor(profile, {
+    close: closeSheet,
+    create: async (player, mode) => {
+      let wanted = true;
+      showWaiting("On prépare la table…", () => { wanted = false; closeSheet(); });
+      const room = await openRoom(mode);
+      if (!wanted) return;
+      if ("error" in room) door({ problem: DUEL_WHY[room.error], mode });
+      else enter(room.code, player);
+    },
+    join: (player, code) => enter(code, player),
+  }, options);
+}
+function enter(code: string, player: NonNullable<Profile["player"]>) {
+  if (!profile.player) remember({ ...profile, player });
+  link?.close();
+  verdict = null;
+  showWaiting("On frappe à la porte du salon…", leaveDuel);
+  link = new DuelLink(code, player, {
+    changed: roomChanged,
+    received: (pack, at) => match?.duel?.receive(pack, at),
+    refused: (error) => { leaveDuel(); door({ problem: DUEL_WHY[error] }); },
+  });
+  lobby = new Lobby(link, profile, faces, leaveDuel);
+}
+/** Le salon a changé : on suit sa phase. */
+function roomChanged() {
+  const view = link?.view;
+  if (!link || !lobby || !view) return;
+  if (view.phase === "attente") {
+    verdict = null;
+    if (match) openMenu("histoire");
+    lobby.show();
+  } else if (view.phase === "partie") {
+    if (match?.duel) return;
+    // Sans partie gardée ici, on reprend l'équipe connue du serveur.
+    const team = lobby.ready ?? view.seats[view.you]!.team.map((id) => ({ id, evolved: !CATALOG.towers[id]!.power && (view.mode === "prete" || !!profile.units[id]?.evolved) }));
+    const duel = new DuelRun(link, team);
+    start({ id: DUEL, duel, content: duel.content, state: duel.state }, [duel.theme], `Contre ${view.seats[1 - view.you]!.name} !`);
+  } else {
+    const session = loadSession();
+    if (verdict?.round !== view.round) {
+      verdict = { round: view.round, wave: match?.duel?.state.wave ?? session?.wave ?? 0, prismes: 0 };
+      // La partie gardée ne se paie qu'une fois, même si l'on revient après coup.
+      if (session?.code === view.code && session.round === view.round) {
+        const { profile: next, prismes } = settleDuel(profile, view.winner === -1 ? null : view.winner === view.you, verdict.wave);
+        verdict.prismes = prismes;
+        remember(next);
+        sfx(view.winner === view.you ? "victoire" : "defaite");
+      }
+      clearSession();
+    }
+    select(null);
+    showDuelEnd(view, verdict.wave, verdict.prismes, profile.duels, { again: () => link?.send({ t: "revanche" }), menu: leaveDuel });
+  }
+}
+
+function start(game: Pick<Match, "id" | "daily" | "attempt" | "duel" | "content" | "state">, themes: string[], title: string) {
   cut();
   match = { ...game, theme: themes.at(-1)!, previous: game.state, accumulator: 0, endDelay: 0, showResult: null };
   show(game.content, themes);
@@ -169,7 +246,8 @@ function start(game: Pick<Match, "id" | "daily" | "attempt" | "content" | "state
   if (!profile.tutorial.includes("debut")) remember({ ...profile, tutorial: [...profile.tutorial, "debut"] });
   // Le premier gardien s'explique sur la carte, sauf si le niveau a déjà sa propre leçon.
   const own = LESSONS.some((id) => id === game.id && !profile.tutorial.includes(id));
-  coach.start(profile, own || !profile.guardian ? game.id : "socle");
+  // Un duel n'attend personne : pas de leçon.
+  coach.start(game.duel ? { ...profile, tutorial: [...LESSONS] } : profile, own || !profile.guardian ? game.id : "socle");
   hovered = null;
   offered = false;
   paused = false;
@@ -200,6 +278,16 @@ function select(slot: number | null) {
 /** Les commandes s'appliquent entre deux pas de simulation. */
 function send(command: Command) {
   if (!match) return;
+  if (match.duel) {
+    const events = match.duel.command(command);
+    match.state = match.duel.state;
+    react(match, events);
+    if (command.type === "revendre") {
+      sfx("revente");
+      select(null);
+    }
+    return;
+  }
   const free = nextIsFree(match.state);
   if (!isOver(match.state)) match.attempt?.moves.push({ at: match.state.tick, command });
   match.state = applyCommands(match.content, match.state, [command]);
@@ -252,6 +340,12 @@ function react({ state, content }: Match, events: GameEvent[]) {
       shoot({ x, y, zoom: 0.18, rate: 0.25, left: 1, effects: 0.7 });
     }
     else if (event.type === "fuite") hud.hurt();
+    else if (event.type === "assaut" || event.type === "envoi") {
+      const { name, count } = content.duel!.packs.find((p) => p.id === event.pack)!;
+      const what = `${count > 1 ? `${count} ` : ""}${name}`;
+      const rival = link?.view?.seats[1 - link.view.you]?.name ?? "Ton adversaire";
+      hud.toast(event.type === "envoi" ? `${what} en route !` : `${rival} t'envoie : ${what} !`, 2200);
+    }
     else if (event.type === "vague") {
       if (turnsAt(content.map, event.wave)) sfx("rayons");
       if (floodOf(content.map, event.wave).length) sfx("suc");
@@ -276,6 +370,11 @@ function float(x: number, y: number, text: string, kind = "") {
 
 function pause(value: boolean) {
   if (!match || match.showResult || isOver(match.state)) return;
+  if (match.duel) {
+    // Le duel continue derrière la fenêtre.
+    if (value && link?.view?.phase === "partie") showDuelMenu({ close: closeSheet, settings: () => showSettings(() => pause(true)), quit: () => { closeSheet(); link?.send({ t: "abandon" }); } });
+    return;
+  }
   const { id, state } = match;
   paused = value;
   if (paused) keep();
@@ -405,7 +504,7 @@ addEventListener("keydown", (event) => {
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;
   keep();
-  if (match && !paused) pause(true);
+  if (match && !match.duel && !paused) pause(true);
 });
 addEventListener("pagehide", keep);
 
@@ -437,7 +536,22 @@ function frame(now: number) {
   listen();
   if (!match) return;
   if (film && !paused && (film.left -= dt) <= 0) film = null;
-  if (!paused && !held && !isOver(match.state)) {
+  // Le duel fini, la carte se fige derrière le bilan.
+  if (match.duel && link?.view?.phase !== "partie") match.accumulator = TICK;
+  else if (match.duel) {
+    const { duel } = match;
+    match.accumulator = TICK * duel.advance((events) => {
+      Object.assign(match!, { state: duel.state, previous: duel.previous });
+      react(match!, events);
+    });
+    Object.assign(match, { state: duel.state, previous: duel.previous });
+    const rival = link?.view?.seats[1 - link.view.you];
+    if (rival) hud.rival(rival.name, link!.rival, !rival.online);
+    const wait = Math.ceil((link!.startAt - Date.now()) / 1000);
+    if (wait > 0) hud.toast(`Départ dans ${wait}`, 900);
+    else if (isOver(match.state) && link?.view?.phase === "partie") hud.toast("Ton Noyau est tombé…", 1500);
+    else if (!link!.online) hud.toast("Connexion perdue. On réessaie…", 1500);
+  } else if (!paused && !held && !isOver(match.state)) {
     match.accumulator += dt * (film ? film.rate : speed);
     while (match.accumulator >= TICK && !isOver(match.state)) {
       match.accumulator -= TICK;
@@ -472,6 +586,23 @@ function frame(now: number) {
   if (!paused && view.adapt(real)) reframe();
 }
 openMenu("histoire");
+/** Lien d'invitation : #duel=CODE. */
+function invited() {
+  const code = location.hash.startsWith("#duel=") && cleanCode(location.hash.slice(6));
+  if (!code || !isOnline) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  if (match?.duel) return hud.toast("Finis d'abord ce duel.");
+  if (match) openMenu("histoire");
+  if (link) leaveDuel();
+  door({ code });
+}
+const unfinished = loadSession();
+if (isOnline && unfinished && profile.player && !location.hash.includes(unfinished.code)) enter(unfinished.code, profile.player);
+else if (isOnline && unfinished && profile.player) {
+  history.replaceState(null, "", location.pathname + location.search);
+  enter(unfinished.code, profile.player);
+} else invited();
+addEventListener("hashchange", invited);
 startAudio();
 startApp(() => { if (!match) menu.refresh(); }, () => !match && document.querySelector<HTMLElement>("#screen")!.hidden && !document.querySelector(".ceremony"));
 requestAnimationFrame(frame);
