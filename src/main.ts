@@ -9,11 +9,13 @@ import { isUnlocked, LESSONS, membersOf, settle, settleDaily, settleEndless, tea
 import { floodOf, turnsAt } from "./core/route";
 import { baseId, findLevel, isHard, isTrial, nextLevelId } from "./core/levels";
 import { applyCommands, createGame, isOver, linkedTo, nextIsFree, rangeOf, step, TICKS_PER_SECOND } from "./core/sim";
+import type { Attempt } from "./core/replay";
 import type { Command, Content, GameEvent, GameState } from "./core/types";
 import { View } from "./render/view";
 import { clearRun, isSaving, loadProfile, loadRun, newSeed, saveProfile, saveRun } from "./save";
 import { setMusic } from "./music";
 import { motion } from "./settings";
+import { boardSlot, Entry } from "./ui/board";
 import { playEnding } from "./ui/ceremony";
 import { clearCinema, showBoss, showPower } from "./ui/cinema";
 import { Coach } from "./ui/coach";
@@ -35,6 +37,8 @@ interface Match {
   id: string;
   /** Défi en cours : celui du jour où la partie a commencé. */
   daily?: Daily;
+  /** Défi : tout ce que le joueur fait, pour que le serveur rejoue la partie. */
+  attempt?: Attempt;
   /** Dernier thème affiché. */
   theme: string;
   content: Content; state: GameState; previous: GameState; accumulator: number; endDelay: number;
@@ -75,7 +79,8 @@ const menu = new Menu(CATALOG, faces, {
   play, change: remember, tutorial: () => { remember({ ...profile, tutorial: [] }); openMenu("histoire"); },
   ending: () => void ending(() => openMenu("histoire")),
   saved: () => loadRun()?.state ?? null, resume, cash, saving: isSaving,
-  replace: (next) => { remember(next); openMenu("histoire"); },
+  // Une vieille sauvegarde ne fait pas perdre le pseudo de cet appareil.
+  replace: (next) => { remember({ ...next, player: next.player ?? profile.player }); openMenu("histoire"); },
 });
 const coach = new Coach({
   screen: (x, y) => view.screen(x, y),
@@ -106,7 +111,7 @@ function play(id: string) {
     const daily = dailyOf(CATALOG, Math.floor(Date.now() / DAY));
     const content = dailyContent(CATALOG, daily, team);
     // Même graine pour tous : le hasard du défi est le même chez chacun.
-    start({ id, daily, content, state: createGame(content, team, daily.day, profile.auto) }, [daily.level.theme], `Défi : ${CATALOG.dailyRules.find((r) => r.id === daily.rule)!.name}`);
+    start({ id, daily, attempt: { day: daily.day, auto: profile.auto, team, moves: [] }, content, state: createGame(content, team, daily.day, profile.auto) }, [daily.level.theme], `Défi : ${CATALOG.dailyRules.find((r) => r.id === daily.rule)!.name}`);
     return;
   }
   const level = findLevel(CATALOG, id)!;
@@ -156,7 +161,7 @@ function show(content: Content, themes: string[]) {
   select(null);
 }
 
-function start(game: Pick<Match, "id" | "daily" | "content" | "state">, themes: string[], title: string) {
+function start(game: Pick<Match, "id" | "daily" | "attempt" | "content" | "state">, themes: string[], title: string) {
   cut();
   match = { ...game, theme: themes.at(-1)!, previous: game.state, accumulator: 0, endDelay: 0, showResult: null };
   show(game.content, themes);
@@ -196,6 +201,7 @@ function select(slot: number | null) {
 function send(command: Command) {
   if (!match) return;
   const free = nextIsFree(match.state);
+  if (!isOver(match.state)) match.attempt?.moves.push({ at: match.state.tick, command });
   match.state = applyCommands(match.content, match.state, [command]);
   if (!free && nextIsFree(match.state)) hud.toast("Carnet plein : ton prochain achat est gratuit !");
   react(match, match.state.events);
@@ -346,7 +352,11 @@ function finish(game: Match) {
     const { level } = game.daily;
     const { profile: after, reward } = settleDaily(profile, game.daily, state);
     remember(after);
-    game.showResult = () => showEnd(CATALOG, level, state, reward, 0, faces, { restart, menu, next: null }, game.content.map.coreHp);
+    const entry = reward.won ? new Entry(game.attempt!, profile.player, faces, (player) => remember({ ...profile, player })) : null;
+    game.showResult = () => {
+      showEnd(CATALOG, level, state, reward, 0, faces, { restart, menu, next: null }, game.content.map.coreHp, entry ? boardSlot() : "");
+      void entry?.show();
+    };
     return;
   }
   if (state.phase === "victoire") coach.finish();

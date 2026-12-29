@@ -243,7 +243,7 @@ describe("évolution, équipe et sauvegarde", () => {
   });
   it("une ancienne sauvegarde garde ses progrès et ne revoit pas le tutoriel", () => {
     const { auto: _, daily: ______, endless: __, tutorial: ___, guardian: ____, runiquePity: _____, ...old } = win(fresh()).profile;
-    expect(parseProfile(CATALOG, JSON.stringify(old))).toEqual({ ...old, auto: false, daily: null, endless: 0, guardian: null, runiquePity: 0, tutorial: LESSONS.slice(0, 6) });
+    expect(parseProfile(CATALOG, JSON.stringify(old))).toEqual({ ...old, auto: false, daily: null, endless: 0, guardian: null, player: null, runiquePity: 0, tutorial: LESSONS.slice(0, 6) });
     const unplayed = { ...old, cleared: {} };
     expect(parseProfile(CATALOG, JSON.stringify(unplayed))!.tutorial).toEqual([]);
     expect(parseProfile(CATALOG, JSON.stringify({ ...old, tutorial: ["1-1", "inconnu", 3] }))!.tutorial).toEqual(["1-1"]);

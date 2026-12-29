@@ -1,23 +1,27 @@
 {
   "name": "kubrya-defense",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run typecheck && vite build",
     "preview": "vite preview --host",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc -p server --noEmit",
+    "serveur": "wrangler dev",
+    "serveur:publier": "wrangler deploy"
   },
   "dependencies": {
     "@fontsource/lilita-one": "^6.0.0",
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261225.1",
     "@types/three": "^0.188.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.6",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   }
 }

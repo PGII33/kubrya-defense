@@ -434,3 +434,20 @@ button.keeper:hover { filter: brightness(1.1); }
 .foes.tight { gap: 0 10px; font-size: 13px; }
 .foes.tight img { width: 26px; height: 26px; }
 .turn { color: var(--gold) !important; }
+
+/* Classement du défi */
+.board ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.board li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 12px 8px 8px; border-radius: 6px; background: var(--raised); }
+.board li.me { box-shadow: inset 0 0 0 2px var(--gold); }
+.board li > b { font: 20px var(--title); text-align: center; color: var(--soft); }
+.board li:first-child > b { color: var(--gold); }
+.board strong { display: block; overflow: hidden; font: 17px/1.2 var(--title); text-overflow: ellipsis; white-space: nowrap; }
+.board li span { display: flex; }
+.board li img { width: 26px; height: 26px; }
+.board li p { margin: 0; font: 16px/1.2 var(--title); text-align: right; font-variant-numeric: tabular-nums; }
+.board li small { display: block; color: var(--soft); font: 500 13px system-ui, sans-serif; }
+.board .good { color: var(--green); font: 18px/1.2 var(--title); }
+.board .join { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin: 8px 0; }
+.board .join .btn { width: auto; padding-inline: 18px; }
+.board input { min-height: 48px; padding: 0 12px; border: 2px solid var(--raised); border-radius: 6px; background: var(--ink); color: var(--text); font: 600 16px system-ui, sans-serif; user-select: text; -webkit-user-select: text; }
+#board { margin-bottom: 20px; }

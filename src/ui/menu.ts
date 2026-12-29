@@ -13,6 +13,7 @@ import type { Catalog, GameState, LevelDef, PathIndex, TowerDef } from "../core/
 import { bonusText, FACTION, hint, powerText, RARITY, ROLE, statsOf, strongAgainst, THREAT } from "./labels";
 import { playEvolution, playSummon } from "./ceremony";
 import { showBackup } from "./backup";
+import { boardSlot, fillBoard } from "./board";
 import { showSettings } from "./screens";
 import { closeSheet, openSheet } from "./sheet";
 
@@ -181,7 +182,7 @@ export class Menu {
     openSheet(`<h1 id="screen-title">Défi du jour</h1><p>Une carte et une règle nouvelles chaque jour, les mêmes pour tous tes amis. ${level.waves.length} vagues, deux boss.</p>
       <div class="power"><h2>${name}${faction ? ` : ${FACTION[faction]}` : ""}</h2><p>${faction ? `Les ${FACTION[faction]} frappent 50 % plus fort aujourd'hui.` : text}</p></div>
       <h2>Ennemis</h2><div class="team-line">${this.foes(level).map((id) => { const { model, name: foe } = this.catalog.enemies[id]!; return `<img src="${this.faces[model]}" alt="${foe}" title="${foe}" />`; }).join("")}</div>
-      ${this.threats(level)}<h2>Récompense</h2><p class="note">${won ? `Déjà gagné aujourd'hui, avec ${won.coreHp} points de Noyau. Tu peux rejouer pour faire mieux : ${level.prismes} Prismes par victoire.` : `Première victoire du jour : ${DAILY_PAY.prismes + level.prismes} Prismes et ${DAILY_PAY.colle} Colle. Autant d'essais que tu veux.`} Prochain défi dans ${dayLeft()}.</p>
+      ${this.threats(level)}<h2>Récompense</h2><p class="note">${won ? `Déjà gagné aujourd'hui, avec ${won.coreHp} points de Noyau. Tu peux rejouer pour faire mieux : ${level.prismes} Prismes par victoire.` : `Première victoire du jour : ${DAILY_PAY.prismes + level.prismes} Prismes et ${DAILY_PAY.colle} Colle. Autant d'essais que tu veux.`} Prochain défi dans ${dayLeft()}.</p>${boardSlot()}
       <h2>Ton équipe</h2><div class="team-line">${membersOf(this.profile).map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
       <div class="two stick"><button class="btn" data-id="team">Changer d'équipe</button><button class="btn go" data-id="play">Jouer</button></div>
       <button class="btn flat" data-id="close">Fermer</button>`, {
@@ -189,6 +190,7 @@ export class Menu {
       team: () => this.pickTeam("Défi du jour", () => this.dailySheet()),
       close: closeSheet,
     });
+    void fillBoard(this.day, this.profile.player, this.faces);
   }
   private endlessCard(): string {
     const open = ENDLESS_AFTER in this.profile.cleared;

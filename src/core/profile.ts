@@ -1,6 +1,7 @@
 import type { Daily } from "./daily";
 import { BLOCK, wavesHeld } from "./endless";
 import { baseId, findLevel, HARD, isHard } from "./levels";
+import { parsePlayer, type Player } from "./player";
 import { nextRandom } from "./rng";
 import { activeRates, pickWeighted, RARITIES, type Rarity } from "./rules";
 import type { Catalog, GameState, LevelDef, TeamMember, TowerDef } from "./types";
@@ -45,6 +46,8 @@ export interface Profile {
   daily: { day: number; coreHp: number } | null;
   /** Leçons déjà suivies ou passées. */
   tutorial: Lesson[];
+  /** Identité au classement, choisie au premier envoi d'un score. */
+  player: Player | null;
 }
 export interface Gain { id: string; isNew: boolean; refund: number }
 export interface Reward {
@@ -60,7 +63,7 @@ export function newProfile(catalog: Catalog, seed: number): Profile {
   return {
     version: 1, rng: seed | 0, prismes: 0, colle: 0, pity: 0, runiquePity: 0,
     units: Object.fromEntries(starters.map((id) => [id, { copies: 1, evolved: false }])),
-    team: starters, guardian: null, cleared: {}, auto: false, endless: 0, daily: null, tutorial: [],
+    team: starters, guardian: null, cleared: {}, auto: false, endless: 0, daily: null, tutorial: [], player: null,
   };
 }
 
@@ -240,6 +243,7 @@ export function parseProfile(catalog: Catalog, text: string | null): Profile | n
     for (const { id, gift } of catalog.levels) if (gift && id in profile.cleared && !(gift in profile.units)) gain(catalog, profile, gift);
     if (raw.guardian === null) profile.guardian = null;
     else if (typeof raw.guardian === "string" && raw.guardian in profile.units && catalog.towers[raw.guardian]!.power) profile.guardian = raw.guardian;
+    profile.player = parsePlayer(raw.player);
     // Une sauvegarde d'avant le tutoriel : ce joueur sait déjà jouer.
     const seen: unknown = raw.tutorial ?? (Object.keys(profile.cleared).length ? LESSONS.filter((id) => id !== "gardien" && id !== "socle") : []);
     profile.tutorial = LESSONS.filter((id) => Array.isArray(seen) && seen.includes(id));

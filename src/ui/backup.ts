@@ -11,7 +11,7 @@ const summary = (title: string, { cleared, units, prismes, colle, endless }: Pro
 /** Copier la progression, ou la remplacer par une autre. replace : le joueur a confirmé. */
 export function showBackup(catalog: Catalog, profile: Profile, replace: (next: Profile) => void) {
   const code = encodeProfile(profile);
-  openSheet(`<h1 id="screen-title">Sauvegarde</h1><p>Pour changer d'appareil, ou la garder en lieu sûr.</p>
+  openSheet(`<h1 id="screen-title">Sauvegarde</h1><p>Pour changer d'appareil, ou la garder en lieu sûr.${profile.player ? " Garde ton code pour toi : il donne aussi accès à ton pseudo du classement." : ""}</p>
     <h2><label for="backup-code">Ton code</label></h2>
     <textarea id="backup-code" rows="3" readonly>${code}</textarea>
     <div class="two"><button class="btn go" data-id="copy">Copier</button><button class="btn" data-id="file">Fichier</button></div>
