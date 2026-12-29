@@ -7,7 +7,7 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
-## 0.14.0 (à publier)
+## 0.14.0 (29 décembre 2026)
 - Classement du défi du jour : on choisit un pseudo après une victoire, puis chaque victoire envoie le score. Le classement se voit dans la fiche du défi et en fin de partie.
 - D'abord le Noyau restant, puis la durée depuis la première vague. Seul le meilleur score du jour compte.
 - Le serveur rejoue chaque partie avec les règles du jeu : un score inventé est refusé.
