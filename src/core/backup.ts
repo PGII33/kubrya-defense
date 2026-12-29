@@ -14,7 +14,8 @@ function checksum(text: string): string {
 
 /** Toute la progression en un texte à copier. */
 export function encodeProfile(profile: Profile): string {
-  const body = btoa(JSON.stringify(profile));
+  // btoa refuse certains caractères d'un pseudo : ils passent en échappements JSON.
+  const body = btoa(JSON.stringify(profile).replace(/[^\x00-\x7f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`));
   return PREFIX + checksum(body) + body;
 }
 /** Relit un code, espaces et retours à la ligne ignorés. Renvoie null s'il est incomplet ou ne vient pas du jeu. */

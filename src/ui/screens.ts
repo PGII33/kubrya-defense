@@ -108,7 +108,7 @@ const duration = (state: GameState) => {
 };
 
 export function showEnd(catalog: Catalog, level: LevelDef, state: GameState, reward: Reward, copies: number, faces: Faces,
-  actions: { restart: () => void; menu: () => void; next: (() => void) | null; ending?: () => void }, max?: number) {
+  actions: { restart: () => void; menu: () => void; next: (() => void) | null; ending?: () => void }, max?: number, extra = "") {
   const { won, drop } = reward;
   // Une règle de défi peut changer le Noyau.
   const core = Math.max(state.coreHp, max ?? level.map.coreHp);
@@ -125,7 +125,7 @@ export function showEnd(catalog: Catalog, level: LevelDef, state: GameState, rew
     <div class="gains"><span class="gem">+${reward.prismes} Prismes</span>${reward.colle ? `<span class="glue">+${reward.colle} Colle</span>` : ""}</div>
     ${reward.firstClear ? `<p class="note">Bonus de première victoire compris.</p>` : ""}${gift}${loot}
     <dl><dt>Vagues</dt><dd>${state.wave} / ${level.waves.length}</dd><dt>Ennemis vaincus</dt><dd>${state.kills}</dd>
-      <dt>Noyau</dt><dd>${state.coreHp} / ${core}</dd><dt>Durée</dt><dd>${duration(state)}</dd></dl>
+      <dt>Noyau</dt><dd>${state.coreHp} / ${core}</dd><dt>Durée</dt><dd>${duration(state)}</dd></dl>${extra}
     ${actions.next ? `<button class="btn go" data-id="next">Niveau suivant</button>` : ""}
     ${actions.ending ? `<button class="btn" data-id="ending">Revoir la fin</button>` : ""}
     <button class="btn${actions.next ? "" : " go"}" data-id="restart">${won ? "Rejouer" : "Recommencer"}</button>

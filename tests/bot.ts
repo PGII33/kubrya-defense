@@ -18,7 +18,7 @@ export interface Plan {
 }
 
 /** Emplacements triés du plus utile au moins utile : longueur de chemin à portée, moins le temps passé sous le suc. */
-function rankSlots({ map, waves }: Content): number[] {
+export function rankSlots({ map, waves }: Content): number[] {
   const cover = map.slots.map(([x, y], slot) => {
     let n = 0;
     for (const path of [map.path, ...(map.detour ? [map.detour.path] : [])])

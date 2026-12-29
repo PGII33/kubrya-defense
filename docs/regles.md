@@ -86,7 +86,9 @@ S'ouvre après le niveau 1-4 (`src/core/daily.ts`, règles dans `data/regles-def
 - Ennemis 1,5 fois plus solides qu'au début du mode infini. Un robot gagne environ un jour sur quatre avec l'équipe de départ, deux sur trois avec une équipe complète.
 - Première victoire du jour : 290 Prismes et 2 Colle. Ensuite : 40 Prismes. Une défaite rapporte jusqu'à 60 % de ces 40 Prismes et n'empêche pas de réessayer.
 - Le jour change à minuit UTC, soit 1 h du matin en France l'hiver et 2 h l'été.
-- Le meilleur Noyau du jour est enregistré, en vue du classement.
+- Classement du jour : Noyau restant, puis durée depuis la première vague (la pause et la préparation ne comptent pas), puis premier arrivé. Victoires seulement, meilleur score de chacun.
+- Le jeu envoie les commandes du joueur (`src/core/replay.ts`), jamais un score : le serveur rejoue la partie. Il croit encore le joueur sur les personnages qu'il possède, jusqu'aux comptes de la 1.0.
+- Une partie commencée avant minuit UTC s'envoie jusqu'à deux heures après.
 
 ## Sauvegarde
 La progression reste dans le navigateur. Les réglages, ouverts depuis les menus, en donnent un code (`src/core/backup.ts`) à coller sur un autre appareil. Il remplace toute la progression, après confirmation.

@@ -20,4 +20,8 @@ Réponds en français. Lis `docs/univers.md` et `docs/regles.md` avant de touche
 Avant de fusionner un changement visible en jeu : augmente la version de `package.json` et complète `CHANGELOG.md`, qui décrit la convention.
 Une sauvegarde existante doit rester lisible : si `Profile` (`src/core/profile.ts`) change, adapte `parseProfile` et ses tests.
 
+## Serveur
+`server/worker.ts`, sur Cloudflare Workers : classement du défi, qui rejoue les parties avec `src/core/`. `npm run serveur` le lance en local, où `npm run dev` le trouve seul. `npm run serveur:publier` le publie.
+Le jeu et le serveur doivent avoir la même version : publie le serveur à chaque nouvelle version, et change le numéro dès qu'une règle ou une donnée change. Adresse publique dans `.env.production`.
+
 Avant de dire qu'une tâche est finie : tests, build, et essai réel du jeu.

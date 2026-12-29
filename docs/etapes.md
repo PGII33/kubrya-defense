@@ -14,8 +14,8 @@
    Complétée en 0.11.0 : sixième thème et chemins changeants.
    Complétée en 0.12.0 : septième thème, double entrée, épreuve du Chef de gare.
    Complétée en 0.13.0 : huitième thème, Gloutombre, fin de l'Histoire, épreuve de Petit Gloutombre.
-3. **Coop** de 2 à 4 joueurs : serveur Node.js, reconnexion. Colyseus ou simple envoi des commandes : à décider avant de commencer.
-4. **Comptes** : PostgreSQL, progression et tirages vérifiés par le serveur, reprise de la sauvegarde locale.
+3. **Coop** de 2 à 4 joueurs : serveur sur Cloudflare Workers (décidé le 29 décembre 2026), reconnexion. Il relaie les commandes, chaque navigateur simule la partie.
+4. **Comptes** : base SQLite du serveur Cloudflare, progression et tirages vérifiés par le serveur, reprise de la sauvegarde locale.
 5. **Contenu** : l'Histoire est complète depuis la 0.13.0. Reste : autres personnages et gardiens, équilibrage.
 
 L'ordre réel, version par version, est dans le planning plus bas : une partie du contenu passe avant la coop.
@@ -56,7 +56,7 @@ Ordre décidé par Micky le 28 décembre 2026 : on finit l'Histoire, puis tout l
 | 0.12.0 | Fait. **Thème 7**, 2 personnages au gacha, épreuve du Chef de gare |
 | 0.13.0 | Fait. **Thème 8 et fin de l'Histoire**, 2 personnages au gacha, épreuve de Petit Gloutombre |
 | — | **Prochaine étape** : essai avec 3 ou 4 amis, puis corrections |
-| 0.14.0 | **Classement** du défi du jour entre amis, puis **duel** |
+| 0.14.0 | **Classement** du défi du jour (fait), puis **duel** |
 | 0.15.0 | **Coop** de 2 à 4 joueurs |
 | 1.0.0 | **Comptes** : progression et tirages vérifiés par le serveur, équilibrage final |
 
