@@ -5,7 +5,7 @@ import { waveIncome } from "../core/rules";
 import { AURA, powerText, SEAT_COLORS, statsOf } from "./labels";
 import { escape } from "./room";
 import { tapCard } from "./placement";
-import { choosesBranch } from "./tower";
+import { choosesBranch, towerTitle } from "./tower";
 import type { Command, Content, GameState, PathIndex, TargetMode, Tower, TowerLevel } from "../core/types";
 
 export interface HudActions {
@@ -344,7 +344,7 @@ export class Hud {
   }
   private faceOf(id: number): string {
     const tower = this.state.towers.find((t) => t.id === id)!;
-    return `<img src="${this.faces[tower.path === 1 && tower.level >= BRANCH_LEVEL ? `${tower.type}-2` : tower.type]}" alt="${defOf(this.content, tower).short}" />`;
+    return `<img src="${this.faces[tower.path === 1 && tower.level >= BRANCH_LEVEL ? `${tower.type}-2` : tower.type]}" alt="${towerTitle(defOf(this.content, tower), tower)}" />`;
   }
   /** Qui aide cette tour et de combien, ou qui elle aide. */
   private auraHtml(tower: Tower): string {
@@ -375,8 +375,8 @@ export class Hud {
     const def = defOf(this.content, tower);
     const mine = manages(this.state, tower);
     const branched = tower.level >= BRANCH_LEVEL;
+    const title = towerTitle(def, tower);
     const choosing = choosesBranch(def, this.state, tower);
-    const branch = def.paths[tower.path]!;
     const attack = attackOf(this.content, tower);
     const aura = auraOn(this.content, this.state, tower);
     /** Valeurs réelles, bonus reçus compris. */
@@ -396,7 +396,7 @@ export class Hud {
     // Un gardien ne se pose qu'une fois : il ne se revend pas.
     const sell = def.power || !mine ? "" : `<button class="btn sell" data-do="sell" data-id="${tower.id}"><b>Revendre</b><small>+${sellValue(this.content, tower)}</small></button>`;
     const head = `<div class="row"><img class="face" src="${this.faces[branched && tower.path === 1 ? `${def.id}-2` : def.id]}" alt="" />
-        <div class="grow"><h2>${branched ? branch.name : def.short}<span class="levels" role="img" aria-label="Niveau ${tower.level + 1} sur 5">${pips}</span></h2><p class="stats">${stats}</p></div>
+        <div class="grow"><h2>${title}<span class="levels" role="img" aria-label="Niveau ${tower.level + 1} sur 5">${pips}</span></h2><p class="stats">${stats}</p></div>
         ${sell}<button class="btn close" data-do="close" aria-label="Fermer">✕</button></div>${this.auraHtml(tower)}`;
     if (!mine) return `${head}<p class="whose" style="--seat:${SEAT_COLORS[tower.owner]}">La tour de ${escape(this.names[tower.owner] ?? "")}</p>`;
     if (choosing)

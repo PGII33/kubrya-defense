@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { contentOf, CATALOG } from "../src/content";
 import { applyCommands, createGame } from "../src/core/sim";
 import { previewRange, tapCard, tapSlot } from "../src/ui/placement";
-import { choosesBranch } from "../src/ui/tower";
+import { choosesBranch, towerTitle } from "../src/ui/tower";
 
 const CONTENT = contentOf("1-4");
 const team = ["pip", "mousso", "boulon", "papi-souche"].filter((id) => CATALOG.towers[id]).map((id) => ({ id, evolved: false }));
@@ -46,5 +46,17 @@ describe("choix de branche en partie", () => {
     const state = atLevel2(false);
     const next = applyCommands(CONTENT, state, [{ type: "ameliorer", id: state.towers[0]!.id, path: 0 }]);
     expect(next.towers[0]).toMatchObject({ level: 2, path: 0 });
+  });
+});
+
+describe("titre d'une tour en partie", () => {
+  const pip = CATALOG.towers.pip!;
+  it("garde le nom seul avant le choix de branche", () => {
+    expect(towerTitle(pip, { level: 0, path: 0 })).toBe("Pip");
+    expect(towerTitle(pip, { level: 1, path: 0 })).toBe("Pip");
+  });
+  it("affiche « Nom : chemin » sur les deux branches dès le niveau 3", () => {
+    expect(towerTitle(pip, { level: 2, path: 0 })).toBe(`Pip : ${pip.paths[0]!.name}`);
+    expect(towerTitle(pip, { level: 4, path: 1 })).toBe(`Pip : ${pip.paths[1]!.name}`);
   });
 });

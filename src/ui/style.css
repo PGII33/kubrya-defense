@@ -391,6 +391,8 @@ button.keeper:hover { filter: brightness(1.1); }
   #panel { padding: 8px 12px; gap: 8px; }
   #panel .stats { font-size: 13px; line-height: 1.25; }
   #panel .face { display: none; }
+  /* « Nom : chemin » passe à la ligne plutôt que d'être coupé. */
+  #panel .row h2 { font-size: 17px; }
   .cards { gap: 5px; }
   .card b { font-size: 12px; }
   .card span { font-size: 11.5px; }
