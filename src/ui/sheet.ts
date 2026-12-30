@@ -23,6 +23,7 @@ export function closeSheet() {
   if (opener?.isConnected) opener.focus({ preventScroll: true });
   opener = null;
 }
+export const sheetOpen = (): boolean => !box.hidden;
 /** Renvoie vrai si Échap a servi à la fenêtre ouverte. */
 export function escapeSheet(): boolean {
   if (box.hidden) return false;
