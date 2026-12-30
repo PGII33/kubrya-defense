@@ -9,6 +9,11 @@ Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histo
 
 ## 1.1.0 (30 décembre)
 - Événements saisonniers : le calendrier est prêt. Chacun dure une semaine et revient chaque année. La première victoire donne 150 Prismes et 1 Colle de plus, une fois par année.
+- Nouvel An, du 1er au 7 janvier : « Le compte à rebours », sur une carte en forme de cadran.
+  - Les vagues se comptent à l'envers. L'aiguille réveille trois dalles, où les tours attaquent 50 % plus vite.
+  - Vagues pétaradantes : un ennemi vaincu part en fusée et peut en faire partir d'autres. Cinq à la chaîne font un bouquet, qui rapporte des Gravats.
+  - Nouveau boss, la Luette de Gloutombre : chaque coup de minuit qu'on lui arrache fait tourner l'aiguille.
+  - Trois bonnes résolutions facultatives corsent la partie. Les tenir toutes les trois donne une tenue à Pip.
 - Deux nouvelles tours :
   - La Dernière Seconde (Rouagiers, Gravé), la seule que Gloutombre n'a pas avalée. Son coup lance un décompte : 3, 2, 1, et une part de tout ce que l'ennemi a subi éclate autour de lui. Évoluée, elle passe le décompte aux voisins. Elle se gagne pendant le Nouvel An.
   - Mirette (Orphéons, Poli), dans les bannières toute l'année. Les ennemis reculent se serrer pour admirer son numéro : parfait pour les attaques de zone. Évoluée, elle les fige sur place.
