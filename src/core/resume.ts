@@ -1,6 +1,6 @@
 import { endlessContent, slotSince } from "./endless";
 import { parseMoves, type Move } from "./replay";
-import { createGame, isOver } from "./sim";
+import { createGame, isOver, levelCount } from "./sim";
 import type { Ally, Catalog, Cloud, Content, Enemy, GameState, RelicId, Swarm, TeamMember, Tide, Tower } from "./types";
 
 /** 2 : un socle par zone (1.0.0), ce qui a changé le numéro des dalles. */
@@ -73,9 +73,12 @@ export function parseRun(catalog: Catalog, text: string | null): { content: Cont
     const sound = ["preparation", "vague", "choix"].includes(state.phase)
       && Number.isInteger(state.wave) && state.wave >= 1 && state.wave <= content.waves.length && state.coreHp > 0
       && slots.size === state.towers.length
-      && state.towers.every((t) => team.some((m) => m.id === t.type) && t.slot in content.map.slots && [0, 1, 2, 3, 4].includes(t.level) && !!catalog.towers[t.type]!.paths[t.path])
+      && state.towers.every((t) => team.some((m) => m.id === t.type) && t.slot in content.map.slots && Number.isInteger(t.level) && t.level >= 0 && !!catalog.towers[t.type]!.paths[t.path])
       && [...state.enemies.map((e) => e.type), ...state.spawnQueue.map((s) => s.enemy)].every((id) => Object.hasOwn(content.enemies, id));
-    return sound ? { content, state, log: parseLog(catalog, saved.log) } : null;
+    if (!sound) return null;
+    // Une mise à jour a pu retirer des niveaux à un personnage : sa tour est alors au maximum.
+    for (const t of state.towers) t.level = Math.min(t.level, levelCount(catalog.towers[t.type]!) - 1);
+    return { content, state, log: parseLog(catalog, saved.log) };
   } catch {
     return null;
   }

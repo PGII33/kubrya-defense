@@ -128,14 +128,12 @@
     ],
     "paths": [
       { "name": "Semelle de plomb", "attack": "tir", "summary": "Un seul coup, énorme. Idéal contre les blindés.", "levels": [
-        { "cost": 85, "range": 1.8, "cooldown": 1.4, "damage": 62, "push": 0.15 },
-        { "cost": 150, "range": 1.95, "cooldown": 1.35, "damage": 104, "push": 0.18 },
-        { "cost": 235, "range": 2.15, "cooldown": 1.3, "damage": 165, "push": 0.2 }
+        { "cost": 170, "range": 1.9, "cooldown": 1.35, "damage": 88, "push": 0.18 },
+        { "cost": 300, "range": 2.15, "cooldown": 1.3, "damage": 165, "push": 0.2 }
       ] },
       { "name": "Cuissarde", "attack": "onde", "summary": "Piétine tout le voisinage et le fait reculer.", "levels": [
-        { "cost": 210, "range": 1.9, "cooldown": 1.3, "damage": 76, "push": 0.25 },
-        { "cost": 380, "range": 2.05, "cooldown": 1.25, "damage": 133, "push": 0.3 },
-        { "cost": 590, "range": 2.25, "cooldown": 1.2, "damage": 220, "push": 0.35 }
+        { "cost": 430, "range": 2, "cooldown": 1.25, "damage": 107, "push": 0.3 },
+        { "cost": 750, "range": 2.25, "cooldown": 1.2, "damage": 220, "push": 0.35 }
       ] }
     ]
   },
@@ -168,14 +166,16 @@
     ],
     "paths": [
       { "name": "Pendule", "attack": "tir", "summary": "Un rythme de plus en plus fou.", "levels": [
-        { "cost": 95, "range": 2, "cooldown": 0.3, "damage": 16 },
-        { "cost": 160, "range": 2.1, "cooldown": 0.27, "damage": 25 },
-        { "cost": 250, "range": 2.3, "cooldown": 0.24, "damage": 37 }
+        { "cost": 75, "range": 2, "cooldown": 0.33, "damage": 15 },
+        { "cost": 105, "range": 2.1, "cooldown": 0.3, "damage": 22 },
+        { "cost": 140, "range": 2.2, "cooldown": 0.27, "damage": 30 },
+        { "cost": 185, "range": 2.3, "cooldown": 0.24, "damage": 37 }
       ] },
       { "name": "Grande sonnerie", "attack": "onde", "summary": "Sonne si fort que tout le voisinage tombe.", "levels": [
-        { "cost": 240, "range": 1.8, "cooldown": 0.9, "damage": 60 },
-        { "cost": 400, "range": 1.95, "cooldown": 0.85, "damage": 103 },
-        { "cost": 630, "range": 2.1, "cooldown": 0.8, "damage": 166 }
+        { "cost": 190, "range": 1.8, "cooldown": 0.9, "damage": 52 },
+        { "cost": 265, "range": 1.9, "cooldown": 0.87, "damage": 84 },
+        { "cost": 350, "range": 2, "cooldown": 0.83, "damage": 120 },
+        { "cost": 465, "range": 2.1, "cooldown": 0.8, "damage": 166 }
       ] }
     ]
   },
@@ -408,14 +408,16 @@
     ],
     "paths": [
       { "name": "Sous pression", "attack": "onde", "summary": "Une seule vapeur, mais quelle vapeur.", "levels": [
-        { "cost": 100, "range": 2, "cooldown": 2.1, "damage": 84 },
-        { "cost": 170, "range": 2.1, "cooldown": 2, "damage": 142 },
-        { "cost": 265, "range": 2.25, "cooldown": 1.9, "damage": 228 }
+        { "cost": 90, "range": 2, "cooldown": 2.1, "damage": 76 },
+        { "cost": 120, "range": 2.1, "cooldown": 2.1, "damage": 108 },
+        { "cost": 160, "range": 2.15, "cooldown": 2, "damage": 155 },
+        { "cost": 215, "range": 2.25, "cooldown": 1.9, "damage": 245 }
       ] },
       { "name": "Autocuiseur", "attack": "onde", "summary": "Une explosion de vapeur qui brûle longtemps.", "levels": [
-        { "cost": 250, "range": 2.05, "cooldown": 2, "damage": 130, "burn": 26, "burnTime": 3 },
-        { "cost": 425, "range": 2.2, "cooldown": 1.9, "damage": 222, "burn": 44, "burnTime": 3 },
-        { "cost": 660, "range": 2.35, "cooldown": 1.8, "damage": 360, "burn": 70, "burnTime": 3 }
+        { "cost": 225, "range": 2.05, "cooldown": 2, "damage": 112, "burn": 22, "burnTime": 3 },
+        { "cost": 300, "range": 2.1, "cooldown": 2, "damage": 165, "burn": 33, "burnTime": 3 },
+        { "cost": 400, "range": 2.2, "cooldown": 1.9, "damage": 235, "burn": 46, "burnTime": 3 },
+        { "cost": 520, "range": 2.35, "cooldown": 1.8, "damage": 388, "burn": 75, "burnTime": 3 }
       ] }
     ]
   },
@@ -628,14 +630,16 @@
     ],
     "paths": [
       { "name": "Lierre grimpant", "attack": "lien", "summary": "Des lianes plus nombreuses et plus solides.", "levels": [
-        { "cost": 145, "range": 2.45, "cooldown": 2.5, "damage": 88, "link": 4, "linkShare": 0.3, "linkTime": 3.5 },
-        { "cost": 230, "range": 2.6, "cooldown": 2.4, "damage": 142, "link": 4, "linkShare": 0.3, "linkTime": 3.5 },
-        { "cost": 355, "range": 2.8, "cooldown": 2.3, "damage": 220, "link": 5, "linkShare": 0.35, "linkTime": 4 }
+        { "cost": 125, "range": 2.4, "cooldown": 2.5, "damage": 75, "link": 4, "linkShare": 0.3, "linkTime": 3.5 },
+        { "cost": 160, "range": 2.5, "cooldown": 2.45, "damage": 108, "link": 4, "linkShare": 0.3, "linkTime": 3.5 },
+        { "cost": 205, "range": 2.65, "cooldown": 2.4, "damage": 150, "link": 4, "linkShare": 0.3, "linkTime": 3.5 },
+        { "cost": 290, "range": 2.8, "cooldown": 2.3, "damage": 232, "link": 5, "linkShare": 0.35, "linkTime": 4 }
       ] },
       { "name": "Barbe millénaire", "attack": "lien", "summary": "Il attache aussi leurs pieds.", "levels": [
-        { "cost": 360, "range": 2.5, "cooldown": 2.5, "damage": 135, "link": 6, "linkShare": 0.3, "linkTime": 4, "slow": 0.3, "slowTime": 2 },
-        { "cost": 575, "range": 2.65, "cooldown": 2.4, "damage": 232, "link": 6, "linkShare": 0.35, "linkTime": 4, "slow": 0.35, "slowTime": 2 },
-        { "cost": 895, "range": 2.9, "cooldown": 2.3, "damage": 380, "link": 8, "linkShare": 0.4, "linkTime": 4.5, "slow": 0.4, "slowTime": 2.5 }
+        { "cost": 315, "range": 2.45, "cooldown": 2.5, "damage": 115, "link": 6, "linkShare": 0.3, "linkTime": 4, "slow": 0.3, "slowTime": 2 },
+        { "cost": 405, "range": 2.55, "cooldown": 2.45, "damage": 172, "link": 6, "linkShare": 0.3, "linkTime": 4, "slow": 0.3, "slowTime": 2 },
+        { "cost": 515, "range": 2.7, "cooldown": 2.4, "damage": 250, "link": 7, "linkShare": 0.35, "linkTime": 4, "slow": 0.35, "slowTime": 2 },
+        { "cost": 705, "range": 2.9, "cooldown": 2.3, "damage": 400, "link": 8, "linkShare": 0.4, "linkTime": 4.5, "slow": 0.4, "slowTime": 2.5 }
       ] }
     ]
   },
@@ -768,14 +772,12 @@
     ],
     "paths": [
       { "name": "Pointe redressée", "attack": "tir", "summary": "Presque droite, et bien plus pointue.", "levels": [
-        { "cost": 90, "range": 2.45, "cooldown": 1.2, "damage": 54, "freeze": 0.35 },
-        { "cost": 155, "range": 2.6, "cooldown": 1.15, "damage": 90, "freeze": 0.4 },
-        { "cost": 240, "range": 2.8, "cooldown": 1.1, "damage": 138, "freeze": 0.5 }
+        { "cost": 180, "range": 2.55, "cooldown": 1.15, "damage": 75, "freeze": 0.4 },
+        { "cost": 305, "range": 2.8, "cooldown": 1.1, "damage": 138, "freeze": 0.5 }
       ] },
       { "name": "Grand trident", "attack": "tir", "summary": "Trois dents, trois cibles.", "levels": [
-        { "cost": 230, "range": 2.5, "cooldown": 1.2, "damage": 66, "targets": 3, "freeze": 0.4 },
-        { "cost": 385, "range": 2.65, "cooldown": 1.15, "damage": 113, "targets": 3, "freeze": 0.5 },
-        { "cost": 595, "range": 2.9, "cooldown": 1.1, "damage": 182, "targets": 3, "freeze": 0.6 }
+        { "cost": 455, "range": 2.6, "cooldown": 1.15, "damage": 93, "targets": 3, "freeze": 0.45 },
+        { "cost": 755, "range": 2.9, "cooldown": 1.1, "damage": 182, "targets": 3, "freeze": 0.6 }
       ] }
     ]
   },

@@ -5,7 +5,7 @@ import {
 import { CATALOG } from "../content";
 import { pathLength, pointAt } from "../core/path";
 import { floodOf, pathOf, routeOf, wayOf, type Route } from "../core/route";
-import { attackOf, AURAS, auraOn, enemyPosition, isAloft, isDrowned, isPedestal, LEAP_TIME, lookOf, rangeOf, TICKS_PER_SECOND, type AuraKind } from "../core/sim";
+import { attackOf, AURAS, auraOn, enemyPosition, isAloft, isDrowned, isPedestal, LEAP_TIME, levelCount, lookOf, rangeOf, TICKS_PER_SECOND, type AuraKind } from "../core/sim";
 import type { Content, Enemy, GameEvent, GameState, PowerDef, ThemeDef, Tower, TowerLevel } from "../core/types";
 import { BLAST_STYLES, SHOT_STYLES, WAVE_STYLES, type Brush } from "./attacks";
 import { Effects } from "./effects";
@@ -25,7 +25,8 @@ const LEAP_HEIGHT = 1.9;
 const ROAD_Y = -0.25;
 const PAD_Y = 0.25;
 const MAX_BARS = 320;
-const MAX_PIPS = 260;
+/** Six niveaux par tour, sur les 86 dalles de la plus grande carte de coop. */
+const MAX_PIPS = 520;
 /** Moucherons par essaim, et en tout. */
 const GNATS = 14;
 const MAX_GNATS = 420;
@@ -754,7 +755,8 @@ export class View {
         this.halos.setMatrixAt(halo, this.matrix);
         this.halos.setColorAt(halo++, TINT.set(seat));
       }
-      const scale = (guardian ? 1.15 : 1) + tower.level * 0.07;
+      // Au maximum, une tour a la même taille quel que soit son nombre de niveaux.
+      const scale = (guardian ? 1.15 : 1) + (tower.level / (levelCount(this.content.towers[tower.type]!) - 1)) * 0.28;
       actor.group.scale.set(scale * (1 + squash), scale * (1 - squash + Math.sin(this.time * 2.4 + tower.id) * 0.012), scale * (1 + squash));
       if (aims) {
         const shot = state.projectiles.filter((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < 0.2).at(-1);

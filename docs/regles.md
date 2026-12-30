@@ -3,7 +3,9 @@
 ## Partie
 - Une équipe de 5 personnages au plus. Solo, puis coop jusqu'à 4.
 - Un niveau dure de 6 à 15 vagues, soit 3 à 12 minutes. Le dernier niveau d'un thème finit par un boss.
-- Chaque ennemi vaincu donne des **Gravats**, qui servent à poser et améliorer les tours (5 niveaux).
+- Chaque ennemi vaincu donne des **Gravats**, qui servent à poser et améliorer les tours (de 4 à 6 niveaux selon le personnage, 5 le plus souvent).
+  Le nombre se lit dans `data/towers.json` et vaut pour les deux branches. Botte trouée et Fourchette tordue : 4. Coucou, Cocotte-minute et Barbe-Lierre : 6.
+  À budget total voisin, la puissance au maximum est voisine : un personnage à peu de niveaux progresse par grands bonds, un autre par petits pas ou en fin de course.
 - Gravats et améliorations disparaissent à la fin.
 - Un boss qui atteint le Noyau en croque 8 points de vie sur 20, puis repart du début.
 

@@ -4,6 +4,8 @@ import towers from "../data/towers.json";
 import { CATALOG, contentOf } from "../src/content";
 import { pathLength, pointAt } from "../src/core/path";
 import { floodOf } from "../src/core/route";
+import { levelCount, levelsOf } from "../src/core/sim";
+import type { TowerLevel } from "../src/core/types";
 import { MODELS, PARTS } from "../src/render/models";
 
 describe("données", () => {
@@ -15,11 +17,32 @@ describe("données", () => {
       // Un Primordial est un gardien, et ne se gagne que dans son épreuve.
       if (tower.rarity === "primordial") expect([tower.sources, !!tower.power]).toEqual([["epreuve"], true]);
       if (tower.power) expect(tower.max).toBe(1);
-      for (const path of tower.paths) expect(path.levels).toHaveLength(3);
       expect(tower.sources.length).toBeGreaterThan(0);
       expect(tower.sources.includes("gacha") && tower.rarity === "brut").toBe(false);
       expect(MODELS[tower.id] && (tower.power || MODELS[`${tower.id}-2`]), tower.id).toBeDefined();
     }
+  });
+  it("de 3 à 6 niveaux selon le personnage, autant sur ses deux branches, de plus en plus chers et de plus en plus forts", () => {
+    const counts = new Set<number>();
+    for (const tower of Object.values(CATALOG.towers)) {
+      const count = levelCount(tower);
+      counts.add(count);
+      expect(count, tower.id).toBeGreaterThanOrEqual(3);
+      expect(count, tower.id).toBeLessThanOrEqual(6);
+      tower.paths.forEach((path, i) => {
+        const levels = levelsOf(tower, i as 0 | 1);
+        expect(levels, path.name).toHaveLength(count);
+        const force = (l: TowerLevel) => ((l.damage ?? 0) * (l.targets ?? 1)) / l.cooldown + (l.income ?? 0) + (l.haste ?? 0) + (l.reach ?? 0) + (l.boost ?? 0);
+        for (let n = 1; n < count; n++) {
+          // Le niveau 2 peut coûter un peu moins que la pose.
+          if (n > 1) expect(levels[n]!.cost, `${path.name} ${n + 1}`).toBeGreaterThan(levels[n - 1]!.cost);
+          expect(levels[n]!.range).toBeGreaterThanOrEqual(levels[n - 1]!.range - 0.1);
+          // En ouvrant sa seconde branche, un personnage change parfois de façon d'attaquer.
+          if (i === 0 || n > 2) expect(force(levels[n]!), `${path.name} ${n + 1}`).toBeGreaterThan(force(levels[n - 1]!));
+        }
+      });
+    }
+    expect(counts.size).toBeGreaterThan(1);
   });
   it.each([...CATALOG.levels, ...CATALOG.trials, ...CATALOG.eventLevels].map((l) => [l.id, l] as const))("niveau %s : chemin, dalles, vagues et butin valides", (_, level) => {
     const { path, slots, width, height } = level.map;
