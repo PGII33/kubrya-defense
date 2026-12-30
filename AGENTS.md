@@ -6,7 +6,7 @@ Réponds en français. Lis `docs/univers.md` et `docs/regles.md` avant de touche
 ## Règles
 - Univers original : personnages, noms, cartes, sons et interface sont créés pour ce jeu.
 - `src/core/` contient les règles : fonctions pures et déterministes, sans DOM, Three.js, horloge ni `Math.random`
-  (l'aléatoire vient d'une graine). Ce code devra tourner tel quel sur un serveur.
+  (l'aléatoire vient d'une graine), ni `**`, `Math.pow` ou fonctions du même genre, dont le résultat varie d'un navigateur à l'autre. Ce code devra tourner tel quel sur un serveur.
 - `src/render/` affiche l'état du jeu et ne décide d'aucune règle.
 - Personnages, ennemis, vagues et cartes sont décrits dans `data/`, en JSON.
 - Un modèle voxel = un `InstancedMesh`. Objectif : 60 images/s sur PC, 30 sur un téléphone moyen.
@@ -21,7 +21,7 @@ Avant de fusionner un changement visible en jeu : augmente la version de `packag
 Une sauvegarde existante doit rester lisible : si `Profile` (`src/core/profile.ts`) change, adapte `parseProfile` et ses tests.
 
 ## Serveur
-`server/worker.ts`, sur Cloudflare Workers : classement du défi, qui rejoue les parties avec `src/core/`, et salons de duel (`server/salon.ts`). `npm run serveur` le lance en local, où `npm run dev` le trouve seul. `npm run serveur:publier` le publie.
+`server/worker.ts`, sur Cloudflare Workers : classement du défi, qui rejoue les parties avec `src/core/`, salons de duel (`server/salon.ts`) et tables de coop (`server/table.ts`). `npm run serveur` le lance en local, où `npm run dev` le trouve seul. `npm run serveur:publier` le publie.
 Le jeu et le serveur doivent avoir la même version : publie le serveur à chaque nouvelle version, et change le numéro dès qu'une règle ou une donnée change. Adresse publique dans `.env.production`.
 `npm run essai:publier` met une version à essayer, jeu compris, sur https://kubrya-essai.kubrya-defense.workers.dev, avec ses propres données.
 

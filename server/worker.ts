@@ -8,9 +8,10 @@ import { cleanName, isKey, nameKey } from "../src/core/player";
 import { parseAttempt, replayDaily, type Attempt } from "../src/core/replay";
 import { idOf } from "./identity";
 import { Salon } from "./salon";
+import { Table } from "./table";
 
-export { Salon };
-interface Env { CLASSEMENT: DurableObjectNamespace<Classement>; SALON: DurableObjectNamespace<Salon>; FREIN: RateLimit }
+export { Salon, Table };
+interface Env { CLASSEMENT: DurableObjectNamespace<Classement>; SALON: DurableObjectNamespace<Salon>; TABLE: DurableObjectNamespace<Table>; FREIN: RateLimit }
 
 /** Lignes envoyées au jeu. */
 const SHOWN = 50;
@@ -89,19 +90,19 @@ export default {
       const result = await base.submit(await idOf(body.key as string), name, attempt);
       return typeof result === "string" ? refuse(result, result === "pseudo-pris" ? 409 : 400) : Response.json(result, { headers: HEADERS });
     }
-    // Duel : on ouvre un salon, puis chaque joueur s'y connecte avec son code.
-    if (request.method === "POST" && pathname === "/duel") {
-      const { success } = await env.FREIN.limit({ key: `duel ${request.headers.get("CF-Connecting-IP") ?? "local"}` });
+    // Duel et coop : on ouvre un salon, puis chaque joueur s'y connecte avec son code.
+    if (request.method === "POST" && (pathname === "/duel" || pathname === "/coop")) {
+      const { success } = await env.FREIN.limit({ key: `salon ${request.headers.get("CF-Connecting-IP") ?? "local"}` });
       if (!success) return refuse("trop-vite", 429);
       const mode = searchParams.get("mode") === "perso" ? "perso" : "prete";
       for (let i = 0; i < 5; i++) {
         const code = newCode();
-        if (await env.SALON.getByName(code).open(code, mode)) return Response.json({ code }, { headers: HEADERS });
+        if (await (pathname === "/coop" ? env.TABLE.getByName(code).open(code) : env.SALON.getByName(code).open(code, mode))) return Response.json({ code }, { headers: HEADERS });
       }
       return refuse("reseau", 503);
     }
-    const code = pathname.startsWith("/duel/") && cleanCode(pathname.slice(6));
-    if (code && request.headers.get("Upgrade") === "websocket") return env.SALON.getByName(code).fetch(request);
+    const code = /^\/(duel|coop)\//.test(pathname) && cleanCode(pathname.slice(6));
+    if (code && request.headers.get("Upgrade") === "websocket") return (pathname.startsWith("/coop") ? env.TABLE : env.SALON).getByName(code).fetch(request);
     return new Response("Kubrya Defense", { status: pathname === "/" ? 200 : 404, headers: HEADERS });
   },
 } satisfies ExportedHandler<Env>;

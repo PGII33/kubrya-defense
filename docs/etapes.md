@@ -58,7 +58,7 @@ Ordre décidé par Micky le 28 décembre 2026 : on finit l'Histoire, puis tout l
 | — | **Prochaine étape** : essai avec 3 ou 4 amis, puis corrections |
 | 0.14.0 | **Classement** du défi du jour (fait) |
 | 0.15.0 | **Duel** sur invitation (fait) |
-| 0.16.0 | **Coop** de 2 à 4 joueurs |
+| 0.16.0 | **Coop** de 2 à 4 joueurs (codée, à essayer) |
 | 1.0.0 | **Comptes** : progression et tirages vérifiés par le serveur, équilibrage final |
 
 ### Thèmes de l'Histoire

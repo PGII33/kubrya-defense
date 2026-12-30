@@ -1,6 +1,7 @@
 import type { Board, Refusal, Submitted } from "./core/board";
 import type { Player } from "./core/player";
 import type { Attempt } from "./core/replay";
+import type { RoomError } from "./core/room";
 
 /** Adresse du serveur, sans barre finale. Vide : le jeu se passe de classement. */
 export const SERVER: string = import.meta.env.VITE_SERVEUR ?? "";
@@ -15,6 +16,16 @@ async function call<T>(path: string, init?: RequestInit): Promise<T | Refusal> {
     return response.ok ? body : body.error ?? "reseau";
   } catch {
     return "reseau";
+  }
+}
+/** Ouvre un salon, de duel ou de coop. Renvoie son code. */
+export async function openAt(path: string): Promise<{ code: string } | { error: RoomError }> {
+  try {
+    const response = await fetch(SERVER + path, { method: "POST", signal: AbortSignal.timeout(15_000) });
+    const body = (await response.json()) as { code?: string; error?: RoomError };
+    return body.code ? { code: body.code } : { error: body.error ?? "reseau" };
+  } catch {
+    return { error: "reseau" };
   }
 }
 export const fetchBoard = (day: number) => call<Board>(`/classement?jour=${day}`);

@@ -4,6 +4,7 @@ import {
 import { install, installMode } from "../app";
 import { bannerAt, starOf } from "../core/banner";
 import { DAILY, DAILY_AFTER, dailyOf, DAY } from "../core/daily";
+import { loadCoop } from "../coop";
 import { BLOCK, ENDLESS, ENDLESS_AFTER } from "../core/endless";
 import { factionsOf, FACTION_STEPS } from "../core/factions";
 import { baseId, findLevel, HARD, isHard, isTrial } from "../core/levels";
@@ -43,6 +44,7 @@ export interface MenuActions {
   saved(): GameState | null;
   resume(): void;
   duel(): void;
+  coop(): void;
   /** Termine la partie à reprendre et donne ses gains. */
   cash(): void;
   /** Remplace toute la progression. */
@@ -90,6 +92,7 @@ export class Menu {
       else if (go === "ending") this.actions.ending();
       else if (go === "daily") this.dailySheet();
       else if (go === "duel") this.actions.duel();
+      else if (go === "coop") this.actions.coop();
       else if (go === "unit") this.unitSheet(this.catalog.towers[arg!]!);
       else if (go === "pull") this.pull(Number(arg) as 1 | 10);
       else if (go === "kind") {
@@ -151,7 +154,7 @@ export class Menu {
 
   // Histoire
   private story(): string {
-    return `<div class="themes">${this.dailyCard()}${this.endlessCard()}${this.duelCard()}${this.catalog.themes.map((theme) => {
+    return `<div class="themes">${this.dailyCard()}${this.endlessCard()}${this.coopCard()}${this.duelCard()}${this.catalog.themes.map((theme) => {
       const levels = this.catalog.levels.filter((l) => l.theme === theme.id);
       const open = isUnlocked(this.catalog, this.profile, levels[0]!.id);
       return `<section class="theme" style="--sky:linear-gradient(${theme.sky.join(",")});--ground:${theme.card ?? theme.ground[0]};--soil:${theme.soil[0]}">
@@ -177,6 +180,11 @@ export class Menu {
     return `<button class="endless daily${won ? " won" : ""}" data-go="daily" aria-disabled="${!open}"><span class="what"><strong>Défi du jour</strong>
       <small>${!open ? `Bats le boss du niveau ${DAILY_AFTER} pour l'ouvrir` : won ? `Gagné ! Prochain dans ${dayLeft()}` : `${name}, encore ${dayLeft()}`}</small></span>
       <img src="${this.faces[this.catalog.enemies[level.emblem]!.model]}" alt="" class="${open ? "" : "shadow"}" /></button>`;
+  }
+  private coopCard(): string {
+    if (!isOnline) return "";
+    const { coop } = this.profile;
+    return `<button class="endless coop" data-go="coop"><span class="what"><strong>Coop</strong><small>${loadCoop() ? "Partie en cours, tes amis t'attendent" : coop ? `Record à plusieurs : ${coop} vagues` : "Le mode infini, de 2 à 4 joueurs"}</small></span><img src="${this.faces.mousso}" alt="" /><img src="${this.faces.boulon}" alt="" /></button>`;
   }
   private duelCard(): string {
     if (!isOnline) return "";

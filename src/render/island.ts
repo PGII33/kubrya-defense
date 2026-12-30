@@ -1,6 +1,7 @@
 import type { MapDef, ThemeDef } from "../core/types";
 import { pathLength, pointAt } from "../core/path";
 import { pathOf } from "../core/route";
+import { SEAT_COLORS } from "../ui/labels";
 import { ball, bakeModel, type VoxelBox, type VoxelModel } from "./voxel";
 
 /** Voxels par case. */
@@ -27,7 +28,7 @@ export function bakeIsland(map: MapDef, main: ThemeDef, themes: ThemeDef[]): Vox
     }
   const slots = new Set(map.slots.map(([x, y]) => key(x, y)));
 
-  const pedestal = key(...map.slots[map.pedestal]!);
+  const pedestals = new Map((map.pedestals ?? [map.pedestal]).map((slot, seat) => [key(...map.slots[slot]!), map.pedestals ? SEAT_COLORS[seat]! : "#ffd24d"]));
 
   for (let x = -1; x <= map.width; x++)
     for (let y = -1; y <= map.height; y++) {
@@ -51,10 +52,11 @@ export function bakeIsland(map: MapDef, main: ThemeDef, themes: ThemeDef[]): Vox
       if (edge && noise(x, y) < 0.42) continue;
       boxes.push(cell(x, y, -3, -1, theme.ground[(x + y) & 1]!));
       const roll = noise(x + 31, y + 17);
-      if (key(x, y) === pedestal) {
+      const pillar = pedestals.get(key(x, y));
+      if (pillar) {
         // Socle du gardien : doré, pour qu'on le repère au premier regard.
         boxes.push(cell(x, y, 0, 0, "#c98f24"), [x * N, x * N + 1, 0, 0, y * N, y * N + 1, "#fff0b0"]);
-        for (const [a, b] of [[-1, -1], [2, -1], [-1, 2], [2, 2]] as const) boxes.push([x * N + a, x * N + a, 0, 1, y * N + b, y * N + b, "#ffd24d"]);
+        for (const [a, b] of [[-1, -1], [2, -1], [-1, 2], [2, 2]] as const) boxes.push([x * N + a, x * N + a, 0, 1, y * N + b, y * N + b, pillar]);
       } else if (slots.has(key(x, y))) {
         boxes.push(cell(x, y, 0, 0, theme.slot[0]!));
         boxes.push([x * N, x * N + 1, 0, 0, y * N, y * N + 1, theme.slot[1]!]);

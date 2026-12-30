@@ -28,7 +28,7 @@ export function nearestDistance(path: Point[], from: { x: number; y: number }): 
   let best = 0, bestGap = Infinity;
   for (let d = 0; d <= pathLength(path); d += 0.25) {
     const p = pointAt(path, d);
-    const gap = (p.x - from.x) ** 2 + (p.y - from.y) ** 2;
+    const gap = (p.x - from.x) * (p.x - from.x) + (p.y - from.y) * (p.y - from.y);
     if (gap < bestGap) [best, bestGap] = [d, gap];
   }
   return best;

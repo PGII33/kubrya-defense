@@ -5,13 +5,12 @@ import type { Move } from "./core/replay";
 import type { FromRoom, RoomError, RoomView, ToRoom } from "./core/room";
 import { applyCommands, isOver, step, TICKS_PER_SECOND } from "./core/sim";
 import type { Command, Content, GameEvent, GameState, TeamMember } from "./core/types";
-import { SERVER } from "./online";
+import { Link } from "./link";
+import { openAt } from "./online";
 
 const KEY = "kubrya-defense-duel";
 /** Au-delà, la partie est finie depuis longtemps : inutile d'y revenir. */
 const FRESH = 30 * 60_000;
-const PING = 10_000;
-const SILENCE = 25_000;
 
 /** Duel en cours, gardé dans le navigateur : si le téléphone ferme le jeu, la partie se rejoue jusqu'au présent. */
 export interface Session { code: string; round: number; team: TeamMember[]; moves: Move[]; seen: number; wave: number; saved: number }
@@ -34,15 +33,7 @@ export function clearSession() {
   } catch { /* rien à effacer */ }
 }
 
-export async function openRoom(mode: DuelMode): Promise<{ code: string } | { error: RoomError }> {
-  try {
-    const response = await fetch(`${SERVER}/duel?mode=${mode}`, { method: "POST", signal: AbortSignal.timeout(15_000) });
-    const body = (await response.json()) as { code?: string; error?: RoomError };
-    return body.code ? { code: body.code } : { error: body.error ?? "reseau" };
-  } catch {
-    return { error: "reseau" };
-  }
-}
+export const openRoom = (mode: DuelMode) => openAt(`/duel?mode=${mode}`);
 
 export interface LinkEvents {
   /** Le salon a changé, ou la connexion. */
@@ -51,79 +42,37 @@ export interface LinkEvents {
   /** Refus définitif : il n'y aura pas de nouvel essai. */
   refused(error: RoomError | "ailleurs"): void;
 }
-/** Connexion à un salon. Elle se rétablit seule et ne perd aucun envoi. */
-export class DuelLink {
+/** Connexion à un salon de duel. Elle se rétablit seule et ne perd aucun envoi. */
+export class DuelLink extends Link<FromRoom, ToRoom> {
   view: RoomView | null = null;
-  online = false;
   rival: { hp: number; wave: number } | null = null;
   /** Envois adverses reçus dans cette manche. */
   seen = 0;
   /** Heure du départ, à l'horloge de cet appareil. */
   startAt = 0;
-  private socket: WebSocket | null = null;
-  private outbox: ToRoom[] = [];
-  private tries = 0;
-  private closed = false;
-  private retry = 0;
-  private heard = 0;
-  private beat = 0;
-  private wake = () => { if (!document.hidden && !this.online) this.connect(); };
 
   constructor(readonly code: string, private player: Player, private events: LinkEvents) {
+    super(`/duel/${code}`);
     const session = loadSession();
     if (session?.code === code) this.seen = session.seen;
-    document.addEventListener("visibilitychange", this.wake);
-    addEventListener("online", this.wake);
-    this.beat = window.setInterval(() => {
-      if (!this.online) return;
-      if (Date.now() - this.heard > SILENCE) this.drop();
-      else this.socket!.send("ping");
-    }, PING);
     this.connect();
   }
-
-  private connect() {
-    if (this.closed) return;
-    clearTimeout(this.retry);
-    const old = this.socket;
-    this.socket = null;
-    old?.close();
-    const socket = new WebSocket(`${SERVER.replace(/^http/, "ws")}/duel/${this.code}`);
-    this.socket = socket;
-    socket.onopen = () => {
-      this.heard = Date.now();
-      socket.send(JSON.stringify({ t: "bonjour", ...this.player, version: __VERSION__, seen: this.seen } satisfies ToRoom));
-    };
-    socket.onmessage = ({ data }) => {
-      if (this.socket !== socket) return;
-      this.heard = Date.now();
-      if (data !== "pong") this.hear(JSON.parse(data as string) as FromRoom);
-    };
-    socket.onclose = ({ reason }) => {
-      if (this.socket !== socket) return;
-      if (reason === "remplace") {
-        this.close();
-        this.events.refused("ailleurs");
-      } else this.drop();
-    };
+  protected hello(): ToRoom {
+    return { t: "bonjour", ...this.player, version: __VERSION__, seen: this.seen };
   }
-  private drop() {
-    if (this.closed) return;
-    const { socket } = this;
-    this.socket = null;
-    socket?.close();
-    const before = this.online;
-    this.online = false;
-    clearTimeout(this.retry);
-    this.retry = window.setTimeout(() => this.connect(), Math.min(5000, 500 * 2 ** this.tries++));
-    if (before) this.events.changed();
+  protected changed() {
+    this.events.changed();
   }
-
-  private hear(message: FromRoom) {
-    if (message.t === "erreur") {
-      this.close();
-      this.events.refused(message.error);
-    } else if (message.t === "etat") this.rival = { hp: message.hp, wave: message.wave };
+  protected refused(error: RoomError | "ailleurs") {
+    this.events.refused(error);
+  }
+  /** Un envoi ou une fin de partie attendent la reconnexion ; le reste sera redit. */
+  protected keeps(message: ToRoom): boolean {
+    return message.t === "envoi" || message.t === "fin";
+  }
+  protected hear(message: FromRoom) {
+    if (message.t === "erreur") this.refuse(message.error);
+    else if (message.t === "etat") this.rival = { hp: message.hp, wave: message.wave };
     else if (message.t === "envoi") {
       if (message.n <= this.seen) return;
       this.seen = message.n;
@@ -135,28 +84,9 @@ export class DuelLink {
       }
       this.view = message;
       if (message.phase === "partie") this.startAt = Date.now() - message.elapsed;
-      if (!this.online) {
-        this.online = true;
-        this.tries = 0;
-        for (const late of this.outbox.splice(0)) this.send(late);
-      }
+      this.welcome();
       this.events.changed();
     }
-  }
-
-  /** Un envoi ou une fin de partie attendent la reconnexion ; le reste sera redit. */
-  send(message: ToRoom) {
-    if (this.online && this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message));
-    else if (message.t === "envoi" || message.t === "fin") this.outbox.push(message);
-  }
-  close() {
-    this.closed = true;
-    this.online = false;
-    clearTimeout(this.retry);
-    clearInterval(this.beat);
-    document.removeEventListener("visibilitychange", this.wake);
-    removeEventListener("online", this.wake);
-    this.socket?.close();
   }
 }
 
