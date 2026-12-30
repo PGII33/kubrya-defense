@@ -6,7 +6,7 @@ Réponds en français. Lis `docs/univers.md` et `docs/regles.md` avant de touche
 ## Règles
 - Univers original : personnages, noms, cartes, sons et interface sont créés pour ce jeu.
 - `src/core/` contient les règles : fonctions pures et déterministes, sans DOM, Three.js, horloge ni `Math.random`
-  (l'aléatoire vient d'une graine), ni `**`, `Math.pow` ou fonctions du même genre, dont le résultat varie d'un navigateur à l'autre. Ce code devra tourner tel quel sur un serveur.
+  (l'aléatoire vient d'une graine), ni `**`, `Math.pow` ou fonctions du même genre, dont le résultat varie d'un navigateur à l'autre. Ce code devra tourner tel quel sur un serveur. `Math.sqrt` est permis : IEEE 754 impose un arrondi exact, donc il donne le même résultat partout.
 - `src/render/` affiche l'état du jeu et ne décide d'aucune règle.
 - Personnages, ennemis, vagues et cartes sont décrits dans `data/`, en JSON.
 - Un modèle voxel = un `InstancedMesh`. Objectif : 60 images/s sur PC, 30 sur un téléphone moyen.

@@ -60,7 +60,7 @@ function slotsOf(path: Point[], count: number, players: number): Point[] {
   const cells: { x: number; y: number; seen: number }[] = [];
   for (let x = 0; x < WIDTH; x++)
     for (let y = 0; y < HEIGHT; y++)
-      if (!road.some((p) => p.x === x && p.y === y)) cells.push({ x, y, seen: road.filter((p) => (p.x - x) ** 2 + (p.y - y) ** 2 <= 4).length });
+      if (!road.some((p) => p.x === x && p.y === y)) cells.push({ x, y, seen: road.filter((p) => (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) <= 4).length });
   cells.sort((a, b) => b.seen - a.seen || a.x - b.x || a.y - b.y);
   const kept: Point[] = [];
   for (const { x, y } of cells) {
