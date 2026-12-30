@@ -223,8 +223,10 @@ Une vague de l'Histoire rapporte 70 points au plus : à partir de Poli, il en fa
 
 - Une rareté sans personnage est retirée et les taux sont ramenés à 100 %. Le jeu affiche les taux réels.
 - 100 Prismes par tirage. Gravé garanti en 40 tirages au plus, Runique en 120 ; au moins un Poli par tirage de 10.
-- **Bannière** (`src/core/banner.ts`) : 1 gardien, 1 Runique, 1 Gravé, 2 Polis et 2 Taillés, seuls à pouvoir sortir. Elle change à chaque heure pleine et se déduit
-  de l'heure : tout le monde a la même, sans serveur. Le Gravé change toujours, et chaque personnage revient en 9 heures au plus. La place Runique alterne entre L'Aiguilleur et La Recolleuse, une heure sur deux.
+- **Bannière** (`src/core/banner.ts`) : 10 personnages, gardien compris : 1 Runique, 2 Gravés, 3 Polis et 4 Taillés, seuls à pouvoir sortir. Elle change à chaque heure pleine et se déduit
+  de l'heure : tout le monde a la même, sans serveur. Le Gravé de l'heure change toujours, et chaque personnage revient en 9 heures au plus. Une rareté trop petite montre tous ses personnages.
+- Un gardien occupe une place de sa rareté. La place Runique, unique, tourne d'heure en heure entre L'Aiguilleur, La Recolleuse et Maître Bourdon : aujourd'hui seul gardien du gacha,
+  il n'est donc dans la bannière qu'une heure sur trois.
 - Les garanties se gardent d'une bannière à l'autre : on peut attendre celui que l'on veut.
 - Aucun achat en argent réel.
 

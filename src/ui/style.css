@@ -298,7 +298,6 @@ tbody tr { border-top: 1px solid #ffffff1c; }
 .keeper small { color: var(--soft); font-size: 13px; }
 .keeper small b { display: inline; font: inherit; color: var(--gold); font-weight: 700; }
 button.keeper:hover { filter: brightness(1.1); }
-.banner .keeper { margin-top: 8px; }
 .power { margin-top: 14px; padding: 12px; border-radius: 6px; background: var(--ink); box-shadow: inset 4px 0 0 var(--gold); }
 .sheet .power h2 { margin: 0 0 4px; color: var(--gold); }
 .sheet .power p { margin: 0; font-size: 15px; }
@@ -352,14 +351,27 @@ button.keeper:hover { filter: brightness(1.1); }
 .banner small.rank { color: var(--r); font-weight: 700; }
 .timer { margin: 0; font: 17px var(--title); }
 .timer b { display: inline; font-size: 21px; font-variant-numeric: tabular-nums; }
-.star img { width: 168px; height: 168px; animation: float 3.2s ease-in-out infinite alternate; }
-.star b { font-size: 28px; }
-.star small { font-size: 15px; }
-.others { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px !important; }
-.others li { flex: 0 1 calc((100% - 12px) / 3); max-width: 130px; }
-.others button { width: 100%; }
-.others button { display: flex; flex-direction: column; align-items: center; height: 100%; min-height: 124px; padding: 4px 2px 10px; background: var(--raised); box-shadow: inset 0 -4px 0 var(--r); }
-.others img { width: 72px; height: 72px; max-width: 100%; }
+.top, .others { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px !important; }
+.banner li button { position: relative; display: flex; flex-direction: column; align-items: center; height: 100%; padding: 4px 1px 6px; overflow-wrap: anywhere; }
+.banner .top li { flex: 0 1 calc((100% - 12px) / 3); max-width: 170px; }
+.banner .top button { border: 3px solid var(--r); background: color-mix(in srgb, var(--r) 24%, #201d3c); padding-top: 14px; }
+.top img { width: 92px; height: 92px; max-width: 100%; }
+.top b { font-size: 19px !important; }
+.banner em { position: absolute; top: 2px; left: 50%; translate: -50% 0; white-space: nowrap; padding: 0 5px; border-radius: 4px; background: var(--gold); color: #35260a; font: 700 11px/1.4 system-ui, sans-serif; }
+.others li { flex: 0 1 calc((100% - 18px) / 4); max-width: 120px; }
+.banner .others button { background: #201d3cb8; box-shadow: inset 0 -4px 0 var(--r); }
+.others img { width: 60px; height: 60px; max-width: 100%; }
+/* Paysage sur téléphone : les dix cartes tiennent sans défiler, les trois mises en avant couchées. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .top, .others { margin-top: 6px !important; }
+  .banner .top li { max-width: 190px; }
+  .banner .top button { display: grid; grid-template-columns: 56px 1fr; align-content: center; column-gap: 2px; padding: 3px 2px; }
+  .top img { grid-row: span 3; align-self: center; width: 56px; height: 56px; }
+  .top b { font-size: 17px !important; }
+  .banner .top em { left: 30px; top: 0; }
+  .others li { flex-basis: calc((100% - 36px) / 7); }
+  .others img { width: 44px; height: 44px; }
+}
 .sheet input[type=range] { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--gold); touch-action: pan-y; }
 .sheet h2 output { float: right; color: var(--gold); }
 .gear { min-width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; box-shadow: none; }

@@ -484,13 +484,15 @@ export class Menu {
     const { prismes, pity, runiquePity } = this.profile;
     const banner = this.banner();
     const star = starOf(banner);
-    const others = banner.filter((t) => t !== star && !t.power).reverse();
-    const guardians = banner.filter((t) => t.power);
+    // Le Runique puis les Gravés, celui de l'heure devant, sont mis en avant.
+    const top = [...banner.filter((t) => t.rarity === "runique"), ...banner.filter((t) => t.rarity === "grave")];
+    const others = banner.filter((t) => !top.includes(t)).reverse();
     const left = (from: number, count: number) => `${from - count} tirage${from - count > 1 ? "s" : ""} au plus`;
     const state = ({ id }: TowerDef) => {
       const owned = this.profile.units[id];
       return !owned ? "À obtenir" : this.catalog.towers[id]!.power ? "Déjà à toi" : owned.evolved ? "Évolué" : `${owned.copies} / ${COPIES_TO_EVOLVE}`;
     };
+    const card = (t: TowerDef) => `<li><button class="r-${t.rarity}" data-go="unit" data-arg="${t.id}"><img src="${this.faces[t.id]}" alt="" /><b>${t.short}</b><small class="rank">${RARITY[t.rarity]}</small><small>${state(t)}</small>${t.power ? "<em>Gardien</em>" : ""}</button></li>`;
     const nb = (n: number) => n.toFixed(1).replace(".", ",");
     const rates = gachaRates(banner).map(({ rarity, rate }) => `<tr class="r-${rarity}"><th scope="row">${RARITY[rarity]}</th><td>${nb(rate)} %</td><td class="who">${
       banner.filter((t) => t.rarity === rarity).map((t) => `<img src="${this.faces[t.id]}" alt="${t.short}" />`).join("")}</td></tr>`).join("");
@@ -499,9 +501,8 @@ export class Menu {
       return `<button class="btn go" data-go="pull" data-arg="${count}" aria-disabled="${prismes < cost}">Invoquer ${count}<small>${prismes < cost ? `Il manque ${cost - prismes} Prismes` : `${cost} Prismes`}</small></button>`;
     };
     return `<section class="summon"><div class="banner r-${star.rarity}"><p class="timer">Bannière suivante dans <b>${timeLeft()}</b></p>
-      <button class="star" data-go="unit" data-arg="${star.id}"><img src="${this.faces[star.id]}" alt="" /><b>${star.name}</b><small class="rank">${RARITY[star.rarity]}</small><small>${state(star)}</small></button>
-      <ul class="others">${others.map((t) => `<li><button class="r-${t.rarity}" data-go="unit" data-arg="${t.id}"><img src="${this.faces[t.id]}" alt="" /><b>${t.short}</b><small class="rank">${RARITY[t.rarity]}</small><small>${state(t)}</small></button></li>`).join("")}</ul>
-      ${guardians.map((t) => `<button class="keeper r-${t.rarity}" data-go="unit" data-arg="${t.id}"><img src="${this.faces[t.id]}" alt="" /><span><b>${t.name}</b><small><b>Gardien</b> ${RARITY[t.rarity]}, ${state(t).toLowerCase()}</small></span></button>`).join("")}</div>
+      <ul class="top">${top.map(card).join("")}</ul>
+      <ul class="others">${others.map(card).join("")}</ul></div>
       <div class="two">${button(1)}${button(10)}</div>
       <p class="note">Seuls ces personnages peuvent sortir. Ils changent toutes les heures, pour tout le monde en même temps.<br />Gravé garanti dans ${left(PITY, pity)}, Runique dans ${left(RUNIQUE_PITY, runiquePity)}. Les compteurs de garantie se gardent d'une bannière à l'autre. Un tirage de 10 contient au moins un Poli.</p>
       <h2>Taux</h2><table class="rates"><tbody>${rates}</tbody></table>

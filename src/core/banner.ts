@@ -2,8 +2,8 @@ import { nextRandom } from "./rng";
 import { RARITIES, type Rarity } from "./rules";
 import type { Catalog, TowerDef } from "./types";
 
-/** Places d'une bannière par rareté, sans compter le gardien, qui a la sienne. Une rareté qui n'a pas assez de personnages les montre tous. */
-export const BANNER_SIZE: Record<Rarity, number> = { brut: 0, taille: 2, poli: 2, grave: 1, runique: 1, primordial: 1 };
+/** Places d'une bannière par rareté, gardien compris. Une rareté qui n'a pas assez de personnages les montre tous. */
+export const BANNER_SIZE: Record<Rarity, number> = { brut: 0, taille: 4, poli: 3, grave: 2, runique: 1, primordial: 0 };
 
 export const gachaPool = (catalog: Catalog): TowerDef[] => Object.values(catalog.towers).filter((t) => t.sources.includes("gacha"));
 
@@ -38,15 +38,18 @@ function turn(ids: string[], size: number, rank: number, hour: number): string[]
 }
 
 /**
- * Personnages à invoquer pendant une heure donnée (nombre d'heures depuis 1970), du plus courant au plus rare, puis un gardien, quelle que soit sa rareté.
+ * Personnages à invoquer pendant une heure donnée (nombre d'heures depuis 1970), du plus courant au plus rare. Le gardien prend une des places de sa rareté.
+ * Quand sa rareté n'a qu'une place (Runique), il la partage avec les autres à tour de rôle : la bannière n'a alors de gardien qu'à son tour.
  * Tout se déduit de l'heure : tous les joueurs ont la même bannière, sans serveur.
  * Chaque personnage revient au moins une fois par tour, et le Gravé change à chaque heure.
  */
 export function bannerAt(catalog: Catalog, hour: number): TowerDef[] {
   const pool = gachaPool(catalog);
   const ids = (keep: (t: TowerDef) => boolean) => pool.filter(keep).map((t) => t.id).sort();
-  return [
-    ...RARITIES.flatMap((rarity, rank) => turn(ids((t) => !t.power && t.rarity === rarity), BANNER_SIZE[rarity], rank, hour)),
-    ...turn(ids((t) => !!t.power), 1, RARITIES.length, hour),
-  ].map((id) => catalog.towers[id]!);
+  const alone = (t: TowerDef) => BANNER_SIZE[t.rarity] < 2;
+  const [guest] = turn(ids((t) => !!t.power && !alone(t)), 1, RARITIES.length, hour);
+  return RARITIES.flatMap((rarity, rank) => {
+    const kept = guest && catalog.towers[guest]!.rarity === rarity ? [guest] : [];
+    return [...turn(ids((t) => t.rarity === rarity && (!t.power || alone(t))), BANNER_SIZE[rarity] - kept.length, rank, hour), ...kept];
+  }).map((id) => catalog.towers[id]!);
 }
