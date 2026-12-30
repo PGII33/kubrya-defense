@@ -1,7 +1,6 @@
 import type { CoopLink } from "../coop";
 import { CATALOG } from "../content";
 import { COOP_MAX, COOP_MIN, GIFTS, VOTE_TIME } from "../core/coop";
-import type { Player } from "../core/player";
 import { ENDLESS_PAY, type Profile } from "../core/profile";
 import { TICKS_PER_SECOND } from "../core/sim";
 import type { TableView } from "../core/table";
@@ -10,7 +9,7 @@ import { SEAT_COLORS } from "./labels";
 import { codeHtml, escape, invite, nameHtml, seatHtml, status, TeamPicker, typedCode, whoPlays, type Faces } from "./room";
 import { openSheet } from "./sheet";
 
-export interface TableActions { create(player: Player): void; join(player: Player, code: string): void; resume(): void; close(): void }
+export interface TableActions { create(name: string): void; join(name: string, code: string): void; resume(): void; close(): void }
 /** Entrée de la coop. code : lien reçu d'un ami. waiting : partie en cours à rejoindre. */
 export function showTableDoor(profile: Profile, actions: TableActions, { code = "", problem = "", waiting = "" } = {}) {
   openSheet(`<h1 id="screen-title">${code ? "On t'attend !" : "Coop"}</h1>
@@ -22,11 +21,11 @@ export function showTableDoor(profile: Profile, actions: TableActions, { code = 
     <p class="note">${ENDLESS_PAY.wave} Prismes par vague tenue, ${ENDLESS_PAY.boss} Prismes et 1 Colle par boss, pour chaque joueur.${profile.coop ? ` Ton record : ${profile.coop} vagues.` : ""}</p>
     <button class="btn flat" data-id="close">Fermer</button>`, {
     close: actions.close, resume: actions.resume,
-    create: () => { const player = whoPlays(profile); if (player) actions.create(player); },
+    create: () => { const name = whoPlays(); if (name) actions.create(name); },
     join: () => {
-      const player = whoPlays(profile);
-      const typed = player && (code || typedCode());
-      if (player && typed) actions.join(player, typed);
+      const name = whoPlays();
+      const typed = name && (code || typedCode());
+      if (name && typed) actions.join(name, typed);
     },
   });
 }

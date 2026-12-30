@@ -1,6 +1,6 @@
-/** Une ligne du classement du jour, telle que le serveur l'envoie. */
-export interface BoardRow { rank: number; name: string; coreHp: number; ticks: number; team: string[] }
-export interface Board { day: number; total: number; rows: BoardRow[] }
-export interface Submitted { rank: number; board: Board }
-/** Raison d'un refus. version : le jeu et le serveur n'ont pas les mêmes règles. */
-export type Refusal = "pseudo" | "pseudo-pris" | "version" | "jour" | "partie" | "trop-vite" | "reseau";
+/** Une ligne d'un classement, telle que le serveur l'envoie. value : points de Noyau pour le défi, vagues tenues pour le mode infini. */
+export interface BoardRow { rank: number; name: string; value: number; ticks: number; team: string[] }
+export type BoardKind = "defi" | "infini";
+export interface Board { kind: BoardKind; total: number; rows: BoardRow[] }
+/** Place du joueur, et le classement après sa partie. */
+export interface Placed { rank: number; board: Board }

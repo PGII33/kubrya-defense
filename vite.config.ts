@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
-import { defineConfig, type Plugin } from "vite";
+import type { Plugin } from "vite";
+import { defineConfig } from "vitest/config";
 import { version } from "./package.json";
 
 /** Écrit sw.js avec la liste des fichiers du jeu. Son contenu change à chaque publication, ce qui déclenche la mise à jour. */
@@ -22,4 +23,6 @@ export default defineConfig({
   base: "./",
   define: { __VERSION__: JSON.stringify(version) },
   plugins: [serviceWorker()],
+  // Des robots jouent des parties entières : c'est long sur une machine chargée.
+  test: { testTimeout: 60_000 },
 });

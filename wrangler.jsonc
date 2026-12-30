@@ -1,21 +1,21 @@
-// Serveur du classement, sur Cloudflare Workers. Il rejoue les parties avec les règles de src/core.
+// Serveur du jeu, sur Cloudflare Workers : comptes, classements, duels et coop. Il rejoue les parties avec les règles de src/core.
 {
   "name": "kubrya-defense",
   "main": "server/worker.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "observability": { "enabled": true },
-  "durable_objects": { "bindings": [{ "name": "CLASSEMENT", "class_name": "Classement" }, { "name": "SALON", "class_name": "Salon" }, { "name": "TABLE", "class_name": "Table" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Classement"] }, { "tag": "v2", "new_sqlite_classes": ["Salon"] }, { "tag": "v3", "new_sqlite_classes": ["Table"] }],
-  // Envois de score par adresse et par minute.
-  "ratelimits": [{ "name": "FREIN", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }],
+  "durable_objects": { "bindings": [{ "name": "CLASSEMENT", "class_name": "Classement" }, { "name": "SALON", "class_name": "Salon" }, { "name": "TABLE", "class_name": "Table" }, { "name": "COMPTE", "class_name": "Compte" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Classement"] }, { "tag": "v2", "new_sqlite_classes": ["Salon"] }, { "tag": "v3", "new_sqlite_classes": ["Table"] }, { "tag": "v4", "new_sqlite_classes": ["Compte"] }],
+  // Par adresse et par minute. FREIN : comptes créés, connexions et salons. DEBIT : parties, invocations et le reste.
+  "ratelimits": [{ "name": "FREIN", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }, { "name": "DEBIT", "namespace_id": "1003", "simple": { "limit": 90, "period": 60 } }],
   // Copie d'essai, avec le jeu dedans et ses propres données : npm run essai:publier.
   "env": {
     "essai": {
       "name": "kubrya-essai",
       "assets": { "directory": "dist-essai" },
-      "durable_objects": { "bindings": [{ "name": "CLASSEMENT", "class_name": "Classement" }, { "name": "SALON", "class_name": "Salon" }, { "name": "TABLE", "class_name": "Table" }] },
-      "ratelimits": [{ "name": "FREIN", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }]
+      "durable_objects": { "bindings": [{ "name": "CLASSEMENT", "class_name": "Classement" }, { "name": "SALON", "class_name": "Salon" }, { "name": "TABLE", "class_name": "Table" }, { "name": "COMPTE", "class_name": "Compte" }] },
+      "ratelimits": [{ "name": "FREIN", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }, { "name": "DEBIT", "namespace_id": "1004", "simple": { "limit": 90, "period": 60 } }]
     }
   }
 }

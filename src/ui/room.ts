@@ -1,9 +1,9 @@
 import { CATALOG } from "../content";
-import { cleanName, NAME_MAX, type Player } from "../core/player";
+import { cleanName, NAME_MAX } from "../core/player";
 import { TEAM_SIZE, type Profile } from "../core/profile";
+import { online } from "../account";
 import { cleanCode, CODE_SIZE, type RoomError } from "../core/room";
 import type { TeamMember } from "../core/types";
-import { newKey } from "../online";
 import { powerText } from "./labels";
 
 /** Ce que partagent les salons de duel et de coop. */
@@ -16,7 +16,7 @@ export const ROOM_WHY: Record<RoomError | "ailleurs", string> = {
   parti: "Tu as quitté cette partie, avec tes gains.",
   introuvable: "Aucun salon n'a ce code. Vérifie-le, ou demande un nouveau lien : un salon oublié finit par fermer.",
   version: "Vous n'avez pas la même version du jeu. Fermez-le puis rouvrez-le tous.",
-  pseudo: `Ce pseudo ne va pas : 2 à ${NAME_MAX} lettres, chiffres, espaces ou tirets.`,
+  compte: "Cet appareil n'est plus connecté à ton compte. Reconnecte-toi depuis le menu.",
   "trop-vite": "Trop de salons d'un coup. Attends une minute.",
   reseau: "Le serveur ne répond pas. Vérifie ta connexion.",
   ailleurs: "Cette partie s'est ouverte dans un autre onglet.",
@@ -25,16 +25,18 @@ export const ROOM_WHY: Record<RoomError | "ailleurs", string> = {
 export const say = (text: string) => { const box = document.querySelector("#room-status"); if (box) box.textContent = text; };
 export const status = (text = "") => `<p class="note" id="room-status" role="status">${text}</p>`;
 
-export const nameHtml = ({ player }: Profile) => player
-  ? `<p class="note">Tu joues sous le nom de <b>${escape(player.name)}</b>.</p>`
-  : `<h2><label for="room-name">Ton pseudo</label></h2><input id="room-name" class="field" type="text" maxlength="${NAME_MAX}" autocomplete="nickname" spellcheck="false" />`;
-/** Joueur connu, ou nouveau s'il a tapé un pseudo valable. */
-export function whoPlays({ player }: Profile): Player | null {
-  if (player) return player;
+export const BAD_NAME = `Ce pseudo ne va pas : 2 à ${NAME_MAX} lettres, chiffres, espaces ou tirets.`;
+export const nameHtml = ({ player }: Profile) => online.info
+  ? `<p class="note">Tu joues sous le nom de <b>${escape(online.info.name)}</b>.</p>`
+  : `<h2><label for="room-name">Ton pseudo</label></h2><input id="room-name" class="field" type="text" maxlength="${NAME_MAX}" value="${escape(player?.name ?? "")}" autocomplete="nickname" spellcheck="false" />
+    <p class="note">Il ouvre ton compte, avec ta progression actuelle. Déjà un compte ? Connecte-toi d'abord depuis le menu.</p>`;
+/** Pseudo du compte, ou celui que le joueur vient de taper. */
+export function whoPlays(): string | null {
+  if (online.info) return online.info.name;
   const input = document.querySelector<HTMLInputElement>("#room-name")!;
   const name = cleanName(input.value);
-  if (name) return { name, key: newKey() };
-  say(ROOM_WHY.pseudo);
+  if (name) return name;
+  say(BAD_NAME);
   input.focus();
   return null;
 }

@@ -1,7 +1,9 @@
 import {
-  canEvolve, COPIES_TO_EVOLVE, DAILY_PAY, ENDLESS_PAY, evolve, EVOLVE_COLLE, gachaRates, RUNIQUE_PITY, isUnlocked, membersOf, PITY, pull, PULL_COST, TEAM_SIZE, teamOf, toggleTeam, type Gain, type Profile,
+  canEvolve, COPIES_TO_EVOLVE, DAILY_PAY, ENDLESS_PAY, EVOLVE_COLLE, gachaRates, RUNIQUE_PITY, isUnlocked, membersOf, PITY, PULL_COST, TEAM_SIZE, teamOf, toggleTeam, type Gain, type Profile,
 } from "../core/profile";
+import { online } from "../account";
 import { install, installMode } from "../app";
+import type { Refusal } from "../core/account";
 import { bannerAt, starOf } from "../core/banner";
 import { DAILY, DAILY_AFTER, dailyOf, DAY } from "../core/daily";
 import { loadCoop } from "../coop";
@@ -11,11 +13,13 @@ import { baseId, findLevel, HARD, isHard, isTrial } from "../core/levels";
 import { levelsOf, powerCost } from "../core/sim";
 import { threatsOf } from "../core/threats";
 import type { Catalog, GameState, LevelDef, PathIndex, TowerDef } from "../core/types";
-import { bonusText, FACTION, hint, powerText, RARITY, ROLE, statsOf, strongAgainst, THREAT } from "./labels";
+import { bonusText, FACTION, hint, powerText, RARITY, ROLE, statsOf, strongAgainst, THREAT, WHY } from "./labels";
 import { playEvolution, playSummon } from "./ceremony";
 import { showBackup } from "./backup";
 import { boardSlot, fillBoard } from "./board";
 import { isOnline } from "../online";
+import { showAccount, type AccountActions } from "./account";
+import { escape } from "./room";
 import { showSettings } from "./screens";
 import { closeSheet, openSheet } from "./sheet";
 
@@ -47,8 +51,12 @@ export interface MenuActions {
   coop(): void;
   /** Termine la partie à reprendre et donne ses gains. */
   cash(): void;
-  /** Remplace toute la progression. */
+  /** Remplace toute la progression, sans compte seulement. */
   replace(profile: Profile): void;
+  /** Tirages et évolutions : le serveur les fait si le joueur a un compte. La progression est déjà à jour au retour. */
+  pull(count: 1 | 10, hour: number): Promise<Gain[] | Refusal>;
+  evolve(id: string): Promise<Refusal | null>;
+  account: Omit<AccountActions, "done">;
   /** Rejoue la scène de fin. */
   ending(): void;
   /** Faux si le navigateur refuse d'enregistrer. */
@@ -98,7 +106,8 @@ export class Menu {
       else if (go === "kind") {
         this.guards = arg === "gardiens";
         this.refresh();
-      } else if (go === "settings") showSettings(closeSheet, () => this.backup());
+      } else if (go === "account") this.account();
+      else if (go === "settings") showSettings(closeSheet, online.info ? undefined : () => this.backup());
       else if (go === "backup") this.backup();
     });
     setInterval(() => {
@@ -115,6 +124,11 @@ export class Menu {
     this.pending = null;
     this.root.hidden = false;
     this.open(tab);
+  }
+  /** La progression vient de changer sur le serveur. Une fenêtre ouverte n'est pas touchée. */
+  adopt(profile: Profile) {
+    this.profile = profile;
+    if (!this.busy) this.refresh();
   }
   /** La progression a changé ailleurs, sans rien à redessiner. */
   sync(profile: Profile) {
@@ -143,6 +157,18 @@ export class Menu {
       <main tabindex="-1">${this.actions.saving() ? "" : `<div class="alert" role="alert"><p><b>Ta progression ne s'enregistre pas.</b> Ton navigateur la bloque : navigation privée ou stockage plein. Copie ton code avant de fermer.</p><button class="btn" data-go="backup">Copier mon code</button></div>`}${body}</main>`;
     this.root.querySelector("main")!.scrollTop = same ? scroll : 0;
   }
+  private account() {
+    showAccount(this.profile, { ...this.actions.account, done: () => this.refresh() });
+  }
+  /** Le compte, en haut de l'Histoire. */
+  private accountCard(): string {
+    if (!isOnline) return "";
+    const { info } = online;
+    const [title, text] = !info ? ["Crée ton compte", "Classements, coop, et ta progression sur tous tes appareils"]
+      : info.lost ? [info.name, "Reconnecte-toi pour que tes parties comptent"]
+      : [info.name, info.waiting ? `${info.waiting} partie${info.waiting > 1 ? "s" : ""} à vérifier` : info.secured ? "Progression gardée sur ton compte" : "Ajoute un mot de passe pour ne pas perdre ton compte"];
+    return `<button class="btn account${info && !info.lost ? "" : " go"}" data-go="account">${escape(title!)}<small>${text}</small></button>`;
+  }
   private backup() {
     showBackup(this.catalog, this.profile, this.actions.replace);
   }
@@ -154,13 +180,13 @@ export class Menu {
 
   // Histoire
   private story(): string {
-    return `<div class="themes">${this.dailyCard()}${this.endlessCard()}${this.coopCard()}${this.duelCard()}${this.catalog.themes.map((theme) => {
+    return `${this.accountCard()}<div class="themes">${this.dailyCard()}${this.endlessCard()}${this.coopCard()}${this.duelCard()}${this.catalog.themes.map((theme) => {
       const levels = this.catalog.levels.filter((l) => l.theme === theme.id);
       const open = isUnlocked(this.catalog, this.profile, levels[0]!.id);
       return `<section class="theme" style="--sky:linear-gradient(${theme.sky.join(",")});--ground:${theme.card ?? theme.ground[0]};--soil:${theme.soil[0]}">
         <div class="band"><h2>${theme.name}</h2><p>${open ? theme.story : "Bats le boss précédent pour y monter."}</p></div>
         <ol>${[...levels, ...this.catalog.trials.filter((l) => l.theme === theme.id)].map((level) => this.levelRow(level)).join("")}</ol></section>`;
-    }).join("")}</div>${this.endingCard()}${this.installHtml()}<p class="version"><button class="btn flat" data-go="tutorial">Revoir le tutoriel</button><br />Version ${__VERSION__}. Ta progression est gardée dans ce navigateur.</p>`;
+    }).join("")}</div>${this.endingCard()}${this.installHtml()}<p class="version"><button class="btn flat" data-go="tutorial">Revoir le tutoriel</button><br />Version ${__VERSION__}. Ta progression est gardée ${online.info ? "sur ton compte" : "dans ce navigateur"}.</p>`;
   }
   /** Une fois l'Histoire finie, sa fin se revoit quand on veut. */
   private endingCard(): string {
@@ -198,7 +224,7 @@ export class Menu {
     openSheet(`<h1 id="screen-title">Défi du jour</h1><p>Une carte et une règle nouvelles chaque jour, les mêmes pour tous tes amis. ${level.waves.length} vagues, deux boss.</p>
       <div class="power"><h2>${name}${faction ? ` : ${FACTION[faction]}` : ""}</h2><p>${faction ? `Les ${FACTION[faction]} frappent 50 % plus fort aujourd'hui.` : text}</p></div>
       <h2>Ennemis</h2><div class="team-line">${this.foes(level).map((id) => { const { model, name: foe } = this.catalog.enemies[id]!; return `<img src="${this.faces[model]}" alt="${foe}" title="${foe}" />`; }).join("")}</div>
-      ${this.threats(level)}<h2>Récompense</h2><p class="note">${won ? `Déjà gagné aujourd'hui, avec ${won.coreHp} points de Noyau. Tu peux rejouer pour faire mieux : ${level.prismes} Prismes par victoire.` : `Première victoire du jour : ${DAILY_PAY.prismes + level.prismes} Prismes et ${DAILY_PAY.colle} Colle. Autant d'essais que tu veux.`} Prochain défi dans ${dayLeft()}.</p>${boardSlot()}
+      ${this.threats(level)}<h2>Récompense</h2><p class="note">${won ? `Déjà gagné aujourd'hui, avec ${won.coreHp} points de Noyau. Tu peux rejouer pour faire mieux : ${level.prismes} Prismes par victoire.` : `Première victoire du jour : ${DAILY_PAY.prismes + level.prismes} Prismes et ${DAILY_PAY.colle} Colle. Autant d'essais que tu veux.`} Prochain défi dans ${dayLeft()}.</p>${boardSlot("defi")}
       <h2>Ton équipe</h2><div class="team-line">${membersOf(this.profile).map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
       <div class="two stick"><button class="btn" data-id="team">Changer d'équipe</button><button class="btn go" data-id="play">Jouer</button></div>
       <button class="btn flat" data-id="close">Fermer</button>`, {
@@ -206,7 +232,7 @@ export class Menu {
       team: () => this.pickTeam("Défi du jour", () => this.dailySheet()),
       close: closeSheet,
     });
-    void fillBoard(this.day, this.profile.player, this.faces);
+    void fillBoard("defi", this.day, this.faces);
   }
   private endlessCard(): string {
     const open = ENDLESS_AFTER in this.profile.cleared;
@@ -223,8 +249,9 @@ export class Menu {
       openSheet(`<h1 id="screen-title">Mode infini</h1><p>Gloutombre a gardé ta place au chaud. Il a aussi goûté la chaise.</p>
         <dl><dt>Vague</dt><dd>${saved.wave}</dd><dt>Noyau</dt><dd>${saved.coreHp}</dd><dt>Ton record</dt><dd>${endless ? `${endless} vagues` : "Aucun"}</dd></dl>
         <h2>Équipe de cette partie</h2><div class="team-line">${saved.team.map(({ id }) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
-        <div class="two"><button class="btn" data-id="cash">Arrêter là<small>Tu gardes tes gains</small></button><button class="btn go" data-id="resume">Reprendre</button></div>
+        <div class="two"><button class="btn" data-id="cash">Arrêter là<small>Tu gardes tes gains</small></button><button class="btn go" data-id="resume">Reprendre</button></div>${boardSlot("infini")}
         <button class="btn flat" data-id="close">Fermer</button>`, { resume: this.actions.resume, cash: this.actions.cash, close: closeSheet });
+      void fillBoard("infini", 0, this.faces);
       return;
     }
     openSheet(`<h1 id="screen-title">Mode infini</h1><p>Les morceaux du monde se recollent, Gloutombre aussi. Tiens le plus longtemps possible.</p>
@@ -232,12 +259,13 @@ export class Menu {
       <h2>Comment ça marche</h2><ul class="rules"><li>Toutes les ${BLOCK} vagues, un boss, puis tu choisis un thème parmi trois.</li>
         <li>Sa zone s'ajoute <b>devant l'entrée du chemin</b> : ton Noyau et tes tours ne bougent pas. La carte s'agrandit cinq fois.</li>
         <li>Chaque thème amène ses monstres et son boss.</li>
+        <li>Chaque zone a <b>un socle de gardien</b>. Tu n'en poses qu'un : choisis où, ou attends une meilleure place.</li>
         <li>Dès la vague 9, une <b>vague spéciale</b> précède chaque boss.</li>
         <li>Chaque boss vaincu laisse une <b>relique</b>, à choisir parmi trois : un bonus gardé jusqu'à la fin de la partie.</li></ul>
       <h2>Récompenses</h2><ul class="rules"><li>${ENDLESS_PAY.wave} Prismes par vague tenue, ${ENDLESS_PAY.boss} Prismes et 1 Colle par boss.</li>
         <li>Un monstre capturé toutes les ${ENDLESS_PAY.step} vagues, parmi les thèmes traversés.</li>
         <li><b>Paliers</b> aux vagues 10, 20, 30… : le boss vient avec ses élites. La première fois que tu en bats un : ${ENDLESS_PAY.stepPrismes} Prismes et ${ENDLESS_PAY.stepColle} Colle de plus.</li>
-        <li>Tu gardes tout, même si le Noyau tombe.</li></ul>
+        <li>Tu gardes tout, même si le Noyau tombe.</li></ul>${boardSlot("infini")}
       <h2>Ton équipe</h2><div class="team-line">${membersOf(this.profile).map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
       <div class="two stick"><button class="btn" data-id="team">Changer d'équipe</button><button class="btn go" data-id="play">Jouer</button></div>
       <button class="btn flat" data-id="close">Fermer</button>`, {
@@ -245,6 +273,7 @@ export class Menu {
       team: () => this.pickTeam("Mode infini", () => this.endlessSheet()),
       close: closeSheet,
     });
+    void fillBoard("infini", 0, this.faces);
   }
   /** Va changer d'équipe, avec un bouton pour revenir à la fiche. */
   private pickTeam(label: string, open: () => void) {
@@ -396,14 +425,23 @@ export class Menu {
       team: () => { this.update(toggleTeam(this.catalog, this.profile, unit.id)); this.unitSheet(unit, path); },
       evolve: async () => {
         if (this.busy) return;
-        this.update(evolve(this.catalog, this.profile, unit.id));
         this.busy = true;
+        const refused = await this.actions.evolve(unit.id);
+        if (refused) return this.fail(refused);
+        this.refresh();
         await playEvolution(this.faces[unit.id]!, this.faces[`${unit.id}-2`]!, unit.paths[1]!.name, COPIES_TO_EVOLVE);
         this.busy = false;
         openSheet(`<div class="cast reveal r-${unit.rarity}"><img src="${this.faces[`${unit.id}-2`]}" alt="" /></div><h1 id="screen-title">${unit.name} a évolué !</h1>
           <p>Au niveau 3, tu pourras maintenant choisir « ${unit.paths[1]!.name} » : ${unit.paths[1]!.summary}</p><button class="btn go" data-id="close">Superbe</button>`, { close: () => this.unitSheet(unit, 1) });
       },
     }, true);
+  }
+
+  /** Le serveur n'a pas fait ce qu'on lui demandait. */
+  private fail(refused: Refusal) {
+    this.busy = false;
+    this.refresh();
+    openSheet(`<h1 id="screen-title">Pas cette fois</h1><p>${WHY[refused]}</p><button class="btn go" data-id="close">Fermer</button>`, { close: closeSheet });
   }
 
   // Invocation
@@ -445,20 +483,21 @@ export class Menu {
       this.open("invocation");
       return;
     }
-    const result = pull(this.catalog, this.profile, count, this.banner());
-    if (!result) return;
-    // Enregistré avant l'animation : la passer ou fermer l'onglet ne change rien.
-    this.update(result.profile);
+    if (this.profile.prismes < count * PULL_COST) return;
     this.busy = true;
-    await playSummon(result.gains.map(({ id }) => ({ face: this.faces[id]!, name: this.catalog.towers[id]!.name, rarity: this.catalog.towers[id]!.rarity })));
+    // Enregistré avant l'animation : la passer ou fermer l'onglet ne change rien.
+    const gains = await this.actions.pull(count, this.hour);
+    if (typeof gains === "string") return this.fail(gains);
+    this.refresh();
+    await playSummon(gains.map(({ id }) => ({ face: this.faces[id]!, name: this.catalog.towers[id]!.name, rarity: this.catalog.towers[id]!.rarity })));
     this.busy = false;
     const card = (gain: Gain, i: number) => {
       const unit = this.catalog.towers[gain.id]!;
       return `<li class="r-${unit.rarity}" style="--i:${i}"><img src="${this.faces[unit.id]}" alt="" /><b>${unit.short}</b><small>${RARITY[unit.rarity]}</small><em>${gain.isNew ? "Nouveau" : gain.refund ? `+${gain.refund} Prismes` : "+1 exemplaire"}</em></li>`;
     };
     const again = this.profile.prismes >= count * PULL_COST;
-    openSheet(`<h1 id="screen-title">${result.gains.some((g) => g.isNew) ? "Quelqu'un se réveille !" : "Des visages connus"}</h1>
-      <ul class="pulls${count === 1 ? " one" : ""}">${result.gains.map(card).join("")}</ul>
+    openSheet(`<h1 id="screen-title">${gains.some((g) => g.isNew) ? "Quelqu'un se réveille !" : "Des visages connus"}</h1>
+      <ul class="pulls${count === 1 ? " one" : ""}">${gains.map(card).join("")}</ul>
       <div class="two"><button class="btn" data-id="again" aria-disabled="${!again}">Encore ${count}</button><button class="btn go" data-id="close">Continuer</button></div>`, { close: closeSheet, again: () => this.pull(count) }, true);
   }
 }

@@ -2,6 +2,7 @@ import { CATALOG } from "./content";
 import type { CoopGame } from "./core/coop";
 import { Follower } from "./core/follow";
 import type { Player } from "./core/player";
+import type { EndlessReward } from "./core/profile";
 import type { RoomError } from "./core/room";
 import { isOver, TICKS_PER_SECOND } from "./core/sim";
 import { ticksAt, type Clock, type FromTable, type TableView, type ToTable } from "./core/table";
@@ -14,7 +15,7 @@ const KEY = "kubrya-defense-coop";
 const FRESH = 24 * 3_600_000;
 /** Retard voulu sur l'horloge du serveur : les commandes des autres ont le temps d'arriver. */
 const DELAY = 0.15 * TICKS_PER_SECOND;
-/** Attente avant de déposer l'état d'une vague : toutes ses commandes sont alors connues. */
+/** Attente avant de signaler une vague au serveur : toutes ses commandes sont alors connues, et nos images gardées en mémoire. */
 const SETTLE = 2000;
 
 /** Partie à rejoindre si le jeu se ferme. Ses gains ne se touchent qu'une fois. */
@@ -42,6 +43,8 @@ export const openTable = () => openAt("/coop");
 export interface TableEvents {
   /** La table a changé, ou la connexion. */
   changed(): void;
+  /** Le serveur a versé notre part. */
+  paid(reward: EndlessReward): void;
   refused(error: RoomError | "ailleurs"): void;
 }
 /** Connexion à une table de coop, et partie commune. */
@@ -50,7 +53,7 @@ export class CoopLink extends Link<FromTable, ToTable> {
   run: Follower | null = null;
   private clock: Clock = { base: 0, since: 0, rate: 0 };
   private asked = 0;
-  /** Vague dont l'état est à déposer. */
+  /** Vague à signaler au serveur. */
   private due: { tick: number; at: number } | null = null;
   private told = false;
   private drawn = 0;
@@ -60,7 +63,7 @@ export class CoopLink extends Link<FromTable, ToTable> {
     this.connect();
   }
   protected hello(): ToTable {
-    return { t: "bonjour", ...this.player, version: __VERSION__ };
+    return { t: "bonjour", key: this.player.key, version: __VERSION__ };
   }
   protected changed() {
     this.events.changed();
@@ -96,7 +99,9 @@ export class CoopLink extends Link<FromTable, ToTable> {
       // En pause, chaque commande fait avancer l'horloge d'un pas.
       if (!this.clock.rate) this.clock.base = Math.max(this.clock.base, message.order.at + 1);
       this.run?.receive(message.order);
-    } else if (message.t === "suite") {
+    } else if (message.t === "gains") this.events.paid(message.reward);
+    else if (message.t === "suite") {
+      this.told = false;
       if (this.run && !this.run.resume(message.tick, message.n, message.state, message.orders, message.force) && !message.force) this.ask();
     } else if (this.run && !this.run.check(message.tick, message.print)) this.ask();
   }
@@ -123,9 +128,8 @@ export class CoopLink extends Link<FromTable, ToTable> {
     const { state } = run.game;
     if (state.wave !== wave) this.due = { tick: state.tick, at: Date.now() + SETTLE + this.view!.you * 1500 };
     if (this.due && Date.now() >= this.due.at) {
-      const report = run.report(this.due.tick);
+      this.send({ t: "point", tick: this.due.tick });
       this.due = null;
-      if (report) this.send({ t: "point", ...report });
     }
     if (isOver(state)) {
       if (!this.told && this.view?.phase === "partie") this.send({ t: "fin", tick: state.tick });

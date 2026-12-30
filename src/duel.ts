@@ -39,6 +39,8 @@ export interface LinkEvents {
   /** Le salon a changé, ou la connexion. */
   changed(): void;
   received(pack: string, at: number): void;
+  /** Le serveur a versé notre paie. */
+  paid(prismes: number, wave: number): void;
   /** Refus définitif : il n'y aura pas de nouvel essai. */
   refused(error: RoomError | "ailleurs"): void;
 }
@@ -58,7 +60,7 @@ export class DuelLink extends Link<FromRoom, ToRoom> {
     this.connect();
   }
   protected hello(): ToRoom {
-    return { t: "bonjour", ...this.player, version: __VERSION__, seen: this.seen };
+    return { t: "bonjour", key: this.player.key, version: __VERSION__, seen: this.seen };
   }
   protected changed() {
     this.events.changed();
@@ -72,6 +74,7 @@ export class DuelLink extends Link<FromRoom, ToRoom> {
   }
   protected hear(message: FromRoom) {
     if (message.t === "erreur") this.refuse(message.error);
+    else if (message.t === "gains") this.events.paid(message.prismes, message.wave);
     else if (message.t === "etat") this.rival = { hp: message.hp, wave: message.wave };
     else if (message.t === "envoi") {
       if (message.n <= this.seen) return;

@@ -14,6 +14,8 @@ export interface DuelSetup { seed: number; mode: DuelMode }
 /** Secondes entre deux vagues, et avant la première. L'horloge est la même pour les deux joueurs. */
 export const DUEL_EVERY = 24;
 export const DUEL_FIRST = 25;
+/** Vague en cours après ce temps de jeu, en secondes. */
+export const duelWave = (seconds: number): number => (seconds < DUEL_FIRST ? 0 : 1 + Math.floor((seconds - DUEL_FIRST) / DUEL_EVERY));
 /** Un envoi arrive chez l'autre après ce délai, qui couvre celui du réseau. */
 export const TRAVEL = 3 * TICKS_PER_SECOND;
 const LOAN = 10;

@@ -1,4 +1,4 @@
-import { earlyBonus, upgradeCost } from "../core/sim";
+import { earlyBonus, isPedestal, upgradeCost } from "../core/sim";
 import { LESSONS, type Lesson, type Profile } from "../core/profile";
 import type { Content, GameState } from "../core/types";
 
@@ -25,9 +25,10 @@ const openTab = (tab: string, text: string): Step => ({ text: () => text, target
 
 /** Première dalle libre dans l'ordre conseillé pour le niveau 1-1. */
 const freeSlot = ({ state, content }: Game) =>
-  [3, 5, 4, ...content.map.slots.keys()].find((slot) => slot !== content.map.pedestal && !state.towers.some((t) => t.slot === slot)) ?? 0;
+  [3, 5, 4, ...content.map.slots.keys()].find((slot) => !isPedestal(content.map, slot) && !state.towers.some((t) => t.slot === slot)) ?? 0;
 const cheapest = ({ state, content }: Game) => Math.min(...state.team.map((m) => content.towers[m.id]!.base[0]!.cost));
-const hasGuardian = ({ state, content }: Game) => state.towers.some((t) => t.slot === content.map.pedestal);
+const hasGuardian = ({ state, content }: Game) => state.towers.some((t) => isPedestal(content.map, t.slot));
+const onSocle = ({ selected, content }: Game) => selected !== null && isPedestal(content.map, selected);
 const selectedTower = ({ state, selected }: Game) => state.towers.find((t) => t.slot === selected);
 const upgradable = ({ state, content }: Game) => state.towers.find((t) => t.level === 0 && (upgradeCost(content, t) ?? Infinity) <= state.gravats);
 const place = (first: string) => (game: Game): [string, Target] => {
@@ -86,8 +87,8 @@ const STEPS: Record<Lesson, Step[]> = {
     read("Il a sa propre place, en plus des cinq autres. Un seul gardien par partie. Les autres sont rangés à part, dans la liste « Gardiens ».", "#menu .keeper"),
   ],
   socle: [
-    { text: ({ game }) => (game!.selected === game!.content.map.pedestal ? "Touche sa carte pour le poser. C'est pour toute la partie : il ne se revend pas." : "Ce socle doré est réservé à ton gardien. Tu as assez de Gravats : touche-le."),
-      target: ({ game }) => (game!.selected === game!.content.map.pedestal ? "#panel .guardian" : game!.content.map.pedestal),
+    { text: ({ game }) => (onSocle(game!) ? "Touche sa carte pour le poser. C'est pour toute la partie : il ne se revend pas." : "Ce socle doré est réservé à ton gardien. Tu as assez de Gravats : touche-le."),
+      target: ({ game }) => (onSocle(game!) ? "#panel .guardian" : game!.content.map.pedestal),
       when: ({ game }) => !!game && (hasGuardian(game) || game.state.team.some(({ id }) => game.content.towers[id]!.power && game.content.towers[id]!.base[0]!.cost <= game.state.gravats)),
       done: ({ game }) => hasGuardian(game!) },
     read("Chaque ennemi vaincu charge son pouvoir. Quand la jauge est pleine, c'est toi qui choisis le bon moment.", "#power"),

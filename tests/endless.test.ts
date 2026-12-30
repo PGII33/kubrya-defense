@@ -33,6 +33,8 @@ describe("mode infini", () => {
         for (const [x, y] of map.slots) expect(cells.has(`${x},${y}`)).toBe(false);
         expect(new Set(map.slots.map(String)).size).toBe(map.slots.length);
         expect(waves).toHaveLength(count * BLOCK);
+        expect(map.pedestals).toHaveLength(Math.min(count, MAX_ZONES));
+        expect(map.pedestal).toBe(map.pedestals![0]);
         const core = map.path.at(-1)!;
         const fromCore = map.slots.map(([x, y]) => `${x - core[0]},${y - core[1]}`);
         if (before) {

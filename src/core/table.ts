@@ -1,21 +1,23 @@
 import type { Order } from "./coop";
+import type { EndlessReward } from "./profile";
 import type { RoomError } from "./room";
 import { TICKS_PER_SECOND } from "./sim";
 import type { Command, TeamMember } from "./types";
 
 /**
  * Messages d'une table de coop, entre le jeu et le serveur. Tous les navigateurs simulent la même partie : le serveur date
- * chaque commande et la renvoie à tous. À chaque vague, l'un d'eux dépose l'état de la partie, d'où l'on repart après une coupure.
+ * chaque commande et la renvoie à tous. À chaque vague, il rejoue la partie jusque-là : c'est son état qui fait foi, pour repartir
+ * après une coupure comme pour payer les joueurs.
  */
 export type ToTable =
-  | { t: "bonjour"; name: string; key: string; version: string }
+  | { t: "bonjour"; key: string; version: string }
   | { t: "pret"; team: TeamMember[] | null }
   | { t: "depart" }
   | { t: "commande"; command: Command }
   /** Vitesse du jeu pour toute la table ; 0 : pause. */
   | { t: "rythme"; rate: number }
-  /** État au pas tick. n : numéro de la dernière commande qu'il contient. */
-  | { t: "point"; tick: number; n: number; state: string }
+  /** Une vague vient de partir : le serveur peut rejouer jusqu'à ce pas. */
+  | { t: "point"; tick: number }
   /** Notre partie ne correspond plus à celle des autres : il nous faut leur état. */
   | { t: "refaire" }
   | { t: "fin"; tick: number }
@@ -35,8 +37,10 @@ export type FromTable =
   | { t: "coup"; order: Order }
   /** De quoi rejoindre la partie : un état (null : le tout début) et les commandes qui suivent. */
   | { t: "suite"; tick: number; n: number; state: string | null; orders: Order[]; force: boolean }
-  /** Empreinte de l'état déposé, à comparer au nôtre. */
+  /** Empreinte de l'état du serveur, à comparer au nôtre. */
   | { t: "point"; tick: number; print: number }
+  /** Notre part, déjà sur notre compte. */
+  | { t: "gains"; reward: EndlessReward }
   | { t: "erreur"; error: RoomError };
 
 export const RATES = [1, 2, 3] as const;

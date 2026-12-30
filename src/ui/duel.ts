@@ -1,6 +1,5 @@
 import { DUEL_PAY, loanOf, type DuelMode } from "../core/duel";
 import { CATALOG } from "../content";
-import type { Player } from "../core/player";
 import type { Profile } from "../core/profile";
 import type { RoomView } from "../core/room";
 import type { TeamMember } from "../core/types";
@@ -8,7 +7,7 @@ import type { DuelLink } from "../duel";
 import { codeHtml, escape, invite, nameHtml, seatHtml, status, TeamPicker, typedCode, whoPlays, type Faces } from "./room";
 import { openSheet } from "./sheet";
 
-export interface DoorActions { create(player: Player, mode: DuelMode): void; join(player: Player, code: string): void; close(): void }
+export interface DoorActions { create(name: string, mode: DuelMode): void; join(name: string, code: string): void; close(): void }
 /** Entrée des duels : créer un salon, ou en rejoindre un. code : lien reçu d'un ami. */
 export function showDoor(profile: Profile, actions: DoorActions, { code = "", problem = "", mode = "prete" as DuelMode } = {}) {
   const invited = !!code;
@@ -25,11 +24,11 @@ export function showDoor(profile: Profile, actions: DoorActions, { code = "", pr
     close: actions.close,
     prete: () => showDoor(profile, actions, { problem: "", mode: "prete" }),
     perso: () => showDoor(profile, actions, { problem: "", mode: "perso" }),
-    create: () => { const player = whoPlays(profile); if (player) actions.create(player, mode); },
+    create: () => { const name = whoPlays(); if (name) actions.create(name, mode); },
     join: () => {
-      const player = whoPlays(profile);
-      const typed = player && (invited ? code : typedCode());
-      if (player && typed) actions.join(player, typed);
+      const name = whoPlays();
+      const typed = name && (invited ? code : typedCode());
+      if (name && typed) actions.join(name, typed);
     },
   });
 }
@@ -71,8 +70,8 @@ export class Lobby {
   }
 }
 
-/** Bilan. prismes vaut null si le duel était trop court pour payer. */
-export function showDuelEnd(view: RoomView, wave: number, prismes: number, duels: Profile["duels"], actions: { again: () => void; menu: () => void }) {
+/** Bilan. paid : la paie du serveur, null tant qu'elle n'est pas arrivée. */
+export function showDuelEnd(view: RoomView, paid: { prismes: number; wave: number } | null, duels: Profile["duels"], actions: { again: () => void; menu: () => void }) {
   const rival = escape(view.seats[1 - view.you]?.name ?? "Ton adversaire");
   const draw = view.winner === -1;
   const won = view.winner === view.you;
@@ -83,8 +82,8 @@ export function showDuelEnd(view: RoomView, wave: number, prismes: number, duels
   const wanted = view.again[1 - view.you];
   const here = view.seats[1 - view.you]?.online;
   openSheet(`<h1 id="screen-title">${draw ? "Égalité !" : won ? "Duel gagné !" : "Duel perdu"}</h1><p>${text}</p>
-    <div class="gains"><span class="gem">+${prismes} Prismes</span></div>${prismes ? "" : `<p class="note">Il faut atteindre la vague ${DUEL_PAY.from} pour gagner des Prismes.</p>`}
-    <dl><dt>Ta dernière vague</dt><dd>${wave}</dd><dt>Tes duels</dt><dd>${duels.won} gagné${duels.won > 1 ? "s" : ""}, ${duels.lost} perdu${duels.lost > 1 ? "s" : ""}</dd></dl>
+    ${paid ? `<div class="gains"><span class="gem">+${paid.prismes} Prismes</span></div>` : `<p class="note" role="status">Le serveur compte tes gains…</p>`}${paid && !paid.prismes ? `<p class="note">Il faut atteindre la vague ${DUEL_PAY.from} pour gagner des Prismes.</p>` : ""}
+    <dl><dt>Ta dernière vague</dt><dd>${paid?.wave ?? "–"}</dd><dt>Tes duels</dt><dd>${duels.won} gagné${duels.won > 1 ? "s" : ""}, ${duels.lost} perdu${duels.lost > 1 ? "s" : ""}</dd></dl>
     <p class="note" role="status">${!here ? `${rival} est parti.` : wanted ? `${rival} veut sa revanche !` : asked ? `On attend la réponse de ${rival}…` : ""}</p>
     <button class="btn go" data-id="again" aria-disabled="${asked || !here}">Revanche</button><button class="btn" data-id="menu">Retour au menu</button>`, actions);
 }

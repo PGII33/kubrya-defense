@@ -1,18 +1,34 @@
-import { dailyContent, dailyOf } from "./daily";
+import { DAILY, dailyContent, dailyOf } from "./daily";
+import { chooseRelic, chooseTheme, createEndless, ENDLESS, endlessContent } from "./endless";
+import { withFactions } from "./factions";
+import { findLevel } from "./levels";
 import { TEAM_SIZE } from "./profile";
 import { applyCommands, createGame, isOver, step, TICKS_PER_SECOND } from "./sim";
-import type { Catalog, Command, TeamMember } from "./types";
+import { withSpecials } from "./specials";
+import type { Catalog, Command, Content, GameState, TeamMember } from "./types";
 
 /** Une commande, et le pas de simulation où le joueur l'a donnée. */
 export interface Move { at: number; command: Command }
-/** Tout ce qu'il faut pour rejouer un défi à l'identique : le reste se déduit du jour. */
-export interface Attempt { day: number; auto: boolean; team: TeamMember[]; moves: Move[] }
-/** ticks : durée depuis la première vague. Se préparer avant ne coûte rien. */
-export interface Score { coreHp: number; ticks: number }
+/**
+ * Tout ce qu'il faut pour rejouer une partie à l'identique. game : numéro du niveau, « infini » ou « defi ».
+ * seed : graine de la partie, qui sert aussi à ne la payer qu'une fois. Le hasard d'un défi vient de son jour, 0 ailleurs.
+ * end : dernier pas joué. version : celle du jeu, car les règles changent de l'une à l'autre.
+ */
+export interface Attempt { version: string; game: string; seed: number; day: number; auto: boolean; team: TeamMember[]; moves: Move[]; end: number }
+/** Une partie rejouée jusqu'ici. next : première commande à venir. start : pas où la première vague est partie ; se préparer avant ne coûte rien. */
+export interface Point { state: GameState; next: number; start: number }
 
-export const MAX_MOVES = 4000;
-/** Une partie dure une dizaine de minutes ; au-delà d'une heure de jeu, elle n'est pas classée. */
-const MAX_TICKS = 60 * 60 * TICKS_PER_SECOND;
+export const MAX_MOVES = 10_000;
+/** Vitesse la plus rapide du jeu, en solo. */
+export const MAX_SPEED = 4;
+/** Au-delà de six heures de jeu, on ne rejoue plus rien. */
+const MAX_TICKS = 6 * 60 * 60 * TICKS_PER_SECOND;
+
+/** Contenu d'un niveau, bonus de faction de l'équipe compris. */
+export function levelContent(catalog: Catalog, id: string, team: TeamMember[]): Content {
+  const { waves, map } = findLevel(catalog, id)!;
+  return withSpecials(catalog, withFactions({ towers: catalog.towers, enemies: catalog.enemies, waves, map }, team));
+}
 
 export const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 
@@ -20,7 +36,7 @@ export function parseCommand(catalog: Catalog, raw: unknown): Command | null {
   if (typeof raw !== "object" || !raw) return null;
   const c = raw as Record<string, unknown>;
   switch (c.type) {
-    case "lancerVague": case "pouvoir": return { type: c.type };
+    case "lancerVague": case "pouvoir": case "reprise": return { type: c.type };
     case "auto": return typeof c.on === "boolean" ? { type: "auto", on: c.on } : null;
     case "poser": return isCount(c.slot) && typeof c.tower === "string" && Object.hasOwn(catalog.towers, c.tower) ? { type: "poser", slot: c.slot, tower: c.tower } : null;
     case "donner": return isCount(c.to) && isCount(c.amount) && c.amount > 0 ? { type: "donner", to: c.to, amount: c.amount } : null;
@@ -48,40 +64,56 @@ export function parseTeam(catalog: Catalog, raw: unknown): TeamMember[] | null {
   return guards > 1 || team.length === guards || team.length - guards > TEAM_SIZE ? null : team;
 }
 
-/** Relit une partie envoyée par un joueur, sans lui faire confiance. Renvoie null si elle est impossible. */
-export function parseAttempt(catalog: Catalog, raw: unknown): Attempt | null {
-  if (typeof raw !== "object" || !raw) return null;
-  const { day, auto, team: members, moves: list } = raw as Record<string, unknown>;
-  if (!isCount(day) || typeof auto !== "boolean" || !Array.isArray(list) || list.length > MAX_MOVES) return null;
-  const team = parseTeam(catalog, members);
-  if (!team) return null;
+/** Relit les commandes d'une partie, dans l'ordre. Renvoie null si l'une d'elles est impossible. */
+export function parseMoves(catalog: Catalog, raw: unknown): Move[] | null {
+  if (!Array.isArray(raw) || raw.length > MAX_MOVES) return null;
   const moves: Move[] = [];
   let last = 0;
-  for (const item of list) {
+  for (const item of raw) {
     const command = parseCommand(catalog, item?.command);
     if (!command || !isCount(item.at) || item.at < last) return null;
     last = item.at;
     moves.push({ at: item.at, command });
   }
-  return { day, auto, team, moves };
+  return moves;
 }
 
-/** Rejoue la partie. Renvoie son score, ou null si elle ne se termine pas par une victoire. */
-export function replayDaily(catalog: Catalog, { day, auto, team, moves }: Attempt): Score | null {
-  const content = dailyContent(catalog, dailyOf(catalog, day), team);
-  let state = createGame(content, team, day, auto);
-  let next = 0;
-  let start = 0;
+/** Relit une partie envoyée par un joueur, sans lui faire confiance. Renvoie null si elle est impossible. */
+export function parseAttempt(catalog: Catalog, raw: unknown): Attempt | null {
+  if (typeof raw !== "object" || !raw) return null;
+  const { version, game, seed, day, auto, team: members, moves: list, end } = raw as Record<string, unknown>;
+  if (typeof version !== "string" || typeof game !== "string" || !isCount(seed) || !isCount(end) || !isCount(day) || typeof auto !== "boolean") return null;
+  if (game !== ENDLESS && game !== DAILY && !findLevel(catalog, game)) return null;
+  const team = parseTeam(catalog, members);
+  const moves = parseMoves(catalog, list);
+  return team && moves && { version, game, seed, day, auto, team, moves, end };
+}
+
+function open(catalog: Catalog, { game, seed, day, auto, team }: Attempt): { content: Content; state: GameState } {
+  if (game === ENDLESS) return createEndless(catalog, team, seed, auto);
+  const content = game === DAILY ? dailyContent(catalog, dailyOf(catalog, day), team) : levelContent(catalog, game, team);
+  return { content, state: createGame(content, team, game === DAILY ? day : seed, auto) };
+}
+
+/** Rejoue la partie jusqu'à son dernier pas. from : point de passage d'une partie infinie, d'où repartir. */
+export function replay(catalog: Catalog, attempt: Attempt, from: Point | null = null): Point {
+  const { moves, end } = attempt;
+  let { content, state } = from ? { content: endlessContent(catalog, from.state.team, from.state.run!), state: from.state } : open(catalog, attempt);
+  let { next, start } = from ?? { next: 0, start: 0 };
   while (!isOver(state) && state.tick < MAX_TICKS) {
-    const commands: Command[] = [];
-    while (next < moves.length && moves[next]!.at === state.tick) commands.push(moves[next++]!.command);
-    if (commands.length) state = applyCommands(content, state, commands);
+    while (next < moves.length && moves[next]!.at === state.tick) {
+      const { command } = moves[next++]!;
+      if (command.type === "voter") ({ content, state } = chooseRelic(catalog, state, command.id) ?? chooseTheme(catalog, state, command.id) ?? { content, state });
+      else state = applyCommands(content, state, [command]);
+    }
     if (state.wave === 0) {
       // Sans première vague, il ne se passera plus rien.
-      if (next === moves.length) return null;
+      if (next === moves.length) break;
       start = state.tick + 1;
     }
+    // Pendant un choix, le temps est arrêté : sans autre commande, la partie en reste là.
+    if (state.tick >= end || state.phase === "choix") break;
     state = step(content, state);
   }
-  return state.phase === "victoire" ? { coreHp: state.coreHp, ticks: state.tick - start } : null;
+  return { state, next, start };
 }

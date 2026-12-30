@@ -1,4 +1,4 @@
-import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, canSend, earlyBonus, guardianOf, isDrowned, isGuardian, isOver, levelOf, levelsOf, linkedTo, modelsOf, nextIsFree, powerCost, priceOf, sellValue, defOf, isPedestal, manages, pedestalOf, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
+import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, canSend, earlyBonus, guardianOf, isDrowned, isGuardian, isOver, levelOf, levelsOf, linkedTo, modelsOf, nextIsFree, powerCost, priceOf, sellValue, defOf, isPedestal, manages, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
 import { CATALOG } from "../content";
 import { floodOf, turnsAt, wayOf } from "../core/route";
 import { waveIncome } from "../core/rules";
@@ -300,11 +300,12 @@ export class Hud {
   private slotHtml(slot: number): string {
     const { towers, map } = this.content;
     const onPedestal = isPedestal(map, slot);
-    if (onPedestal && slot !== pedestalOf(this.content, this.state)) return `<h2>Le socle de ${escape(this.names[map.pedestals!.indexOf(slot)] ?? "")}</h2><p>Il attend son gardien. Le tien a son propre socle.</p>`;
+
     const team = this.state.team.filter(({ id }) => isGuardian(towers[id]!) === onPedestal);
     if (onPedestal) {
       const def = team[0] && towers[team[0].id]!;
       if (!def) return `<h2>Le socle du gardien</h2><p>Il attend un gardien : une tour unique, avec un pouvoir qui touche toute la carte. Le premier rejoint ton équipe quand tu gagnes le niveau 2-4.</p>`;
+      if (guardianOf(this.content, this.state)) return `<h2>Un socle libre</h2><p>${this.state.coop ? "Ton gardien est déjà posé. Celui-ci attend celui d'un ami." : "Ton gardien est déjà posé, et il n'y en a qu'un par partie."}</p>`;
       return `<button class="card guardian r-${def.rarity}" data-do="place" data-slot="${slot}" data-tower="${def.id}"><img src="${this.faces[def.id]}" alt="" /><b>${def.name}</b><span>${def.power!.name} : ${powerText(def)}</span><em class="price">${this.price(def.base[0]!.cost)}</em></button>`;
     }
     const juice = this.juice(slot);

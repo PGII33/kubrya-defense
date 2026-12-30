@@ -1,13 +1,23 @@
-import { endlessContent } from "./endless";
+import { endlessContent, slotSince } from "./endless";
+import { parseMoves, type Move } from "./replay";
 import { createGame, isOver } from "./sim";
 import type { Ally, Catalog, Cloud, Content, Enemy, GameState, RelicId, Swarm, TeamMember, Tide, Tower } from "./types";
 
-const VERSION = 1;
+/** 2 : un socle par zone (1.0.0), ce qui a changé le numéro des dalles. */
+const VERSION = 2;
+
+/** Journal d'une partie, pour que le serveur la rejoue. version : celle du jeu où elle a commencé. owner : pseudo du compte, null sans compte. */
+export interface Journal { version: string; auto: boolean; moves: Move[]; owner: string | null }
 
 /** Une partie infinie à reprendre plus tard, ou null s'il n'y a encore rien à garder. Les tirs en vol sont abandonnés. */
-export function serializeRun(state: GameState): string | null {
+export function serializeRun(state: GameState, log: Journal | null = null): string | null {
   if (!state.run || state.wave === 0 || isOver(state)) return null;
-  return JSON.stringify({ version: VERSION, state: { ...state, projectiles: [], events: [] } });
+  return JSON.stringify({ version: VERSION, state: { ...state, projectiles: [], events: [] }, log });
+}
+function parseLog(catalog: Catalog, raw: unknown): Journal | null {
+  if (!isObject(raw) || typeof raw.version !== "string") return null;
+  const moves = parseMoves(catalog, raw.moves);
+  return moves && { version: raw.version, auto: raw.auto === true, moves, owner: typeof raw.owner === "string" ? raw.owner : null };
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -33,11 +43,11 @@ const SWARM: Swarm = { id: 0, from: "", x: 0, y: 0, prey: 0, damage: 0, nature: 
 const SPAWN = { at: 0, enemy: "", hp: 1 };
 
 /** Relit une partie infinie sans faire confiance à son contenu. Renvoie null si elle ne peut pas reprendre. */
-export function parseRun(catalog: Catalog, text: string | null): { content: Content; state: GameState } | null {
+export function parseRun(catalog: Catalog, text: string | null): { content: Content; state: GameState; log: Journal | null } | null {
   if (!text) return null;
   try {
     const saved: unknown = JSON.parse(text);
-    if (!isObject(saved) || saved.version !== VERSION || !isObject(saved.state)) return null;
+    if (!isObject(saved) || (saved.version !== VERSION && saved.version !== 1) || !isObject(saved.state)) return null;
     const raw = saved.state;
     const { run } = raw;
     if (!isObject(run) || !Number.isFinite(run.seed) || !Array.isArray(run.themes) || !run.themes.length || !Array.isArray(run.relics)) return null;
@@ -51,7 +61,7 @@ export function parseRun(catalog: Catalog, text: string | null): { content: Cont
     const base = createGame(content, team, 0);
     const state: GameState = {
       ...fill(base, raw), run: kept, coop: null, duel: null, team, projectiles: [], events: [],
-      towers: list(raw.towers).map((t) => fill(TOWER, t)),
+      towers: list(raw.towers).map((t) => fill(TOWER, t)).map((t) => (saved.version === 1 ? { ...t, slot: slotSince(t.slot) } : t)),
       enemies: list(raw.enemies).map((e) => fill(ENEMY, e)),
       allies: list(raw.allies).map((a) => fill(ALLY, a)),
       tides: list(raw.tides).map((t) => fill(TIDE, t)),
@@ -65,7 +75,7 @@ export function parseRun(catalog: Catalog, text: string | null): { content: Cont
       && slots.size === state.towers.length
       && state.towers.every((t) => team.some((m) => m.id === t.type) && t.slot in content.map.slots && [0, 1, 2, 3, 4].includes(t.level) && !!catalog.towers[t.type]!.paths[t.path])
       && [...state.enemies.map((e) => e.type), ...state.spawnQueue.map((s) => s.enemy)].every((id) => Object.hasOwn(content.enemies, id));
-    return sound ? { content, state } : null;
+    return sound ? { content, state, log: parseLog(catalog, saved.log) } : null;
   } catch {
     return null;
   }

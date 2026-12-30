@@ -3,9 +3,19 @@
 Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemVer](https://semver.org/lang/fr/).
 - Le deuxième nombre augmente à chaque gros ajout (personnages, niveaux, système de jeu).
 - Le troisième augmente pour une correction ou un équilibrage.
-- `1.0.0` sera la première version avec coop, comptes et tous les thèmes prévus.
+- `1.0.0` est la première version avec coop, comptes et tous les thèmes prévus.
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
+
+## 1.0.0 (30 décembre 2026)
+- Comptes : un pseudo, et un mot de passe facultatif pour retrouver sa progression sur un autre appareil. La progression actuelle y entre à la création.
+- Le serveur tire les invocations et rejoue chaque partie avant de la payer : Histoire, défi du jour, mode infini, coop. Il arbitre et paie aussi les duels.
+- Hors ligne, on joue toujours. La suite de l'Histoire s'ouvre tout de suite, les gains arrivent au retour du réseau. Invoquer et faire évoluer demandent une connexion.
+- On peut changer de pseudo. Il change partout, classements compris.
+- Classement du mode infini : le plus de vagues tenues. Seules les parties vérifiées par le serveur comptent, donc à partir de cette version.
+- Mode infini et coop : un socle de gardien dans chaque zone, soit six sur une carte complète. Chacun pose toujours un seul gardien, sur le socle libre de son choix.
+- Sans compte, tout reste dans le navigateur comme avant, mais la coop, les duels et les classements en demandent un. Le pseudo du classement ouvre le sien.
+- Une partie infinie commencée avant cette version se reprend sans compte. À la création du compte, elle s'arrête et donne ses gains.
 
 ## 0.16.0 (30 décembre 2026)
 - Coop de 2 à 4 joueurs : le mode infini sur une même carte, avec un seul Noyau. On s'invite par un lien ou un code.
