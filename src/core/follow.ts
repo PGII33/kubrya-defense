@@ -77,11 +77,7 @@ export class Follower {
   }
   /** Numéro de la dernière commande appliquée avant ce pas. */
   private countAt = (tick: number): number => this.orders.filter((o) => o.at < tick).at(-1)?.n ?? this.anchor.n;
-  /** État d'un pas récent, à déposer pour les autres. */
-  report(tick: number): { tick: number; n: number; state: string } | null {
-    const game = this.past.find((g) => g.state.tick === tick);
-    return game && tick > this.anchor.game.state.tick ? { tick, n: this.countAt(tick), state: freeze(game.state) } : null;
-  }
+
 
   private rewind(tick: number) {
     const index = this.past.findIndex((g) => g.state.tick === tick);

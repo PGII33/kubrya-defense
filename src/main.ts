@@ -6,12 +6,17 @@ import { CATALOG, contentOf } from "./content";
 import { DAILY, dailyContent, dailyOf, DAY, type Daily } from "./core/daily";
 import { ballot, COOP, type CoopGame } from "./core/coop";
 import { DUEL } from "./core/duel";
-import { chooseRelic, chooseTheme, createEndless, ENDLESS, relicOffer } from "./core/endless";
-import { isUnlocked, LESSONS, membersOf, settle, settleCoop, settleDaily, settleDuel, settleEndless, teamOf, type Profile, type Reward } from "./core/profile";
+import { BLOCK, chooseRelic, chooseTheme, createEndless, ENDLESS, relicOffer } from "./core/endless";
+import { evolve, isUnlocked, LESSONS, membersOf, newProfile, pull, settle, settleDaily, settleEndless, teamOf, type EndlessReward, type Profile, type Reward } from "./core/profile";
 import { floodOf, turnsAt } from "./core/route";
 import { baseId, findLevel, isHard, isTrial, nextLevelId } from "./core/levels";
 import { applyCommands, asSeat, contentAs, createGame, isOver, linkedTo, nextIsFree, rangeOf, seatOf, step, TICKS_PER_SECOND } from "./core/sim";
-import type { Attempt } from "./core/replay";
+import type { Paid, Played, Refusal } from "./core/account";
+import { bannerAt } from "./core/banner";
+import type { Player } from "./core/player";
+import { MAX_SPEED, type Attempt } from "./core/replay";
+import type { Journal } from "./core/resume";
+import { online } from "./account";
 import type { Command, Content, GameEvent, GameState } from "./core/types";
 import { View } from "./render/view";
 import { clearRun, isSaving, loadProfile, loadRun, newSeed, saveProfile, saveRun } from "./save";
@@ -20,18 +25,19 @@ import { motion } from "./settings";
 import { isOnline } from "./online";
 import { cleanCode } from "./core/room";
 import { RATES } from "./core/table";
-import { boardSlot, Entry } from "./ui/board";
+import { boardSlot, fillBoard, showPlaced } from "./ui/board";
+import { WHY } from "./ui/labels";
 import { playEnding } from "./ui/ceremony";
 import { clearCinema, showBoss, showPower } from "./ui/cinema";
 import { clearCoop, CoopLink, loadCoop, openTable, saveCoop } from "./coop";
 import { clearSession, DuelLink, DuelRun, loadSession, openRoom } from "./duel";
 import { Coach } from "./ui/coach";
 import { againHtml, nameOfPick, showGift, showTableDoor, showTableMenu, TableLobby, voteText } from "./ui/coop";
-import { ROOM_WHY } from "./ui/room";
+import { ROOM_WHY, say } from "./ui/room";
 import { Lobby, showDoor, showDuelEnd, showWaiting } from "./ui/duel";
 import { Hud } from "./ui/hud";
 import { Menu } from "./ui/menu";
-import { relicList, showChoice, showDuelMenu, showEnd, showEndlessEnd, showEpilogue, showPause, showRelics, showSettings, type Vote } from "./ui/screens";
+import { relicList, showChecking, showChoice, showDuelMenu, showEnd, showEndlessEnd, showEpilogue, showPause, showRelics, showSettings, showUnpaid, type Vote } from "./ui/screens";
 import { closeSheet, escapeSheet } from "./ui/sheet";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
@@ -45,10 +51,12 @@ const faces = view.portraits([...Object.keys(CATALOG.towers), ...Object.keys(CAT
 interface Match {
   /** Numéro du niveau, « infini » ou « defi ». */
   id: string;
+  /** Niveau de l'Histoire : graine de la partie. */
+  seed?: number;
   /** Défi en cours : celui du jour où la partie a commencé. */
   daily?: Daily;
-  /** Défi : tout ce que le joueur fait, pour que le serveur rejoue la partie. */
-  attempt?: Attempt;
+  /** Tout ce que le joueur fait, pour que le serveur rejoue la partie. */
+  log: Journal | null;
   duel?: DuelRun;
   /** Coop : contenu commun affiché, avant les bonus de notre équipe. */
   shared?: Content;
@@ -78,7 +86,6 @@ function cut() {
   film = null;
   clearCinema();
 }
-const MAX_SPEED = 4;
 
 const hud = new Hud(faces, {
   send,
@@ -96,7 +103,67 @@ const menu = new Menu(CATALOG, faces, {
   saved: () => loadRun()?.state ?? null, resume, cash, saving: isSaving,
   // Une vieille sauvegarde ne fait pas perdre le pseudo de cet appareil.
   replace: (next) => { remember({ ...next, player: next.player ?? profile.player }); openMenu("histoire"); },
+  pull: async (count, hour) => {
+    if (online.info) {
+      const answer = await online.pull(count, hour);
+      // La réponse a pu se perdre après le tirage : on redemande la progression.
+      if (answer === "reseau") void online.sync();
+      return typeof answer === "string" ? answer : answer.gains;
+    }
+    const result = pull(CATALOG, profile, count, bannerAt(CATALOG, hour));
+    if (!result) return "prismes";
+    remember(result.profile);
+    menu.sync(profile);
+    return result.gains;
+  },
+  evolve: async (id) => {
+    if (online.info) return online.evolve(id);
+    remember(evolve(CATALOG, profile, id));
+    menu.sync(profile);
+    return null;
+  },
+  account: {
+    create: signUp,
+    login: async (name, password) => {
+      const refused = await online.login(name, password);
+      // La partie infinie de l'appareil n'appartient pas à ce compte.
+      if (!refused && loadRun()?.log?.owner !== online.player?.name) clearRun();
+      if (!refused) openMenu("histoire");
+      return refused;
+    },
+    logout: async () => {
+      await online.logout();
+      for (const clear of [clearRun, clearCoop, clearSession]) clear();
+      adopt(newProfile(CATALOG, newSeed()));
+      openMenu("histoire");
+    },
+  },
 });
+/** Crée le compte. Une partie infinie commencée sans lui se termine d'abord : le serveur ne l'a pas suivie. */
+async function signUp(name: string, password: string | null): Promise<Refusal | null> {
+  const saved = loadRun();
+  const refused = await online.create(name, password, saved ? settleEndless(CATALOG, profile, saved.state).profile : profile);
+  if (!refused) clearRun();
+  return refused;
+}
+/** Compte du joueur, créé au besoin avec ce pseudo. Un refus s'affiche dans la porte du salon. */
+async function identify(name: string): Promise<Player | null> {
+  if (online.info) {
+    if (!online.player) say(ROOM_WHY.compte);
+    return online.player;
+  }
+  say("On ouvre ton compte…");
+  const refused = await signUp(name, null);
+  if (refused) say(WHY[refused]);
+  return online.player;
+}
+/** La progression vient du serveur. */
+function adopt(next: Profile) {
+  profile = next;
+  saveProfile(next);
+  if (match) menu.sync(next);
+  else menu.adopt(next);
+}
 const coach = new Coach({
   screen: (x, y) => view.screen(x, y),
   seen: (lessons) => {
@@ -105,13 +172,17 @@ const coach = new Coach({
   },
 });
 
+/** Avec un compte, seuls les choix du joueur passent par ici : ses gains viennent du serveur. */
 function remember(next: Profile) {
   const before = isSaving();
   profile = next;
   saveProfile(next);
+  online.choose();
   // Dans les menus, un bandeau le dit et le reste.
   if (before && !isSaving() && match) hud.toast("Ta progression ne s'enregistre plus !", 5000);
 }
+
+const newLog = (): Journal => ({ version: __VERSION__, auto: profile.auto, moves: [], owner: online.info?.name ?? null });
 
 const themeOf = (id: string) => CATALOG.themes.find((t) => t.id === id)!;
 
@@ -119,19 +190,20 @@ function play(id: string) {
   const team = teamOf(profile);
   if (id === ENDLESS) {
     const { content, state } = createEndless(CATALOG, team, newSeed(), profile.auto);
-    start({ id, content, state }, state.run!.themes, "Mode infini");
+    start({ id, log: newLog(), content, state }, state.run!.themes, "Mode infini");
     return;
   }
   if (id === DAILY) {
     const daily = dailyOf(CATALOG, Math.floor(Date.now() / DAY));
     const content = dailyContent(CATALOG, daily, team);
     // Même graine pour tous : le hasard du défi est le même chez chacun.
-    start({ id, daily, attempt: { day: daily.day, auto: profile.auto, team, moves: [] }, content, state: createGame(content, team, daily.day, profile.auto) }, [daily.level.theme], `Défi : ${CATALOG.dailyRules.find((r) => r.id === daily.rule)!.name}`);
+    start({ id, daily, log: newLog(), content, state: createGame(content, team, daily.day, profile.auto) }, [daily.level.theme], `Défi : ${CATALOG.dailyRules.find((r) => r.id === daily.rule)!.name}`);
     return;
   }
   const level = findLevel(CATALOG, id)!;
   const content = contentOf(id, team);
-  start({ id, content, state: createGame(content, team, newSeed(), profile.auto) }, [level.theme],
+  const seed = newSeed();
+  start({ id, seed, log: newLog(), content, state: createGame(content, team, seed, profile.auto) }, [level.theme],
     `${isTrial(level) ? "Épreuve :" : baseId(id)}  ${level.name}${isHard(id) ? " (Indigeste)" : ""}`);
 }
 
@@ -139,6 +211,9 @@ function play(id: string) {
 function resume() {
   const saved = loadRun();
   if (!saved) return openMenu("histoire");
+  // Le serveur ne sait rejouer que les règles d'aujourd'hui : après une mise à jour, la partie rend ses gains et s'arrête là.
+  if (online.info && saved.log?.version !== __VERSION__) return cash();
+  saved.log?.moves.push({ at: saved.state.tick, command: { type: "reprise" } });
   start({ id: ENDLESS, ...saved }, saved.state.run!.themes, "Mode infini");
   if (saved.state.phase !== "choix") pause(true);
 }
@@ -146,12 +221,15 @@ function resume() {
 function cash() {
   const saved = loadRun();
   if (!saved) return openMenu("histoire");
-  settleRun(saved.state)();
+  settleRun(saved.state, saved.log)();
 }
 /** Garde la partie infinie en cours, pour la reprendre même si l'onglet se ferme. */
 function keep() {
-  if (match?.id === ENDLESS && !match.showResult) saveRun(match.state);
+  if (match?.id === ENDLESS && !match.showResult) saveRun(match.state, match.log);
 }
+/** Tout ce qu'il faut au serveur pour rejouer cette partie. */
+const attemptOf = (game: string, state: GameState, { version, auto, moves }: Journal, seed: number, day = 0): Attempt =>
+  ({ version, game, seed: seed >>> 0, day, auto, team: state.team, moves: [...moves], end: state.tick });
 
 /** La scène de fin est à l'écran : elle a sa propre musique. */
 let closing = false;
@@ -179,8 +257,8 @@ function show(content: Content, themes: string[]) {
 /** Salon ouvert, du choix de l'équipe à la dernière revanche. */
 let link: DuelLink | null = null;
 let lobby: Lobby | null = null;
-/** Bilan affiché : numéro de la manche, et ce qu'elle a rapporté. */
-let verdict: { round: number; wave: number; prismes: number } | null = null;
+/** Bilan affiché : numéro de la manche, et sa paie quand le serveur l'a versée. */
+let verdict: { round: number; paid: { prismes: number; wave: number } | null } | null = null;
 
 function leaveDuel() {
   link?.close();
@@ -191,7 +269,9 @@ function leaveDuel() {
 function door(options: Parameters<typeof showDoor>[2] = {}) {
   showDoor(profile, {
     close: closeSheet,
-    create: async (player, mode) => {
+    create: async (name, mode) => {
+      const player = await identify(name);
+      if (!player) return;
       let wanted = true;
       showWaiting("Duel", "On prépare la table…", () => { wanted = false; closeSheet(); });
       const room = await openRoom(mode);
@@ -199,17 +279,22 @@ function door(options: Parameters<typeof showDoor>[2] = {}) {
       if ("error" in room) door({ problem: ROOM_WHY[room.error], mode });
       else enter(room.code, player);
     },
-    join: (player, code) => enter(code, player),
+    join: async (name, code) => { const player = await identify(name); if (player) enter(code, player); },
   }, options);
 }
-function enter(code: string, player: NonNullable<Profile["player"]>) {
-  if (!profile.player) remember({ ...profile, player });
+function enter(code: string, player: Player) {
   link?.close();
   verdict = null;
   showWaiting("Duel", "On frappe à la porte du salon…", leaveDuel);
   link = new DuelLink(code, player, {
     changed: roomChanged,
     received: (pack, at) => match?.duel?.receive(pack, at),
+    paid: (prismes, wave) => {
+      if (!verdict) return;
+      verdict.paid = { prismes, wave };
+      // Le compte des duels gagnés arrive avec la progression.
+      void online.sync().then(roomChanged);
+    },
     refused: (error) => { leaveDuel(); door({ problem: ROOM_WHY[error] }); },
   });
   lobby = new Lobby(link, profile, faces, leaveDuel);
@@ -227,22 +312,15 @@ function roomChanged() {
     // Sans partie gardée ici, on reprend l'équipe connue du serveur.
     const team = lobby.ready ?? view.seats[view.you]!.team.map((id) => ({ id, evolved: !CATALOG.towers[id]!.power && (view.mode === "prete" || !!profile.units[id]?.evolved) }));
     const duel = new DuelRun(link, team);
-    start({ id: DUEL, duel, content: duel.content, state: duel.state }, [duel.theme], `Contre ${view.seats[1 - view.you]!.name} !`);
+    start({ id: DUEL, log: null, duel, content: duel.content, state: duel.state }, [duel.theme], `Contre ${view.seats[1 - view.you]!.name} !`);
   } else {
-    const session = loadSession();
     if (verdict?.round !== view.round) {
-      verdict = { round: view.round, wave: match?.duel?.state.wave ?? session?.wave ?? 0, prismes: 0 };
-      // La partie gardée ne se paie qu'une fois, même si l'on revient après coup.
-      if (session?.code === view.code && session.round === view.round) {
-        const { profile: next, prismes } = settleDuel(profile, view.winner === -1 ? null : view.winner === view.you, verdict.wave);
-        verdict.prismes = prismes;
-        remember(next);
-        sfx(view.winner === view.you ? "victoire" : "defaite");
-      }
+      verdict = { round: view.round, paid: null };
+      if (match?.duel) sfx(view.winner === view.you ? "victoire" : "defaite");
       clearSession();
     }
     select(null);
-    showDuelEnd(view, verdict.wave, verdict.prismes, profile.duels, { again: () => link?.send({ t: "revanche" }), menu: leaveDuel });
+    showDuelEnd(view, verdict.paid, profile.duels, { again: () => link?.send({ t: "revanche" }), menu: leaveDuel });
   }
 }
 
@@ -254,6 +332,11 @@ let voting = false;
 let voteKey = "";
 /** Notre menu de pause est ouvert : il se ferme si un autre relance la partie. */
 let tableMenu = false;
+/** Notre part de la partie commune, une fois versée par le serveur, et ce qui l'attend. */
+let share: EndlessReward | null = null;
+let onShare: (() => void) | null = null;
+/** Au-delà, on cesse d'attendre : les gains arriveront sur le compte. */
+const SHARE_WAIT = 30_000;
 
 function leaveTable() {
   table?.close();
@@ -264,7 +347,9 @@ function tableDoor(options: Parameters<typeof showTableDoor>[2] = {}) {
   const saved = loadCoop();
   showTableDoor(profile, {
     close: closeSheet,
-    create: async (player) => {
+    create: async (name) => {
+      const player = await identify(name);
+      if (!player) return;
       let wanted = true;
       showWaiting("Coop", "On dresse la table…", () => { wanted = false; closeSheet(); });
       const room = await openTable();
@@ -272,23 +357,32 @@ function tableDoor(options: Parameters<typeof showTableDoor>[2] = {}) {
       if ("error" in room) tableDoor({ problem: ROOM_WHY[room.error] });
       else sit(room.code, player);
     },
-    join: (player, code) => sit(code, player),
-    resume: () => { if (saved && profile.player) sit(saved.code, profile.player); },
-  }, { ...(saved && profile.player && { waiting: saved.code }), ...options });
+    join: async (name, code) => { const player = await identify(name); if (player) sit(code, player); },
+    resume: () => { if (saved && online.player) sit(saved.code, online.player); },
+  }, { ...(saved && online.player && { waiting: saved.code }), ...options });
 }
-function sit(code: string, player: NonNullable<Profile["player"]>) {
-  if (!profile.player) remember({ ...profile, player });
+function sit(code: string, player: Player) {
   table?.close();
+  share = onShare = null;
   showWaiting("Coop", "On te cherche une chaise…", leaveTable);
-  table = new CoopLink(code, player, {
-    changed: tableChanged,
+  const mine: CoopLink = new CoopLink(code, player, {
+    changed: () => { if (table === mine) tableChanged(); },
+    paid: (reward) => {
+      share = reward;
+      clearCoop();
+      void online.sync();
+      onShare?.();
+    },
     refused: (error) => {
+      // On vient de quitter cette table : plus rien à montrer.
+      if (table !== mine) return;
       // Le salon a fermé ou l'on n'y a plus de place : rien à reprendre.
       if (error !== "ailleurs" && error !== "version" && loadCoop()?.code === code) clearCoop();
       leaveTable();
       tableDoor({ problem: ROOM_WHY[error] });
     },
   });
+  table = mine;
   // Quitter avant le départ libère la place.
   tableLobby = new TableLobby(table, profile, faces, () => { table?.send({ t: "partir" }); leaveTable(); });
 }
@@ -298,6 +392,7 @@ function tableChanged() {
   if (!table || !tableLobby || !view) return;
   if (view.phase === "attente") {
     if (match) openMenu("histoire");
+    share = null;
     return tableLobby.show();
   }
   if (!match?.shared) {
@@ -305,7 +400,7 @@ function tableChanged() {
     const { content, state } = table.run!.game;
     voting = tableMenu = false;
     voteKey = "";
-    start({ id: COOP, shared: content, content: contentAs(content, view.you), state: asSeat(state, view.you) }, state.run!.themes, "Coop");
+    start({ id: COOP, log: null, shared: content, content: contentAs(content, view.you), state: asSeat(state, view.you) }, state.run!.themes, "Coop");
   } else if (match.showResult && match.endDelay <= 0) match.showResult();
   if (tableMenu && view.rate) {
     tableMenu = false;
@@ -322,27 +417,33 @@ function followTable({ content, state }: CoopGame) {
   show(match.content, state.run!.themes);
   reframe();
 }
-/** Paie notre part de la partie commune, une seule fois. */
-function settleTable(state: GameState) {
-  const { code, round } = table!.view!;
-  const session = loadCoop();
-  const { profile: next, reward } = settleCoop(CATALOG, profile, state);
-  if (session?.code !== code || session.round !== round) return { ...reward, prismes: 0, colle: 0, record: false, drops: [] };
-  remember(next);
-  clearCoop();
-  return reward;
-}
+
 /** Quitte la partie avec ses gains. Les autres continuent. */
 function quitTable() {
   if (!match || !table) return;
   const { state } = match;
-  const reward = settleTable(state);
+  const leaving = table;
   // Notre menu a mis la partie en pause : elle reprend pour ceux qui restent.
   if (tableMenu && table.view!.seats.some((s, i) => i !== table!.view!.you && s.online && !s.left)) table.send({ t: "rythme", rate: 1 });
   tableMenu = false;
-  table.send({ t: "partir" });
-  leaveTable();
-  showEndlessEnd(CATALOG, state, reward, profile.coop, faces, { restart: () => {}, menu: closeSheet }, { label: "Rejouer ensemble", off: true, html: `<p class="note">Tes amis gardent tes tours et tes Gravats.</p>` });
+  // Le salon répond avec nos gains, puis raccroche.
+  table = tableLobby = null;
+  share = null;
+  leaving.send({ t: "partir" });
+  clearCoop();
+  openMenu("histoire");
+  let waiting = true;
+  const done = () => {
+    onShare = null;
+    leaving.close();
+    if (!waiting) return;
+    waiting = false;
+    if (share) showEndlessEnd(CATALOG, state, share, Math.max(profile.coop, share.waves), faces, { restart: () => {}, menu: closeSheet }, { label: "Rejouer ensemble", off: true, html: `<p class="note">Tes amis gardent tes tours et tes Gravats.</p>` });
+    else closeSheet();
+  };
+  onShare = done;
+  setTimeout(() => { if (onShare === done) done(); }, SHARE_WAIT);
+  showChecking(() => { waiting = false; closeSheet(); });
 }
 function gift(seat: number) {
   const view = table?.view;
@@ -395,6 +496,8 @@ function frameTable(game: Match, dt: number) {
   game.previous = link.run.previous.state;
   paused = !link.rate && view.phase === "partie";
   hud.mates(game.state, view.seats, view.you);
+  // Le serveur ne voit pas la fin que nous avons vue : la partie reprend.
+  if (game.showResult && !isOver(game.state)) game.showResult = null;
   if (game.showResult) {
     if (game.endDelay > 0 && (game.endDelay -= dt) <= 0) game.showResult();
     return;
@@ -404,11 +507,13 @@ function frameTable(game: Match, dt: number) {
     select(null);
     sfx("defaite");
     const { state } = game;
-    const reward = settleTable(state);
     game.endDelay = 1.6;
     game.showResult = () => {
       const now = table?.view;
-      if (now) showEndlessEnd(CATALOG, state, reward, profile.coop, faces, { restart: () => table?.send({ t: "encore" }), menu: () => { table?.send({ t: "partir" }); leaveTable(); } },
+      if (now && !share) {
+        onShare = () => { onShare = null; if (match === game) game.showResult!(); };
+        showChecking(() => { table?.send({ t: "partir" }); leaveTable(); });
+      } else if (now && share) showEndlessEnd(CATALOG, state, share, Math.max(profile.coop, share.waves), faces, { restart: () => table?.send({ t: "encore" }), menu: () => { table?.send({ t: "partir" }); leaveTable(); } },
         { label: "Rejouer ensemble", off: now.seats[now.you]!.again || !now.seats.some((s, i) => i !== now.you && s.online && !s.left), html: againHtml(now) });
     };
     return;
@@ -420,7 +525,7 @@ function frameTable(game: Match, dt: number) {
   else if (paused && !tableMenu) hud.toast("Partie en pause", 900);
 }
 
-function start(game: Pick<Match, "id" | "daily" | "attempt" | "duel" | "shared" | "content" | "state">, themes: string[], title: string) {
+function start(game: Pick<Match, "id" | "seed" | "daily" | "log" | "duel" | "shared" | "content" | "state">, themes: string[], title: string) {
   cut();
   match = { ...game, theme: themes.at(-1)!, previous: game.state, accumulator: 0, endDelay: 0, showResult: null };
   show(game.content, themes);
@@ -442,12 +547,14 @@ function start(game: Pick<Match, "id" | "daily" | "attempt" | "duel" | "shared" 
 
 function openMenu(tab?: "histoire" | "tours" | "invocation") {
   match = null;
+  checking = null;
   cut();
   refreshIfOutdated();
   closeSheet();
   app.hidden = true;
   floats.replaceChildren();
   menu.show(profile, tab);
+  if (online.info?.waiting) void online.sync();
   const known = (id: (typeof LESSONS)[number]) => profile.tutorial.includes(id);
   coach.start(profile, !known("debut") || !("1-1" in profile.cleared) ? "debut" : known("menu") && profile.guardian ? "gardien" : "menu");
 }
@@ -457,6 +564,10 @@ function select(slot: number | null) {
   previewRange = null;
 }
 
+/** Inscrit une commande au journal de la partie. */
+function note(command: Command) {
+  if (match && !isOver(match.state)) match.log?.moves.push({ at: match.state.tick, command });
+}
 /** Les commandes s'appliquent entre deux pas de simulation. */
 function send(command: Command) {
   if (!match) return;
@@ -480,7 +591,7 @@ function send(command: Command) {
     return;
   }
   const free = nextIsFree(match.state);
-  if (!isOver(match.state)) match.attempt?.moves.push({ at: match.state.tick, command });
+  note(command);
   match.state = applyCommands(match.content, match.state, [command]);
   if (!free && nextIsFree(match.state)) hud.toast("Carnet plein : ton prochain achat est gratuit !");
   react(match, match.state.events);
@@ -599,8 +710,9 @@ function pause(value: boolean) {
 }
 
 /** Remplace la partie par sa suite, après un choix du mode infini. */
-function go(next: { content: Content; state: GameState } | null | undefined): boolean {
+function go(next: { content: Content; state: GameState } | null | undefined, id: string): boolean {
   if (!match || !next) return false;
+  note({ type: "voter", id });
   Object.assign(match, { content: next.content, state: next.state, previous: next.state, accumulator: 0, theme: next.state.run!.themes.at(-1)! });
   show(next.content, next.state.run!.themes);
   reframe();
@@ -610,11 +722,14 @@ function go(next: { content: Content; state: GameState } | null | undefined): bo
 /** Mode infini : propose une relique, puis le prochain thème. */
 function offer() {
   if (match?.state.phase !== "choix") return;
+  // Un boss vient de tomber : le serveur vérifie la partie jusque-là, pour qu'une mise à jour du jeu ne la fasse pas perdre.
+  const { log, state } = match;
+  if (online.info && log && !state.run!.relics[Math.floor(state.wave / BLOCK) - 1]) online.check(attemptOf(ENDLESS, state, log, state.run!.seed));
   const relics = relicOffer(CATALOG, match.state);
   if (relics.length) {
     showRelics(relics, match.state, faces, {
       choose: (id) => {
-        if (!go(match && chooseRelic(CATALOG, match.state, id))) return;
+        if (!go(match && chooseRelic(CATALOG, match.state, id), id)) return;
         sfx("relique");
         offer();
       },
@@ -625,7 +740,7 @@ function offer() {
   }
   showChoice(CATALOG, match.state, faces, {
     choose: (theme) => {
-      if (!go(match && chooseTheme(CATALOG, match.state, theme))) return;
+      if (!go(match && chooseTheme(CATALOG, match.state, theme), theme)) return;
       closeSheet();
       hud.toast(themeOf(theme).name, 2200);
     },
@@ -642,12 +757,53 @@ function stop() {
   match.showResult!();
 }
 
-/** Enregistre les gains d'une partie infinie, qui ne peut plus reprendre. Renvoie de quoi afficher le bilan. */
-function settleRun(state: GameState): () => void {
+/** Bilan demandé : la fenêtre d'attente ouverte, s'il y en a une. */
+let checking: symbol | null = null;
+/**
+ * Envoie une partie au serveur, qui la rejoue et la paie. Renvoie de quoi afficher le bilan : l'attente, puis les gains.
+ * coreHp : Noyau restant d'un niveau gagné, qui ouvre la suite même hors ligne.
+ */
+function award(attempt: Attempt, coreHp: number | null, title: string, restart: () => void, next: () => (() => void) | null, reveal: (played: Played) => void): () => void {
+  let answer: Played | Refusal | null = null;
+  const me = Symbol();
+  const menu = () => openMenu("histoire");
+  const show = () => {
+    checking = null;
+    if (typeof answer !== "string") return reveal(answer!);
+    showUnpaid(title, WHY[answer], ["reseau", "trop-vite", "version", "compte"].includes(answer), { restart, menu, next: next() });
+  };
+  void online.play(attempt, coreHp).then((result) => {
+    answer = result;
+    if (checking === me) show();
+  });
+  return () => {
+    if (answer) return show();
+    checking = me;
+    showChecking(menu);
+  };
+}
+
+/** Termine une partie infinie, qui ne peut plus reprendre. Renvoie de quoi afficher le bilan. */
+function settleRun(state: GameState, log: Journal | null): () => void {
+  const restart = () => play(ENDLESS);
+  const bill = (reward: EndlessReward, best: number) => showEndlessEnd(CATALOG, state, reward, best, faces, { restart, menu: () => openMenu("histoire") });
+  if (online.info) {
+    clearRun();
+    // Sans journal, la partie vient d'avant les comptes.
+    const attempt = attemptOf(ENDLESS, state, log ?? { version: "", auto: false, moves: [], owner: null }, state.run!.seed);
+    return award(attempt, null, "Partie terminée", restart, () => null, ({ paid, placed }) => {
+      bill((paid as Extract<Paid, { kind: "infini" }>).reward, profile.endless);
+      if (placed) showPlaced(placed, faces);
+      else void fillBoard("infini", 0, faces);
+    });
+  }
   const { profile: next, reward } = settleEndless(CATALOG, profile, state);
   remember(next);
   clearRun();
-  return () => showEndlessEnd(CATALOG, state, reward, next.endless, faces, { restart: () => play(ENDLESS), menu: () => openMenu("histoire") });
+  return () => {
+    bill(reward, next.endless);
+    void fillBoard("infini", 0, faces);
+  };
 }
 
 /** Enregistre tout de suite les récompenses : fermer l'onglet ne fait rien perdre. */
@@ -656,31 +812,50 @@ function finish(game: Match) {
   const menu = () => openMenu("histoire");
   const restart = () => play(id);
   if (id === ENDLESS) {
-    game.showResult = settleRun(state);
+    game.showResult = settleRun(state, game.log);
     return;
   }
+  const won = state.phase === "victoire";
+  const rewardOf = ({ paid }: Played) => (paid as Extract<Paid, { kind: "partie" }>).reward;
   if (game.daily) {
     const { level } = game.daily;
+    const { day } = game.daily;
+    const bill = (reward: Reward) => showEnd(CATALOG, level, state, reward, 0, faces, { restart, menu, next: null }, game.content.map.coreHp, reward.won ? boardSlot("defi") : "");
+    if (online.info) {
+      game.showResult = award(attemptOf(id, state, game.log!, newSeed(), day), null, won ? "Noyau sauvé !" : "Croqué !", restart, () => null, (played) => {
+        bill(rewardOf(played));
+        if (played.placed) showPlaced(played.placed, faces);
+        else if (won) void fillBoard("defi", day, faces);
+      });
+      return;
+    }
     const { profile: after, reward } = settleDaily(profile, game.daily, state);
     remember(after);
-    const entry = reward.won ? new Entry(game.attempt!, profile.player, faces, (player) => remember({ ...profile, player })) : null;
     game.showResult = () => {
-      showEnd(CATALOG, level, state, reward, 0, faces, { restart, menu, next: null }, game.content.map.coreHp, entry ? boardSlot() : "");
-      void entry?.show();
+      bill(reward);
+      if (won) void fillBoard("defi", day, faces);
     };
     return;
   }
-  if (state.phase === "victoire") coach.finish();
-  const { profile: after, reward }: { profile: Profile; reward: Reward } = settle(CATALOG, profile, id, state);
-  remember(after);
+  if (won) coach.finish();
   const next = nextLevelId(CATALOG, id);
   const level = findLevel(CATALOG, id)!;
   // Après le dernier niveau, il n'y a plus de suite : c'est la fin.
-  const last = reward.won && !next && !isTrial(level);
-  const result = () => showEnd(CATALOG, level, state, reward, reward.drop ? after.units[reward.drop.id]!.copies : 0, faces, {
-    restart, menu, next: reward.won && next && isUnlocked(CATALOG, after, next) ? () => play(next) : null, ...(last && { ending: () => void ending(result) }),
-  });
-  game.showResult = last && reward.firstClear && !isHard(id) ? () => void ending(result) : result;
+  const last = won && !next && !isTrial(level);
+  const first = won && !(id in profile.cleared);
+  const follow = () => (won && next && isUnlocked(CATALOG, profile, next) ? () => play(next) : null);
+  const bill = (reward: Reward) => {
+    const result = () => showEnd(CATALOG, level, state, reward, reward.drop ? profile.units[reward.drop.id]!.copies : 0, faces, { restart, menu, next: follow(), ...(last && { ending: () => void ending(result) }) });
+    if (last && first && !isHard(id)) void ending(result);
+    else result();
+  };
+  if (online.info) {
+    game.showResult = award(attemptOf(id, state, game.log!, game.seed!), won ? state.coreHp : null, won ? "Noyau sauvé !" : "Croqué !", restart, follow, (played) => bill(rewardOf(played)));
+    return;
+  }
+  const { profile: after, reward } = settle(CATALOG, profile, id, state);
+  remember(after);
+  game.showResult = () => bill(reward);
 }
 
 // Toucher : même geste à la souris et au doigt. Un glissement n'est pas un appui.
@@ -803,6 +978,7 @@ function frame(now: number) {
   if (!paused && view.adapt(real)) reframe();
 }
 openMenu("histoire");
+online.start(() => profile, adopt);
 /** Lien d'invitation : #duel=CODE ou #coop=CODE. */
 function invited() {
   const code = /^#(duel|coop)=/.test(location.hash) && cleanCode(location.hash.slice(6));
@@ -820,13 +996,14 @@ const unfinished = loadSession();
 const meal = loadCoop();
 /** Après un rechargement, on retourne tout droit à table. Plus tard, le menu le propose. */
 const AT_ONCE = 10 * 60_000;
-if (isOnline && unfinished && profile.player && !location.hash.includes(unfinished.code)) enter(unfinished.code, profile.player);
-else if (isOnline && unfinished && profile.player) {
+const { player } = online;
+if (unfinished && player && !location.hash.includes(unfinished.code)) enter(unfinished.code, player);
+else if (unfinished && player) {
   history.replaceState(null, "", location.pathname + location.search);
-  enter(unfinished.code, profile.player);
-} else if (isOnline && meal && profile.player && (location.hash === `#coop=${meal.code}` || (!location.hash && Date.now() - meal.saved < AT_ONCE))) {
+  enter(unfinished.code, player);
+} else if (meal && player && (location.hash === `#coop=${meal.code}` || (!location.hash && Date.now() - meal.saved < AT_ONCE))) {
   history.replaceState(null, "", location.pathname + location.search);
-  sit(meal.code, profile.player);
+  sit(meal.code, player);
 } else invited();
 addEventListener("hashchange", invited);
 startAudio();

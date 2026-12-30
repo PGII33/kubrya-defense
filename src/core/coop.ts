@@ -2,7 +2,7 @@ import { chooseRelic, chooseTheme, coopContent, firstTheme, offerOf, relicOffer 
 import { withFactions } from "./factions";
 import { parseTeam } from "./replay";
 import { nextRandom } from "./rng";
-import { applyAs, createGame, step, TICKS_PER_SECOND } from "./sim";
+import { applyAs, createGame, isOver, step, TICKS_PER_SECOND } from "./sim";
 import type { Catalog, Command, Content, EndlessRun, GameEvent, GameState, TeamMember } from "./types";
 
 /** Identifiant du mode, à la place d'un numéro de niveau. */
@@ -84,6 +84,15 @@ export function stepCoop(catalog: Catalog, { content, state }: CoopGame, orders:
   state = step(content, state);
   if (events.length) state = { ...state, events: [...events, ...state.events] };
   return state.phase === "choix" ? count(catalog, { content, state }) : { content, state };
+}
+
+/** Avance jusqu'à un pas donné, avec les commandes qui le précèdent. S'arrête plus tôt si la partie finit. */
+export function runCoop(catalog: Catalog, game: CoopGame, orders: Order[], until: number): CoopGame {
+  while (game.state.tick < until && !isOver(game.state)) {
+    const { tick } = game.state;
+    game = stepCoop(catalog, game, orders.filter((o) => o.at === tick));
+  }
+  return game;
 }
 
 /** Texte d'un état, sans ses événements : deux navigateurs d'accord ont exactement le même. */

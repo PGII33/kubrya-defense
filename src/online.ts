@@ -1,17 +1,16 @@
-import type { Board, Refusal, Submitted } from "./core/board";
-import type { Player } from "./core/player";
-import type { Attempt } from "./core/replay";
+import type { Refusal } from "./core/account";
+import type { Board, BoardKind } from "./core/board";
 import type { RoomError } from "./core/room";
 
-/** Adresse du serveur, sans barre finale. Vide : le jeu se passe de classement. */
+/** Adresse du serveur, sans barre finale. Vide : le jeu se passe de compte et de classement. */
 export const SERVER: string = import.meta.env.VITE_SERVEUR ?? "";
 export const isOnline = SERVER !== "";
 
 export const newKey = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-async function call<T>(path: string, init?: RequestInit): Promise<T | Refusal> {
+async function call<T>(path: string, init?: RequestInit, wait = 20_000): Promise<T | Refusal> {
   try {
-    const response = await fetch(SERVER + path, { ...init, signal: AbortSignal.timeout(20_000) });
+    const response = await fetch(SERVER + path, { ...init, signal: AbortSignal.timeout(wait) });
     const body = (await response.json()) as T & { error?: Refusal };
     return response.ok ? body : body.error ?? "reseau";
   } catch {
@@ -28,7 +27,8 @@ export async function openAt(path: string): Promise<{ code: string } | { error: 
     return { error: "reseau" };
   }
 }
-export const fetchBoard = (day: number) => call<Board>(`/classement?jour=${day}`);
-/** Envoie la partie, pas le score : le serveur la rejoue. */
-export const submit = (player: Player, attempt: Attempt) =>
-  call<Submitted>("/score", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version: __VERSION__, ...player, attempt }) });
+/** Classement du mode infini, ou d'un défi. */
+export const fetchBoard = (kind: BoardKind, day: number) => call<Board>(kind === "infini" ? "/classement/infini" : `/classement?jour=${day}`);
+/** Demande au serveur, au nom du compte de cette clé. Rejouer une longue partie lui prend du temps. */
+export const ask = <T>(action: string, key: string, body: object = {}) =>
+  call<T>(`/compte/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version: __VERSION__, key, ...body }) }, action === "partie" ? 60_000 : 20_000);

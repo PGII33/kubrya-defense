@@ -15,7 +15,7 @@
    Complétée en 0.12.0 : septième thème, double entrée, épreuve du Chef de gare.
    Complétée en 0.13.0 : huitième thème, Gloutombre, fin de l'Histoire, épreuve de Petit Gloutombre.
 3. **Coop** de 2 à 4 joueurs : serveur sur Cloudflare Workers (décidé le 29 décembre 2026), reconnexion. Il relaie les commandes, chaque navigateur simule la partie.
-4. **Comptes** : base SQLite du serveur Cloudflare, progression et tirages vérifiés par le serveur, reprise de la sauvegarde locale.
+4. **Comptes** : base SQLite du serveur Cloudflare, progression et tirages vérifiés par le serveur, reprise de la sauvegarde locale. Fait (1.0.0).
 5. **Contenu** : l'Histoire est complète depuis la 0.13.0. Reste : autres personnages et gardiens, équilibrage.
 
 L'ordre réel, version par version, est dans le planning plus bas : une partie du contenu passe avant la coop.
@@ -59,7 +59,7 @@ Ordre décidé par Micky le 28 décembre 2026 : on finit l'Histoire, puis tout l
 | 0.14.0 | **Classement** du défi du jour (fait) |
 | 0.15.0 | **Duel** sur invitation (fait) |
 | 0.16.0 | **Coop** de 2 à 4 joueurs (fait) |
-| 1.0.0 | **Comptes** : progression et tirages vérifiés par le serveur, équilibrage final |
+| 1.0.0 | **Comptes** : progression et tirages vérifiés par le serveur, pseudo modifiable, classement du mode infini, un socle par zone (fait). Reste l'équilibrage final, après l'essai entre amis |
 
 ### Thèmes de l'Histoire
 Quatre niveaux chacun, plus leur version Indigeste. Chaque thème apporte aussi 2 monstres capturables, leurs 2 élites, sa musique et sa place dans le mode infini et le défi du jour.

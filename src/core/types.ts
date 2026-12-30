@@ -183,9 +183,9 @@ export interface MapDef {
   slots: [number, number][];
   /** Bassins de dalles que le suc peut noyer, et vague par vague ceux qui se remplissent : 1 le premier, 2 le deuxième, 4 le troisième, à additionner. */
   flood?: { pools: number[][]; plan: number[] };
-  /** Numéro de la dalle réservée au gardien. */
+  /** Numéro de la dalle réservée au gardien, la première s'il y en a plusieurs. */
   pedestal: number;
-  /** Coop : un socle par joueur, dans l'ordre des places. */
+  /** Mode infini, seul ou à plusieurs : un socle par zone. Chaque joueur ne pose qu'un gardien, sur celui qu'il veut. */
   pedestals?: number[];
   /** Mode infini : chaque zone garde l'aspect de son thème. */
   zones?: { theme: string; x: number; y: number; width: number; height: number }[];
@@ -406,6 +406,8 @@ export type Command =
   /** Coop : donne des Gravats, ou vote pour une relique ou un thème. */
   | { type: "donner"; to: number; amount: number }
   | { type: "voter"; id: string }
+  /** Mode infini : la partie a été quittée puis reprise ici, sans ses tirs en vol. Seulement dans le journal d'une partie. */
+  | { type: "reprise" }
   /** Coop : le serveur signale un départ ou un retour. */
   | { type: "presence"; away: boolean; left: boolean }
   /** Duel : envoie des monstres, ou en reçoit. */

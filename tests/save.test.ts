@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG } from "../src/content";
 import { decodeProfile, encodeProfile } from "../src/core/backup";
-import { chooseRelic, chooseTheme, createEndless, offerOf, relicOffer } from "../src/core/endless";
+import { chooseRelic, chooseTheme, createEndless, offerOf, relicOffer, slotSince } from "../src/core/endless";
 import { newProfile, type Profile } from "../src/core/profile";
 import { parseRun, serializeRun } from "../src/core/resume";
 import { isOver, step } from "../src/core/sim";
@@ -60,6 +60,20 @@ describe("reprise d'une partie infinie", () => {
     for (let i = 0; i < 300; i++) next = step(again.content, next);
     expect(next.tick).toBeGreaterThan(again.state.tick);
   });
+  it("une partie gardée avant la 1.0.0 retrouve ses tours à la même place, malgré les nouveaux socles", () => {
+    const { state, content } = playUntil((s) => s.wave === 13 && s.enemies.length > 3);
+    const { map } = content;
+    // Les dalles d'alors, sans les socles des zones ajoutées.
+    const before = map.slots.map((_, i) => i).filter((i) => i === map.pedestal || !map.pedestals!.includes(i));
+    expect(before.map((_, i) => slotSince(i))).toEqual(before);
+    const old = JSON.parse(serializeRun(state)!);
+    old.version = 1;
+    delete old.log;
+    for (const t of old.state.towers) t.slot = before.indexOf(t.slot);
+    const again = parseRun(CATALOG, JSON.stringify(old))!;
+    expect(again.state.towers).toEqual(state.towers);
+    expect(again.log).toBeNull();
+  });
   it("rien à garder avant la première vague, ni après la défaite", () => {
     const { state } = createEndless(CATALOG, [{ id: "pip", evolved: false }], 1);
     expect(serializeRun(state)).toBeNull();
@@ -96,7 +110,7 @@ describe("reprise d'une partie infinie", () => {
       return parseRun(CATALOG, JSON.stringify(saved));
     };
     expect(spoiled(() => {})).not.toBeNull();
-    for (const text of [null, "", "{", "null", "[]", '{"version":1}', '{"version":2,"state":{}}']) expect(parseRun(CATALOG, text)).toBeNull();
+    for (const text of [null, "", "{", "null", "[]", '{"version":1}', '{"version":2,"state":{}}', '{"version":3,"state":{}}']) expect(parseRun(CATALOG, text)).toBeNull();
     expect(spoiled((s) => { s.run = null; })).toBeNull();
     expect(spoiled((s) => { s.run.themes[0] = "lune"; })).toBeNull();
     expect(spoiled((s) => { s.wave = 99; })).toBeNull();

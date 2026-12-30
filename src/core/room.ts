@@ -4,7 +4,7 @@ import type { TeamMember } from "./types";
 /** Messages d'un salon de duel, entre le jeu et le serveur. Chaque navigateur simule sa propre carte ; le serveur relaie et arbitre. */
 export type ToRoom =
   /** seen : envois adverses déjà reçus, pour ne redonner que les suivants après une coupure. */
-  | { t: "bonjour"; name: string; key: string; version: string; seen: number }
+  | { t: "bonjour"; key: string; version: string; seen: number }
   | { t: "pret"; team: TeamMember[] | null }
   | { t: "envoi"; pack: string; at: number }
   | { t: "etat"; hp: number; wave: number; tick: number }
@@ -25,12 +25,14 @@ export interface RoomView {
   /** Place du gagnant, -1 pour une égalité, null tant que ce n'est pas fini. */
   winner: number | null; ending: Ending | null; again: boolean[];
 }
-/** commence, parti : coop seulement, partie en cours ou déjà quittée. */
-export type RoomError = "commence" | "parti" | "complet" | "introuvable" | "version" | "pseudo" | "trop-vite" | "reseau";
+/** commence, parti : coop seulement, partie en cours ou déjà quittée. compte : clé inconnue du serveur. */
+export type RoomError = "compte" | "commence" | "parti" | "complet" | "introuvable" | "version" | "trop-vite" | "reseau";
 export type FromRoom =
   | RoomView
   | { t: "envoi"; pack: string; at: number; n: number }
   | { t: "etat"; hp: number; wave: number }
+  /** Notre paie, déjà sur notre compte. wave : notre dernière vague. */
+  | { t: "gains"; prismes: number; wave: number }
   | { t: "erreur"; error: RoomError };
 
 /** Sans lettres ni chiffres qui se confondent. */

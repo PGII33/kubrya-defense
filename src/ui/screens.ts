@@ -4,6 +4,7 @@ import { isHard } from "../core/levels";
 import { RELIC } from "../core/relics";
 import { TICKS_PER_SECOND } from "../core/sim";
 import type { Catalog, GameState, LevelDef, RelicDef } from "../core/types";
+import { boardSlot } from "./board";
 import { RARITY } from "./labels";
 import { sfx, updateVolume } from "../audio";
 import { updateMusicVolume } from "../music";
@@ -110,8 +111,20 @@ export function showEndlessEnd(catalog: Catalog, state: GameState, reward: Endle
     <p>${reward.record ? "Gloutombre a demandé ton nom. Mauvais signe, ou très bon signe." : `Ton record${table ? " à plusieurs" : ""} tient toujours : ${best} vagues.`}</p>
     <div class="gains"><span class="gem">+${reward.prismes} Prismes</span>${reward.colle ? `<span class="glue">+${reward.colle} Colle</span>` : ""}</div>
     ${reward.steps ? `<p class="note">${reward.steps > 1 ? `${reward.steps} paliers franchis` : "Un palier franchi"} pour la première fois, bonus compris.</p>` : ""}${loot}
-    <dl><dt>Ennemis vaincus</dt><dd>${state.kills}</dd><dt>Thèmes traversés</dt><dd>${state.run!.themes.length}</dd><dt>Durée</dt><dd>${duration(state)}</dd></dl>${relicList(catalog, state, faces)}${table?.html ?? ""}
+    <dl><dt>Ennemis vaincus</dt><dd>${state.kills}</dd><dt>Thèmes traversés</dt><dd>${state.run!.themes.length}</dd><dt>Durée</dt><dd>${duration(state)}</dd></dl>${relicList(catalog, state, faces)}${table?.html ?? boardSlot("infini")}
     <button class="btn go" data-id="restart" aria-disabled="${!!table?.off}">${table?.label ?? "Repartir"}</button><button class="btn" data-id="menu">Retour au menu</button>`, { ...actions });
+}
+
+/** Le serveur rejoue la partie avant de donner les gains. */
+export function showChecking(menu: () => void) {
+  openSheet(`<h1 id="screen-title">Un instant…</h1><p role="status">Le serveur vérifie ta partie et prépare tes gains.</p>
+    <button class="btn" data-id="menu">Retour au menu<small>Tes gains arriveront sur ton compte</small></button>`, { menu });
+}
+/** La partie est finie, mais ses gains ne sont pas là. waits : elle repartira toute seule. */
+export function showUnpaid(title: string, why: string, waits: boolean, actions: { restart: () => void; menu: () => void; next: (() => void) | null }) {
+  openSheet(`<h1 id="screen-title">${title}</h1><p>${why}</p>${waits ? `<p class="note">Ta partie est gardée : tes gains arriveront dès que le serveur l'aura vérifiée.</p>` : ""}
+    ${actions.next ? `<button class="btn go" data-id="next">Niveau suivant</button>` : ""}
+    <button class="btn${actions.next ? "" : " go"}" data-id="restart">Rejouer</button><button class="btn" data-id="menu">Retour au menu</button>`, { ...actions, next: actions.next ?? (() => {}) });
 }
 
 const duration = (state: GameState) => {

@@ -51,7 +51,7 @@ export interface Profile {
   duels: { won: number; lost: number };
   /** Record à plusieurs, en vagues repoussées. */
   coop: number;
-  /** Identité au classement, choisie au premier envoi d'un score. */
+  /** Identité au classement d'avant la 1.0.0. Elle sert à créer le compte, qui a sa propre clé ensuite. */
   player: Player | null;
 }
 export interface Gain { id: string; isNew: boolean; refund: number }
@@ -168,7 +168,7 @@ export function settleDuel(previous: Profile, won: boolean | null, wave: number)
 /** Mode infini : ce que rapportent les vagues repoussées. Un palier (toutes les 10 vagues) ne se touche qu'une fois. */
 export const ENDLESS_PAY = { wave: 8, boss: 25, step: 10, stepPrismes: 150, stepColle: 2 } as const;
 /** Monstres capturés pendant une partie infinie, un toutes les 10 vagues, parmi les thèmes traversés. */
-function capture(catalog: Catalog, profile: Profile, state: GameState, waves: number): Gain[] {
+function capture(catalog: Catalog, profile: Profile, state: Pick<GameState, "run">, waves: number): Gain[] {
   const themes = catalog.themes.filter((t) => state.run?.themes.includes(t.id));
   const pool = [...new Set(themes.flatMap((t) => t.endless.monsters.map((id) => catalog.enemies[id]!.model)))];
   return pool.length ? Array.from({ length: Math.floor(waves / ENDLESS_PAY.step) }, () => gain(catalog, profile, pool[Math.floor(random(profile) * pool.length)]!)) : [];
@@ -191,7 +191,7 @@ export function settleEndless(catalog: Catalog, previous: Profile, state: GameSt
 }
 
 /** Coop finie ou quittée : la paie du mode infini, sans les paliers, qui se gagnent seul. */
-export function settleCoop(catalog: Catalog, previous: Profile, state: GameState): { profile: Profile; reward: EndlessReward } {
+export function settleCoop(catalog: Catalog, previous: Profile, state: Pick<GameState, "phase" | "wave" | "run">): { profile: Profile; reward: EndlessReward } {
   const profile = copy(previous);
   const waves = wavesHeld(state);
   const bosses = Math.floor(waves / BLOCK);
@@ -251,6 +251,15 @@ export function toggleTeam(catalog: Catalog, previous: Profile, id: string): Pro
   if (team.includes(id)) return team.length > 1 ? { ...previous, team: team.filter((t) => t !== id) } : previous;
   return id in previous.units && team.length < TEAM_SIZE ? { ...previous, team: [...team, id] } : previous;
 }
+
+/** Reprend les choix du joueur, qui ne rapportent rien : équipe, gardien, vagues automatiques et leçons. */
+export function withChoices(catalog: Catalog, profile: Profile, raw: unknown): Profile {
+  const { team, guardian, auto, tutorial } = Object(raw) as Partial<Profile>;
+  const next = parseProfile(catalog, JSON.stringify({ ...profile, team, guardian: guardian ?? null, auto, tutorial: tutorial ?? [] }));
+  return next ? { ...profile, team: next.team, guardian: next.guardian, auto: next.auto, tutorial: next.tutorial } : profile;
+}
+/** Le joueur a bien ces personnages, avec ces évolutions. */
+export const owns = ({ units }: Profile, team: TeamMember[]): boolean => team.every((m) => Object.hasOwn(units, m.id) && (!m.evolved || units[m.id]!.evolved));
 
 /** Relit une sauvegarde sans jamais faire confiance à son contenu. Renvoie null si elle est illisible. */
 export function parseProfile(catalog: Catalog, text: string | null): Profile | null {

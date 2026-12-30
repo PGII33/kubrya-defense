@@ -63,6 +63,8 @@ S'ouvre après le niveau 1-4 (`src/core/endless.ts`). La carte et les vagues se 
 - Gains, gardés même en cas de défaite ou d'arrêt : 8 Prismes par vague tenue, 25 Prismes et 1 Colle par boss, un monstre capturé toutes les 10 vagues.
 - Paliers aux vagues 10, 20, 30… : le boss vient avec ses élites. Le premier passage donne 150 Prismes et 2 Colle de plus.
 
+- **Socles** : chaque zone en a un, la première comprise. On ne pose toujours qu'un gardien : tout de suite, ou plus tard à une meilleure place.
+- **Classement** : le plus de vagues tenues, toutes parties confondues. À égalité, le premier arrivé reste devant. Seules les parties rejouées par le serveur comptent.
 - **Reprise** : la partie est gardée dans le navigateur à chaque vague, achat ou pause (`src/core/resume.ts`). Elle reprend en pause, au même instant ; seuls les tirs en vol sont perdus.
   Une seule partie à la fois : pour en lancer une autre, on reprend la première ou on l'arrête en touchant ses gains.
 
@@ -87,8 +89,8 @@ S'ouvre après le niveau 1-4 (`src/core/daily.ts`, règles dans `data/regles-def
 - Première victoire du jour : 290 Prismes et 2 Colle. Ensuite : 40 Prismes. Une défaite rapporte jusqu'à 60 % de ces 40 Prismes et n'empêche pas de réessayer.
 - Le jour change à minuit UTC, soit 1 h du matin en France l'hiver et 2 h l'été.
 - Classement du jour : Noyau restant, puis durée depuis la première vague (la pause et la préparation ne comptent pas), puis premier arrivé. Victoires seulement, meilleur score de chacun.
-- Le jeu envoie les commandes du joueur (`src/core/replay.ts`), jamais un score : le serveur rejoue la partie. Il croit encore le joueur sur les personnages qu'il possède, jusqu'aux comptes de la 1.0.
-- Une partie commencée avant minuit UTC s'envoie jusqu'à deux heures après.
+- Le jeu envoie les commandes du joueur (`src/core/replay.ts`), jamais un score : le serveur rejoue la partie. Il vérifie aussi que l'équipe est bien à lui.
+- Une partie commencée avant minuit UTC se classe jusqu'à deux heures après. Jouée hors ligne, elle se paie encore le lendemain, sans classement.
 
 ## Duel
 Règles dans `src/core/duel.ts`, envois dans `data/duel.json`. Choix de Micky (29 décembre 2026) : envoi de monstres, équipes au choix du salon, invitation par code ou lien.
@@ -100,13 +102,14 @@ Règles dans `src/core/duel.ts`, envois dans `data/duel.json`. Choix de Micky (2
 - Victoire : 80 Prismes. Défaite ou égalité : 35. Rien avant la vague 4.
 - Équilibre des robots : sur 12 duels, celui qui attaque en gardant une réserve bat 3 fois sur 4 celui qui n'attaque jamais ; celui qui attaque sans se défendre perd 3 fois sur 4 contre lui. Un duel entre robots dure environ 7 minutes.
 
-Chaque navigateur simule sa carte et envoie ses monstres ; le serveur (`server/salon.ts`) relaie, garde l'heure et désigne le gagnant. Il croit les joueurs sur leur propre partie : un duel se joue entre amis. Messages décrits dans `src/core/room.ts`.
+Chaque navigateur simule sa carte et envoie ses monstres ; le serveur (`server/salon.ts`) relaie, garde l'heure et désigne le gagnant. Il croit les joueurs sur leur propre partie : un duel se joue entre amis. Il vérifie les équipes personnelles et paie lui-même, selon la vague de son horloge. Messages décrits dans `src/core/room.ts`.
 Un joueur absent plus de 60 s perd. En revenant avant, sa partie se rejoue jusqu'au présent.
 
 ## Coop
 Règles dans `src/core/coop.ts` et `endless.ts` (`coopContent`). Choix de Micky (30 décembre 2026) : mode infini, chacun sa bourse, chacun son équipe.
 - De 2 à 4 joueurs, une carte, un Noyau. Ouverte à tous, même si le mode infini ne l'est pas encore.
-- Par joueur en plus : 2 dalles par zone, un socle, et des ennemis 75 % plus solides. Leur nombre ne change pas.
+- Par joueur en plus : 2 dalles par zone et des ennemis 75 % plus solides. Leur nombre ne change pas.
+- Un socle par zone, comme en solo : le premier arrivé le prend. Au départ il n'y en a donc qu'un, et six sur une carte complète. Un gardien par joueur.
 - Un ennemi vaincu et une vague lancée rapportent à chacun autant qu'en solo. Ce que produit ou vole une tour va à son propriétaire. Un boss voleur fait les poches de tous.
 - Les bonus de faction ne valent que pour les tours de l'équipe. Auras, copies et pouvoirs aident tout le monde. Chaque gardien a sa jauge.
 - On n'améliore, ne règle et ne revend que ses tours. On peut donner 25 ou 100 Gravats.
@@ -117,12 +120,20 @@ Règles dans `src/core/coop.ts` et `endless.ts` (`coopContent`). Choix de Micky 
 - Gains de chacun : ceux du mode infini, sans les paliers. Record à part.
 - Équilibre des robots : à 2, 3 ou 4, ils tiennent à peu près autant de vagues qu'en solo.
 
-Chaque navigateur simule toute la partie. Le serveur (`server/table.ts`) date et numérote les commandes, et tient l'horloge ; il ne simule rien. Messages dans `src/core/table.ts`.
-Une commande en retard fait revenir au pas où elle s'applique, puis tout se rejoue (`src/core/follow.ts`). À chaque vague, un joueur dépose l'état : les autres comparent leur empreinte, et se recalent si elle diffère.
+Chaque navigateur simule toute la partie. Le serveur (`server/table.ts`) date et numérote les commandes, et tient l'horloge. Messages dans `src/core/table.ts`.
+Une commande en retard fait revenir au pas où elle s'applique, puis tout se rejoue (`src/core/follow.ts`). À chaque vague, le serveur rejoue la partie jusque-là : chacun compare son empreinte, et se recale si elle diffère. C'est aussi cet état qui décide de la fin et des gains.
 Tous les navigateurs doivent donc calculer pareil : dans `src/core/`, ni `**`, ni `Math.pow`, `sin`, `exp` ou `hypot`.
 
+## Comptes
+Un pseudo, et un mot de passe facultatif, qui permet seul de se connecter ailleurs (`server/worker.ts`, `src/account.ts`). Chaque appareil a sa propre clé. Changer de mot de passe déconnecte les autres.
+- La progression de l'appareil entre dans le compte à sa création, sans vérification. Ensuite, le serveur calcule tout (`server/compte.ts`) : gains, butin, invocations et évolutions.
+- Le navigateur envoie le journal de la partie, jamais son résultat. Une partie ne se paie qu'une fois, et les parties mises bout à bout ne peuvent pas durer moins que le temps passé, en vitesse 4.
+- Hors ligne, les parties attendent dans le navigateur. Un niveau gagné ouvre le suivant tout de suite.
+- Une partie doit être vérifiée avec la version du jeu où elle a été jouée. Après une mise à jour, une partie infinie en cours s'arrête au dernier boss vérifié et donne ses gains.
+- Pseudo oublié ou mot de passe perdu : pas d'adresse e-mail, donc pas de secours, sauf depuis un appareil encore connecté, où l'on peut en changer.
+
 ## Sauvegarde
-La progression reste dans le navigateur. Les réglages, ouverts depuis les menus, en donnent un code (`src/core/backup.ts`) à coller sur un autre appareil. Il remplace toute la progression, après confirmation.
+Sans compte, la progression reste dans le navigateur. Les réglages, ouverts depuis les menus, en donnent un code (`src/core/backup.ts`) à coller sur un autre appareil. Il remplace toute la progression, après confirmation.
 Un code abîmé est refusé. Il ne contient ni la partie infinie en cours, ni les réglages.
 
 ## Bonus entre tours
@@ -163,7 +174,7 @@ Pip et La Recolleuse comptent tous les deux : à eux deux, ils font d'une paire 
 | Morceaux | Tours 8 % moins chères | 16 % |
 
 ## Gardiens
-Des tours à part, de n'importe quelle rareté. Un seul par partie, sur le socle doré (`pedestal` dans la carte), en plus des 5 tours de l'équipe.
+Des tours à part, de n'importe quelle rareté. Un seul par partie, sur un socle doré (`pedestal` dans la carte, `pedestals` en mode infini), en plus des 5 tours de l'équipe.
 - Il ne se pose qu'une fois et ne se revend pas. Il n'évolue pas : un doublon rend des Prismes, selon sa rareté.
 - Il profite des bonus de faction, mais ne compte pas pour les obtenir.
 - **Jauge** : elle se charge seulement quand il est posé. Un ennemi vaincu vaut 1, une élite 5, un boss 10. Elle s'arrête une fois pleine.

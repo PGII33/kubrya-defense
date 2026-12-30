@@ -8,9 +8,7 @@ import trials from "../data/trials.json";
 import specials from "../data/vagues-speciales.json";
 import towers from "../data/towers.json";
 import units from "../data/units.json";
-import { withFactions } from "./core/factions";
-import { findLevel } from "./core/levels";
-import { withSpecials } from "./core/specials";
+import { levelContent } from "./core/replay";
 import type { Catalog, Content, DailyRule, EnemyDef, LevelDef, RelicDef, SpecialWave, TeamMember, ThemeDef, TowerDef } from "./core/types";
 
 const byId = <T extends { id: string }>(list: T[]) => Object.fromEntries(list.map((item) => [item.id, item]));
@@ -29,7 +27,4 @@ export const CATALOG: Catalog = {
 };
 
 /** Contenu d'une partie, bonus de faction de l'équipe compris. */
-export function contentOf(levelId: string, team: TeamMember[] = []): Content {
-  const level = findLevel(CATALOG, levelId)!;
-  return withSpecials(CATALOG, withFactions({ towers: CATALOG.towers, enemies: CATALOG.enemies, waves: level.waves, map: level.map }, team));
-}
+export const contentOf = (levelId: string, team: TeamMember[] = []): Content => levelContent(CATALOG, levelId, team);

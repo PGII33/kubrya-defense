@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG } from "../src/content";
-import { ballot, createCoop, freeze, printOf, stepCoop, thaw, VOTE_TIME, type CoopGame, type Order } from "../src/core/coop";
-import { endlessContent, wavesHeld } from "../src/core/endless";
+import { ballot, COOP_MAX, createCoop, freeze, printOf, runCoop, stepCoop, thaw, VOTE_TIME, type CoopGame, type Order } from "../src/core/coop";
+import { coopContent, MAX_ZONES, wavesHeld } from "../src/core/endless";
 import { Follower } from "../src/core/follow";
 import { newProfile, settleCoop } from "../src/core/profile";
 import { nextRandom } from "../src/core/rng";
-import { asSeat, contentAs, isPedestal, sellValue } from "../src/core/sim";
+import { asSeat, contentAs, sellValue } from "../src/core/sim";
 import type { Command } from "../src/core/types";
 import { decide, PLANS, playCoop, playEndless, rankSlots } from "./bot";
 
@@ -19,6 +19,12 @@ const rich = (game: CoopGame, gravats = 5000): CoopGame => ({ ...game, state: { 
 const purses = (game: CoopGame) => game.state.coop!.seats.map((s) => s.gravats);
 const choosing = (): CoopGame => { const game = createCoop(CATALOG, 3, TEAMS); return { ...game, state: { ...game.state, wave: 5, phase: "choix" } }; };
 
+/** Une carte de trois zones, donc trois socles. */
+const wide = (): CoopGame => {
+  const { state } = createCoop(CATALOG, 1, TEAMS);
+  const run = { ...state.run!, themes: CATALOG.themes.slice(0, 3).map((t) => t.id) };
+  return { content: coopContent(CATALOG, TEAMS, run), state: { ...state, run } };
+};
 /** Une partie de robots, avec toutes ses commandes datées. */
 function record(seed: number, ticks: number) {
   let game = createCoop(CATALOG, seed, TEAMS);
@@ -41,16 +47,21 @@ function record(seed: number, ticks: number) {
 }
 
 describe("coop", () => {
-  it("donne à chacun son socle et assez de dalles, sans toucher à la carte du mode infini", () => {
+  it("un socle par zone, et plus de socles que de joueurs une fois la carte au complet", () => {
     for (let seed = 1; seed <= 12; seed++) for (const count of [2, 3, 4]) {
       const { content } = createCoop(CATALOG, seed, Array.from({ length: count }, (_, i) => TEAMS[i % 3]!));
       const { map } = content;
       expect(new Set(map.slots.map(String)).size).toBe(map.slots.length);
-      expect(map.pedestals).toHaveLength(count);
-      expect(map.slots.length - count).toBe(9 + 2 * (count - 1));
-      expect(map.slots.filter((_, i) => isPedestal(map, i))).toHaveLength(count);
+      expect(map.slots.length - 1).toBe(9 + 2 * (count - 1));
+      const teams = Array.from({ length: count }, (_, i) => TEAMS[i % 3]!);
+      for (let zones = 1; zones <= MAX_ZONES + 1; zones++) {
+        const big = coopContent(CATALOG, teams, { seed, relics: [], themes: Array.from({ length: zones }, (_, i) => CATALOG.themes[(seed + i) % CATALOG.themes.length]!.id) }).map;
+        expect(big.pedestals).toHaveLength(Math.min(zones, MAX_ZONES));
+        expect(new Set(big.slots.map(String)).size).toBe(big.slots.length);
+        for (const zone of big.zones!) expect(big.pedestals!.filter((slot) => { const [x, y] = big.slots[slot]!; return x >= zone.x && x < zone.x + zone.width && y >= zone.y && y < zone.y + zone.height; })).toHaveLength(1);
+      }
     }
-    expect(endlessContent(CATALOG, TEAMS[0]!, { seed: 1, themes: ["foret"].filter((id) => CATALOG.themes.some((t) => t.id === id)).concat(CATALOG.themes[0]!.id), relics: [] }).map.pedestals).toBeUndefined();
+    expect(MAX_ZONES).toBeGreaterThan(COOP_MAX);
   });
 
   it("chacun paie de sa bourse, et ne touche qu'à ses tours", () => {
@@ -64,12 +75,21 @@ describe("coop", () => {
     for (const command of [{ type: "ameliorer", id: tower.id }, { type: "revendre", id: tower.id }, { type: "cibler", id: tower.id, target: "solide" }] as Command[]) game = does(game, 0, command);
     expect(game.state.towers[0]).toMatchObject({ level: 0, target: "premier" });
     expect(purses(game)).toEqual(paid);
-    // Une tour hors de son équipe, ou sur le socle d'un autre.
-    game = does(game, 0, { type: "poser", slot: 1, tower: "cigale" });
-    game = does(game, 0, { type: "poser", slot: game.content.map.pedestals![1]!, tower: "souche" });
+    // Une tour hors de son équipe.
+    expect(does(game, 0, { type: "poser", slot: 1, tower: "cigale" }).state.towers).toHaveLength(1);
+  });
+
+  it("chacun pose son gardien sur le socle qu'il veut, une seule fois", () => {
+    let game = rich(wide());
+    const [first, second, third] = game.content.map.pedestals as [number, number, number];
+    game = does(game, 0, { type: "poser", slot: second, tower: "souche" });
     expect(game.state.towers).toHaveLength(1);
-    game = does(game, 0, { type: "poser", slot: game.content.map.pedestals![0]!, tower: "souche" });
-    expect(game.state.towers).toHaveLength(2);
+    // Déjà pris, déjà posé, ou pas un gardien.
+    expect(does(game, 1, { type: "poser", slot: second, tower: "bourdon" }).state.towers).toHaveLength(1);
+    expect(does(game, 0, { type: "poser", slot: first, tower: "souche" }).state.towers).toHaveLength(1);
+    expect(does(game, 0, { type: "poser", slot: first, tower: "pip" }).state.towers).toHaveLength(1);
+    game = does(does(game, 1, { type: "poser", slot: first, tower: "bourdon" }), 2, { type: "poser", slot: third, tower: "scaphandre" });
+    expect(game.state.towers.map((t) => t.owner)).toEqual([0, 1, 2]);
   });
 
   it("les bonus de faction ne valent que pour leur équipe", () => {
@@ -140,7 +160,7 @@ describe("coop", () => {
   });
 
   it("chaque gardien a sa jauge et son pouvoir", () => {
-    let game = rich(createCoop(CATALOG, 1, TEAMS));
+    let game = rich(wide());
     for (const [seat, tower] of [[0, "souche"], [1, "bourdon"]] as const) game = does(game, seat, { type: "poser", slot: game.content.map.pedestals![seat]!, tower });
     const coop = game.state.coop!;
     game = run(does({ ...game, state: { ...game.state, coop: { ...coop, seats: coop.seats.map((s) => ({ ...s, gauge: 999 })) } } }, 0, { type: "lancerVague" }), 60);
@@ -179,8 +199,9 @@ describe("coop", () => {
     for (const order of orders) full.receive(order);
     full.advance(1200, () => true, () => {});
     full.advance(1300, () => true, () => {});
-    const report = full.report(1200)!;
-    expect(report.n).toBe(orders.filter((o) => o.at < 1200).at(-1)!.n);
+    // Ce que fait le serveur à chaque vague.
+    const report = { n: orders.filter((o) => o.at < 1200).at(-1)!.n, state: freeze(runCoop(CATALOG, createCoop(CATALOG, 9, TEAMS), orders, 1200).state) };
+    expect(full.check(1200, printOf(report.state))).toBe(true);
     const rest = orders.filter((o) => o.at >= 1200);
 
     const lost = new Follower(CATALOG, 9, TEAMS);

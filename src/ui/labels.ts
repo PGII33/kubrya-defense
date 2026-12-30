@@ -1,9 +1,27 @@
+import { PASSWORD_MIN, type Refusal } from "../core/account";
 import { FACTION_BONUS, type BonusFaction } from "../core/factions";
+import { NAME_MAX } from "../core/player";
 import { BEATS, type Faction, type Nature, type Rarity, type Role } from "../core/rules";
 import { powerOf, type AuraKind } from "../core/sim";
 import type { ThreatId } from "../core/threats";
 import type { AttackKind, Source, SpecialId, TowerDef, TowerLevel } from "../core/types";
 
+/** Pourquoi le serveur a dit non. */
+export const WHY: Record<Refusal, string> = {
+  pseudo: `Ce pseudo ne va pas : 2 à ${NAME_MAX} lettres, chiffres, espaces ou tirets.`,
+  "pseudo-pris": "Ce pseudo est déjà pris. Choisis-en un autre.",
+  "mot-de-passe": `Il faut un mot de passe de ${PASSWORD_MIN} caractères au moins.`,
+  identifiants: "Pseudo ou mot de passe incorrect.",
+  compte: "Cet appareil n'est plus connecté à ton compte. Reconnecte-toi depuis le menu.",
+  version: "Le jeu vient de changer de version. Ferme-le puis rouvre-le.",
+  ancienne: "Cette partie date d'une version précédente du jeu : le serveur ne sait plus la vérifier.",
+  jour: "Ce défi est terminé.",
+  partie: "Le serveur n'a pas pu vérifier cette partie.",
+  prismes: "Il te manque des Prismes.",
+  banniere: "L'heure a tourné : la bannière vient de changer. Regarde la nouvelle avant de tirer.",
+  "trop-vite": "Trop de demandes d'un coup. Attends une minute.",
+  reseau: "Le serveur ne répond pas. Vérifie ta connexion.",
+};
 /** Une couleur par place, en coop : pastille du joueur, anneau et niveaux de ses tours. */
 export const SEAT_COLORS = ["#4da3ff", "#ff8a3d", "#9be33d", "#ff6bd0"] as const;
 export const RARITY: Record<Rarity, string> = { brut: "Brut", taille: "Taillé", poli: "Poli", grave: "Gravé", runique: "Runique", primordial: "Primordial" };

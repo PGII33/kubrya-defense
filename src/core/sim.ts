@@ -64,10 +64,8 @@ export const defOf = (content: Content, tower: Pick<Tower, "type" | "owner">): T
 export const seatOf = (state: GameState): number => state.coop?.acting ?? 0;
 /** Le joueur suivi peut améliorer, régler ou revendre cette tour : la sienne, ou celle d'un absent. */
 export const manages = (state: GameState, tower: Pick<Tower, "owner">): boolean => tower.owner === seatOf(state) || !!state.coop?.seats[tower.owner]?.away;
-/** Un socle, le sien ou celui d'un autre joueur. */
+/** Dalle réservée à un gardien. S'il y en a plusieurs, chaque joueur pose le sien sur celle qu'il veut. */
 export const isPedestal = (map: Pick<Content["map"], "pedestal" | "pedestals">, slot: number): boolean => map.pedestals?.includes(slot) ?? slot === map.pedestal;
-/** Socle du joueur suivi. */
-export const pedestalOf = (content: Content, state: GameState): number => content.map.pedestals?.[seatOf(state)] ?? content.map.pedestal;
 
 /** Même partie, vue par un autre joueur : sa bourse, son équipe et sa jauge passent à la racine. */
 export function asSeat(state: GameState, seat: number): GameState {
@@ -165,7 +163,7 @@ export function bossOf(content: Content, enemy: Pick<Enemy, "type" | "phase">): 
 }
 export function canPlace(content: Content, state: GameState, slot: number, type: string): boolean {
   const def = contentAs(content, seatOf(state)).towers[type];
-  return !!def && (isGuardian(def) ? slot === pedestalOf(content, state) : !isPedestal(content.map, slot)) && state.team.some((member) => member.id === type) && !isOver(state) && slot in content.map.slots && !state.towers.some((t) => t.slot === slot) && !isDrowned(content, state, slot)
+  return !!def && isGuardian(def) === isPedestal(content.map, slot) && state.team.some((member) => member.id === type) && !isOver(state) && slot in content.map.slots && !state.towers.some((t) => t.slot === slot) && !isDrowned(content, state, slot)
     && state.gravats >= priceOf(state, def.base[0]!.cost)
     && (def.max === null || state.towers.filter((t) => t.type === type && t.owner === seatOf(state)).length < def.max);
 }
@@ -293,8 +291,12 @@ function run(content: Content, state: GameState, command: Command) {
     state.events.push({ type: "don", from: seatOf(state), to, amount });
     return;
   }
-  // Votes et présences sont l'affaire de coop.ts.
+  // Votes et présences sont l'affaire de coop.ts, et de replay.ts pour les choix en solo.
   if (command.type === "voter" || command.type === "presence") return;
+  if (command.type === "reprise") {
+    state.projectiles = [];
+    return;
+  }
   if (command.type === "pouvoir") {
     if (canUsePower(content, state)) unleash(content, state);
     return;

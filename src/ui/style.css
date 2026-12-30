@@ -500,3 +500,6 @@ button.keeper:hover { filter: brightness(1.1); }
 .voices { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 4px; background: var(--gold); color: #35260a; font: 15px/1.2 var(--title); text-shadow: none; }
 .seats + .note { margin-top: 10px !important; }
 .sheet > .btn + .note { margin: 14px 0 0; }
+
+/* Compte */
+.btn.account { width: 100%; margin-bottom: 14px; }

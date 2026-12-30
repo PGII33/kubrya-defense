@@ -5,7 +5,7 @@ import { dailyContent, dailyOf } from "../src/core/daily";
 import { createDuel, loanOf, TRAVEL } from "../src/core/duel";
 import { pathLength, pointAt } from "../src/core/path";
 import { floodOf } from "../src/core/route";
-import { BRANCH_LEVEL, canPlace, canSend, canUsePower, contentAs, createGame, isOver, isPedestal, pedestalOf, seatOf, step, upgradeCost, asSeat } from "../src/core/sim";
+import { BRANCH_LEVEL, canPlace, canSend, canUsePower, contentAs, createGame, isOver, isPedestal, seatOf, step, upgradeCost, asSeat } from "../src/core/sim";
 import type { Command, Content, GameState, PathIndex, TeamMember } from "../src/core/types";
 
 export interface Plan {
@@ -37,15 +37,16 @@ export function rankSlots({ map, waves }: Content): number[] {
 export function decide(content: Content, state: GameState, plan: Plan, slots = rankSlots(content)): Command[] {
   const commands: Command[] = [];
   if (state.tick % 15 === 0) {
-    const socle = pedestalOf(content, state);
+    const socles = content.map.pedestals ?? [content.map.pedestal];
     const own = state.towers.filter((t) => t.owner === seatOf(state));
-    const count = own.filter((t) => t.slot !== socle).length;
-    if (plan.guardian && state.wave >= 3 && canPlace(content, state, socle, plan.guardian)) commands.push({ type: "poser", slot: socle, tower: plan.guardian });
+    const count = own.filter((t) => !socles.includes(t.slot)).length;
+    const socle = plan.guardian && state.wave >= 3 ? socles.find((s) => canPlace(content, state, s, plan.guardian!)) : undefined;
+    if (socle !== undefined) commands.push({ type: "poser", slot: socle, tower: plan.guardian! });
     if (canUsePower(content, state) && state.enemies.length >= 4) commands.push({ type: "pouvoir" });
     const type = plan.order[Math.min(count, plan.order.length - 1)]!;
     const path = plan.path ?? 0;
     const cheapest = own
-      .map((t) => ({ id: t.id, guard: t.slot === socle, cost: upgradeCost(content, t, t.level + 1 === BRANCH_LEVEL && t.slot !== socle ? path : t.path) }))
+      .map((t) => ({ id: t.id, guard: socles.includes(t.slot), cost: upgradeCost(content, t, t.level + 1 === BRANCH_LEVEL && !socles.includes(t.slot) ? path : t.path) }))
       .filter((t): t is { id: number; guard: boolean; cost: number } => t.cost !== null)
       .sort((a, b) => a.cost - b.cost)[0];
     const price = content.towers[type]!.base[0]!.cost;

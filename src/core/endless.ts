@@ -55,7 +55,7 @@ function shuffled<T>(list: T[], seed: number, step: number): T[] {
 }
 
 /** Dalles d'une zone : les cases qui voient le plus de chemin, sans former de gros blocs. */
-function slotsOf(path: Point[], count: number, players: number): { slots: Point[]; pedestals: Point[] } {
+function slotsOf(path: Point[], count: number, players: number): Point[] {
   const road = Array.from({ length: pathLength(path) + 1 }, (_, d) => pointAt(path, d));
   const cells: { x: number; y: number; seen: number }[] = [];
   for (let x = 0; x < WIDTH; x++)
@@ -68,19 +68,26 @@ function slotsOf(path: Point[], count: number, players: number): { slots: Point[
     // À plusieurs, il faut plus de dalles : les blocs peuvent être un peu plus gros.
     if (kept.length < count && touching < (players > 1 ? 3 : 2)) kept.push([x, y]);
   }
-  const free = cells.filter((c) => !kept.some(([x, y]) => x === c.x && y === c.y)).slice(0, players);
-  return { slots: kept, pedestals: free.map((c) => [c.x, c.y]) };
+  // Le socle prend la meilleure case qui reste, et vient en dernier.
+  const free = cells.find((c) => !kept.some(([x, y]) => x === c.x && y === c.y))!;
+  return [...kept, [free.x, free.y]];
 }
+
+/** Dalles d'une zone, sans compter son socle. */
+const slotsIn = (zone: number, players = 1) => (zone ? 7 : 9) + 2 * (players - 1);
+/** Jusqu'à la 0.16, seule la première zone avait un socle : numéro d'aujourd'hui d'une dalle de cette époque, en solo. */
+export const slotSince = (old: number): number => (old <= slotsIn(0) ? old : old + Math.floor((old - slotsIn(0) - 1) / slotsIn(1)));
 
 /** Assemble les zones choisies. Les dalles gardent leur numéro quand la carte s'agrandit. */
 function mapOf(run: EndlessRun, players = 1): MapDef {
   const zones = run.themes.slice(0, MAX_ZONES).map((theme, i) => {
     const shapes = SHAPES[i]!;
     const shape = shapes[Math.floor(roll(run.seed, i) * shapes.length)]!;
-    const { slots, pedestals } = slotsOf(shape, (i ? 7 : 9) + 2 * (players - 1), players);
-    // Le socle est à côté du Noyau, juste après les dalles de la première zone : son numéro ne bougera plus.
-    return { theme, place: PLACES[i]!, shape, slots: i ? slots : [...slots, ...pedestals] };
+    return { theme, place: PLACES[i]!, shape, slots: slotsOf(shape, slotsIn(i, players), players) };
   });
+  // Un socle par zone, après ses dalles : agrandir la carte ne change aucun numéro.
+  let count = 0;
+  const pedestals = zones.map((z) => (count += z.slots.length) - 1);
   const left = Math.min(...zones.map((z) => z.place[0]));
   const at = ([column, row]: Point) => ([x, y]: Point): Point => [(column - left) * WIDTH + x, row * HEIGHT + y];
   return {
@@ -88,8 +95,7 @@ function mapOf(run: EndlessRun, players = 1): MapDef {
     coreHp: 20, startGravats: 190, prepTime: 12, earlyBonusPerSecond: 2, sellRatio: 0.7,
     path: [...zones].reverse().flatMap((z) => z.shape.map(at(z.place))),
     slots: zones.flatMap((z) => z.slots.map(at(z.place))),
-    pedestal: zones[0]!.slots.length - players,
-    ...(players > 1 && { pedestals: Array.from({ length: players }, (_, i) => zones[0]!.slots.length - players + i) }),
+    pedestal: pedestals[0]!, pedestals,
     zones: zones.map((z) => ({ theme: z.theme, x: (z.place[0] - left) * WIDTH, y: z.place[1] * HEIGHT, width: WIDTH, height: HEIGHT })),
   };
 }
@@ -188,5 +194,5 @@ export function chooseTheme(catalog: Catalog, previous: GameState, id: string): 
 }
 
 /** Vagues entièrement repoussées. */
-export const wavesHeld = (state: GameState): number =>
+export const wavesHeld = (state: Pick<GameState, "phase" | "wave">): number =>
   state.phase === "vague" || state.phase === "defaite" ? Math.max(0, state.wave - 1) : state.wave;

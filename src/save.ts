@@ -1,7 +1,7 @@
 import { CATALOG } from "./content";
 import { newProfile, parseProfile, type Profile } from "./core/profile";
-import { parseRun, serializeRun } from "./core/resume";
-import type { Content, GameState } from "./core/types";
+import { parseRun, serializeRun, type Journal } from "./core/resume";
+import type { GameState } from "./core/types";
 
 const KEY = "kubrya-defense";
 const RUN = `${KEY}-infini`;
@@ -45,9 +45,9 @@ export function saveProfile(profile: Profile) {
 }
 
 /** Partie infinie en cours, gardée jusqu'à ce que ses gains soient touchés. */
-export const loadRun = (): { content: Content; state: GameState } | null => parseRun(CATALOG, read(RUN));
-export function saveRun(state: GameState) {
-  const text = serializeRun(state);
+export const loadRun = () => parseRun(CATALOG, read(RUN));
+export function saveRun(state: GameState, log: Journal | null) {
+  const text = serializeRun(state, log);
   if (text) write(RUN, text);
 }
 export function clearRun() {
