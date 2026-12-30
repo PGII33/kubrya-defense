@@ -10,7 +10,7 @@ import { BLOCK, chooseRelic, chooseTheme, createEndless, ENDLESS, relicOffer } f
 import { evolve, isUnlocked, LESSONS, membersOf, newProfile, pull, settle, settleDaily, settleEndless, teamOf, type EndlessReward, type Profile, type Reward } from "./core/profile";
 import { floodOf, turnsAt } from "./core/route";
 import { baseId, findLevel, isHard, isTrial, nextLevelId } from "./core/levels";
-import { applyCommands, asSeat, contentAs, createGame, isOver, linkedTo, nextIsFree, rangeOf, seatOf, step, TICKS_PER_SECOND } from "./core/sim";
+import { applyCommands, asSeat, canLaunch, contentAs, createGame, guardianOf, isGuardian, isOver, linkedTo, nextIsFree, rangeOf, seatOf, step, TICKS_PER_SECOND } from "./core/sim";
 import type { Paid, Played, Refusal } from "./core/account";
 import { bannerAt } from "./core/banner";
 import type { Player } from "./core/player";
@@ -37,8 +37,10 @@ import { ROOM_WHY, say } from "./ui/room";
 import { Lobby, showDoor, showDuelEnd, showWaiting } from "./ui/duel";
 import { Hud } from "./ui/hud";
 import { Menu } from "./ui/menu";
+import { cardAt, fits, previewRange, tapSlot } from "./ui/placement";
+import { shortcutOf } from "./ui/keys";
 import { relicList, showChecking, showChoice, showDuelMenu, showEnd, showEndlessEnd, showEpilogue, showPause, showRelics, showSettings, showUnpaid, type Vote } from "./ui/screens";
-import { closeSheet, escapeSheet } from "./ui/sheet";
+import { closeSheet, escapeSheet, sheetOpen } from "./ui/sheet";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
 const app = document.querySelector<HTMLElement>("#app")!;
@@ -70,7 +72,11 @@ let profile = loadProfile();
 let match: Match | null = null;
 let selected: number | null = null;
 let hovered: number | null = null;
-let previewRange: number | null = null;
+/** Carte survolée à la souris, et carte choisie au doigt avant de la poser. */
+let hoveredCard: string | null = null;
+let armed: string | null = null;
+/** Choisie au clavier, sans dalle : un clic sur une dalle libre la pose. */
+let armedByKey = false;
 let paused = false;
 /** Le choix de thème s'ouvre seul une fois ; ensuite, un bouton le rouvre. */
 let offered = false;
@@ -87,12 +93,19 @@ function cut() {
   clearCinema();
 }
 
+function toggleSpeed() {
+  if (match?.duel) return;
+  if (match?.shared) table?.send({ t: "rythme", rate: (table.rate % RATES.length) + 1 });
+  else speed = (speed % MAX_SPEED) + 1;
+}
+
 const hud = new Hud(faces, {
   send,
   close: () => select(null),
   togglePause: () => pause(!paused),
-  toggleSpeed: () => { if (match?.shared) table?.send({ t: "rythme", rate: (table.rate % RATES.length) + 1 }); else speed = (speed % MAX_SPEED) + 1; },
-  preview: (range) => { previewRange = range; },
+  toggleSpeed,
+  preview: (card) => { hoveredCard = card; },
+  arm: (card) => { armed = card; },
   choose: () => { if (match?.shared) voting = true; else offer(); },
   mate: gift,
   resized: () => reframe(),
@@ -561,7 +574,8 @@ function openMenu(tab?: "histoire" | "tours" | "invocation") {
 
 function select(slot: number | null) {
   selected = slot;
-  previewRange = null;
+  armed = hoveredCard = null;
+  armedByKey = false;
 }
 
 /** Inscrit une commande au journal de la partie. */
@@ -871,7 +885,15 @@ canvas.addEventListener("pointerup", (event) => {
   if (film?.rate === 0) return cut();
   if (moved > 16 || isOver(match.state)) return;
   const slot = view.pick(event.clientX, event.clientY);
-  select(slot === selected ? null : slot);
+  const card = armed;
+  const byKey = armedByKey;
+  const tap = tapSlot(match.content, match.state, selected, slot, card, byKey);
+  select(tap.selected);
+  armed = tap.armed;
+  armedByKey = byKey && armed !== null;
+  if (tap.place) send({ type: "poser", slot: slot!, tower: tap.place });
+  // Choisie au clavier mais refusée : on dit pourquoi.
+  else if (byKey && card && armed && slot !== null) hud.toast(hud.why(slot, card));
 });
 canvas.addEventListener("pointercancel", () => { down = null; });
 canvas.addEventListener("pointermove", (event) => {
@@ -880,13 +902,42 @@ canvas.addEventListener("pointermove", (event) => {
   canvas.style.cursor = hovered === null ? "" : "pointer";
 });
 canvas.addEventListener("pointerleave", () => { hovered = null; });
+/** Touche 1 à 6 : comme toucher la carte, ou la choisir avant la dalle. */
+function pickCard(index: number) {
+  if (!match) return;
+  const { content, state } = match;
+  const card = cardAt(content, state.team, index);
+  if (!card) return;
+  if (selected !== null && fits(content, state, selected, card)) return hud.press(`#panel [data-tower="${card}"]`);
+  if (armedByKey && armed === card && selected === null) return select(null);
+  const def = content.towers[card]!;
+  if (isGuardian(def) && guardianOf(content, state)) return hud.toast("Ton gardien est déjà posé");
+  select(null);
+  armed = card;
+  armedByKey = true;
+  hud.toast(`${def.short} : clique sur une dalle libre`);
+}
+const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || target.matches("input:not([type=range]), textarea, select"));
+/** En partie, Espace lance la vague et n'appuie pas en plus sur le bouton qui a le focus. */
+function holdSpace(event: KeyboardEvent) {
+  if (event.code === "Space" && match && !sheetOpen() && !isTyping(event.target) && !event.ctrlKey && !event.altKey && !event.metaKey) event.preventDefault();
+}
+// Firefox appuie sur le bouton au relâchement de la touche.
+addEventListener("keyup", holdSpace);
 addEventListener("keydown", (event) => {
-  if (event.repeat) return;
-  if (event.key === "Escape" && escapeSheet()) return;
+  holdSpace(event);
+  const shortcut = shortcutOf(event, { typing: isTyping(event.target), sheet: sheetOpen() });
+  if (!shortcut) return;
+  if (shortcut === "echap" && escapeSheet()) return;
   if (!match || isOver(match.state)) return;
-  if (event.key === "Escape" && selected !== null) select(null);
-  else if (event.key === "Escape" || event.key.toLowerCase() === "p") pause(!paused);
-  else if (event.key.toLowerCase() === "e" && !paused) send({ type: "pouvoir" });
+  if (typeof shortcut === "object") pickCard(shortcut.carte);
+  else if (shortcut === "echap" && (selected !== null || armed !== null)) select(null);
+  else if (shortcut === "echap" || shortcut === "pause") pause(!paused);
+  else if (shortcut === "pouvoir") { if (!paused) send({ type: "pouvoir" }); }
+  else if (shortcut === "lancer") { if (canLaunch(match.content, match.state)) send({ type: "lancerVague" }); }
+  else if (shortcut === "vitesse") toggleSpeed();
+  else if (shortcut === "ameliorer") hud.upgrade();
+  else hud.press('[data-do="sell"]');
 });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;
@@ -970,9 +1021,11 @@ function frame(now: number) {
   const { state, previous, accumulator, content } = match;
   const shown = selected ?? hovered;
   const tower = shown === null ? undefined : state.towers.find((t) => t.slot === shown);
-  view.select(shown, tower ? rangeOf(content, state, tower) : selected === null ? 0 : previewRange ?? content.towers[state.team[0]!.id]!.base[0]!.range,
+  // Sans tour sur la dalle, la portée est celle de la carte survolée ou choisie, et d'elle seule.
+  const card = tower || shown === null ? null : [hoveredCard, armed].find((c) => c && fits(content, state, shown, c));
+  view.select(shown, tower ? rangeOf(content, state, tower) : card ? previewRange(content, state, shown!, card) : 0,
     tower ? linkedTo(content, state, tower).map((t) => t.slot) : []);
-  hud.update(state, selected, paused, match.shared ? table?.rate || 1 : speed);
+  hud.update(state, selected, paused, match.shared ? table?.rate || 1 : speed, armed);
   view.focus(film);
   view.render(previous, state, isOver(state) ? 1 : accumulator / TICK, paused ? 0 : dt * (film?.effects ?? 1), !paused);
   if (!paused && view.adapt(real)) reframe();

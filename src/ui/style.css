@@ -64,6 +64,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .card { position: relative; min-height: 132px; padding: 4px 2px 8px; border-radius: 6px; background: var(--raised); box-shadow: 0 4px 0 var(--edge); display: flex; flex-direction: column; align-items: center; text-align: center; }
 .card:active { transform: translateY(2px); }
 .card:hover { filter: brightness(1.1); }
+.card[aria-pressed=true] { box-shadow: 0 4px 0 var(--edge), inset 0 0 0 3px var(--teal); }
 .card img { width: 54px; height: 54px; max-width: 100%; }
 .card b { font: 14px/1.1 var(--title); }
 .card span { font-size: 12px; line-height: 1.2; color: var(--soft); margin-top: 3px; }
@@ -403,6 +404,8 @@ button.keeper:hover { filter: brightness(1.1); }
   #panel { padding: 8px 12px; gap: 8px; }
   #panel .stats { font-size: 13px; line-height: 1.25; }
   #panel .face { display: none; }
+  /* « Nom : chemin » passe à la ligne plutôt que d'être coupé. */
+  #panel .row h2 { font-size: 17px; }
   .cards { gap: 5px; }
   .card b { font-size: 12px; }
   .card span { font-size: 11.5px; }
@@ -423,6 +426,12 @@ button.keeper:hover { filter: brightness(1.1); }
   .grid { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
 }
 :root:not([data-motion=completes]) * { transition: none !important; animation: none !important; }
+
+/* Raccourcis clavier : inutiles sur un écran tactile */
+.shortcuts { margin-bottom: 14px; }
+.shortcuts dt { font-family: var(--title); }
+.shortcuts dd { font: inherit; }
+@media (hover: none) and (pointer: coarse) { .shortcuts { display: none; } }
 
 /* Sauvegarde */
 .sheet textarea { display: block; width: 100%; min-height: 76px; padding: 10px; border: 2px solid var(--raised); border-radius: 6px; background: var(--ink); color: var(--text); font: 16px/1.3 ui-monospace, monospace; word-break: break-all; resize: none; user-select: text; -webkit-user-select: text; }

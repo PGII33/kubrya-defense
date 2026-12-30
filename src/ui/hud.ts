@@ -1,9 +1,11 @@
-import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, canSend, earlyBonus, guardianOf, isDrowned, isGuardian, isOver, levelOf, levelsOf, linkedTo, modelsOf, nextIsFree, powerCost, priceOf, sellValue, defOf, isPedestal, manages, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
+import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canLaunch, canPlace, canUsePower, canSend, earlyBonus, guardianOf, isDrowned, isGuardian, isOver, levelOf, levelsOf, linkedTo, modelsOf, nextIsFree, powerCost, priceOf, sellValue, defOf, isPedestal, manages, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
 import { CATALOG } from "../content";
 import { floodOf, turnsAt, wayOf } from "../core/route";
 import { waveIncome } from "../core/rules";
 import { AURA, powerText, SEAT_COLORS, statsOf } from "./labels";
 import { escape } from "./room";
+import { cardAt, tapCard } from "./placement";
+import { choosesBranch, towerTitle } from "./tower";
 import type { Command, Content, GameState, PathIndex, TargetMode, Tower, TowerLevel } from "../core/types";
 
 export interface HudActions {
@@ -11,7 +13,10 @@ export interface HudActions {
   close(): void;
   togglePause(): void;
   toggleSpeed(): void;
-  preview(range: number | null): void;
+  /** Carte survolée à la souris : la carte montre sa portée. */
+  preview(card: string | null): void;
+  /** Carte choisie au doigt, pas encore posée. */
+  arm(card: string | null): void;
   /** Mode infini : rouvre le choix du prochain thème. */
   choose(): void;
   /** Coop : un joueur de la bande du haut a été touché. */
@@ -45,6 +50,9 @@ export class Hud {
   /** Moment où « Revendre » a été touché une première fois. */
   private sellAt = -Infinity;
   private state!: GameState;
+  private armed: string | null = null;
+  /** Dernier pointeur posé sur le panneau. */
+  private pointer = "mouse";
 
   private content!: Content;
 
@@ -54,8 +62,10 @@ export class Hud {
       <div class="stat" id="money" style="--c:#ffd24d" title="Gravats"><i></i><span aria-label="Gravats"></span></div>
       <div class="stat wave" id="wave"><span></span></div>
       <div class="spacer"></div>
-      <button class="btn" data-do="speed" aria-label="Vitesse">x1</button>
-      <button class="btn" data-do="pause" aria-label="Pause">${PAUSE}</button>`;
+      <button class="btn" data-do="speed" aria-label="Vitesse" title="Vitesse (V)" aria-keyshortcuts="V">x1</button>
+      <button class="btn" data-do="pause" aria-label="Pause" title="Pause (P)" aria-keyshortcuts="P">${PAUSE}</button>`;
+    this.power.title = "Pouvoir du gardien (E)";
+    this.power.setAttribute("aria-keyshortcuts", "E");
     for (const root of [this.top, this.panel, this.power]) root.addEventListener("click", (event) => this.click(event));
     this.matesBox.addEventListener("click", (event) => {
       const button = (event.target as Element).closest<HTMLElement>("[data-seat]");
@@ -63,9 +73,10 @@ export class Hud {
     });
     this.panel.addEventListener("pointerover", (event) => {
       const card = (event.target as Element).closest<HTMLElement>("[data-tower]");
-      if (card && event.pointerType === "mouse") actions.preview(this.content.towers[card.dataset.tower!]!.base[0]!.range);
+      if (card && event.pointerType === "mouse") actions.preview(card.dataset.tower!);
     });
     this.panel.addEventListener("pointerleave", () => actions.preview(null));
+    this.panel.addEventListener("pointerdown", (event) => { this.pointer = event.pointerType; });
   }
 
   /** Nouvelle partie : autre carte, autres vagues. */
@@ -81,10 +92,17 @@ export class Hud {
     this.toastBox.classList.remove("on");
   }
 
-  private click(event: Event) {
+  private click(event: MouseEvent) {
     const button = (event.target as Element).closest<HTMLElement>("[data-do]");
     if (!button) return;
     const { do: action, tower, id, target } = button.dataset;
+    // Au clavier (detail 0) ou à la souris, la carte pose tout de suite.
+    if (action === "place" && tapCard(this.armed, tower!, event.detail > 0 && this.pointer !== "mouse") === "montre") {
+      this.actions.arm(tower!);
+      this.armed = tower!;
+      this.toast(button.getAttribute("aria-disabled") === "true" ? button.dataset.why! : "Touche encore la carte pour poser");
+      return;
+    }
     if (button.getAttribute("aria-disabled") === "true") {
       if (button.dataset.why) this.toast(button.dataset.why);
       return;
@@ -104,10 +122,23 @@ export class Hud {
     else if (action === "auto") {
       this.actions.send({ type: "auto", on: !this.state.auto });
       this.toast(this.state.auto ? "Vagues automatiques coupées" : "La vague suivante partira seule");
-    } else if (action === "place") this.actions.send({ type: "poser", slot: Number(button.dataset.slot), tower: tower! });
+    } else if (action === "place") {
+      this.actions.arm(null);
+      this.actions.send({ type: "poser", slot: Number(button.dataset.slot), tower: tower! });
+    }
     else if (action === "upgrade") this.actions.send({ type: "ameliorer", id: Number(id), path: Number(button.dataset.path ?? 0) as PathIndex });
     else if (action === "sell") this.actions.send({ type: "revendre", id: Number(id) });
     else if (action === "target") this.actions.send({ type: "cibler", id: Number(id), target: target as TargetMode });
+  }
+
+  /** Raccourci clavier : touche le bouton du panneau, avec ses refus et sa confirmation. */
+  press(selector: string) {
+    this.panel.querySelector<HTMLElement>(selector)?.click();
+  }
+  /** Raccourci « Améliorer ». Entre deux branches, c'est au joueur de cliquer. */
+  upgrade() {
+    if (this.panel.querySelectorAll('[data-do="upgrade"]').length > 1) this.toast("Deux branches : clique sur celle que tu veux");
+    else this.press('[data-do="upgrade"]');
   }
 
   toast(text: string, time = 2200) {
@@ -143,8 +174,9 @@ export class Hud {
     setTimeout(() => core.classList.remove("hurt"), 350);
   }
 
-  update(state: GameState, slot: number | null, paused: boolean, speed: number) {
+  update(state: GameState, slot: number | null, paused: boolean, speed: number, armed: string | null) {
     this.state = state;
+    this.armed = armed;
     this.text("#core span", String(state.coreHp));
     this.text("#money span", String(state.gravats));
     this.text("#wave span", state.run || state.duel ? `Vague ${state.wave}` : `Vague ${state.wave}/${this.content.waves.length}`);
@@ -172,7 +204,7 @@ export class Hud {
       const upgraded = tower && this.key.startsWith(`tour ${tower.id} ${tower.level - 1} `);
       this.key = key;
       this.sellAt = -Infinity;
-      if (upgraded && tower.level + 1 === BRANCH_LEVEL && !isGuardian(defOf(this.content, tower))) this.choiceAt = performance.now();
+      if (upgraded && choosesBranch(defOf(this.content, tower), state, tower)) this.choiceAt = performance.now();
       this.panel.innerHTML = slot === null ? this.waveHtml() : tower ? this.towerHtml(tower) : this.slotHtml(slot);
     }
     this.refresh(slot, tower);
@@ -234,8 +266,8 @@ export class Hud {
     for (const card of this.panel.querySelectorAll<HTMLElement>("[data-tower]")) {
       const def = content.towers[card.dataset.tower!]!;
       this.disable(card, !canPlace(content, state, slot!, def.id));
-      const poor = state.gravats < priceOf(state, def.base[0]!.cost);
-      card.dataset.why = isDrowned(content, state, slot!) ? "Dalle noyée : attends la fin de la vague" : poor ? "Pas assez de Gravats" : `${def.max} ${def.name} au maximum`;
+      card.setAttribute("aria-pressed", String(def.id === this.armed));
+      card.dataset.why = this.why(slot!, def.id);
     }
     if (tower) {
       const sell = this.panel.querySelector<HTMLElement>('[data-do="sell"]');
@@ -245,11 +277,22 @@ export class Hud {
       for (const upgrade of this.panel.querySelectorAll<HTMLElement>('[data-do="upgrade"]')) {
         const path = Number(upgrade.dataset.path) as PathIndex;
         const cost = upgradeCost(content, tower, path);
-        const known = tower.level + 1 !== BRANCH_LEVEL || canBranch(state, tower.type, path, tower.owner);
-        this.disable(upgrade, !known || cost === null || state.gravats < priceOf(state, cost) || isOver(state));
-        upgrade.dataset.why = known ? "Pas assez de Gravats" : "Fais évoluer ce personnage dans le menu Tours";
+        this.disable(upgrade, cost === null || state.gravats < priceOf(state, cost) || isOver(state));
+        upgrade.dataset.why = "Pas assez de Gravats";
       }
     }
+  }
+
+  /** Pourquoi cette tour ne peut pas être posée là. */
+  why(slot: number, id: string): string {
+    const { state, content } = this;
+    const def = content.towers[id]!;
+    if (isDrowned(content, state, slot)) return "Dalle noyée : attends la fin de la vague";
+    return state.gravats < priceOf(state, def.base[0]!.cost) ? "Pas assez de Gravats" : `${def.max} ${def.name} au maximum`;
+  }
+  /** Numéro du raccourci d'une carte. */
+  private keyOf(id: string): number {
+    return [0, 1, 2, 3, 4, 5].find((i) => cardAt(this.content, this.state.team, i) === id)! + 1;
   }
 
   private waveHtml(): string {
@@ -267,7 +310,7 @@ export class Hud {
     const income = waveIncome(this.state.wave + 1);
     const special = CATALOG.specials.find((s) => s.id === next.special);
     return `<div><h2>Vague ${this.state.wave + 1}${special ? ` <b class="special" style="--c:${special.color}">${special.name}</b>` : ""}${income ? ` <small>+${income} Gravats</small>` : ""}</h2>${this.wayHtml()}${special ? `<p class="warn">${special.text}</p>` : ""}<div class="foes${special || this.content.map.detour || this.content.map.flood ? " tight" : ""}">${foes}</div></div>
-      <div class="launch"><button class="btn go" data-do="launch">Lancer la vague<small></small></button>
+      <div class="launch"><button class="btn go" data-do="launch" title="Lancer la vague (Espace)" aria-keyshortcuts="Space">Lancer la vague<small></small></button>
       <button class="btn auto" data-do="auto" aria-pressed="false" aria-label="Vagues automatiques">Auto<i></i></button></div>`;
   }
 
@@ -306,12 +349,12 @@ export class Hud {
       const def = team[0] && towers[team[0].id]!;
       if (!def) return `<h2>Le socle du gardien</h2><p>Il attend un gardien : une tour unique, avec un pouvoir qui touche toute la carte. Le premier rejoint ton équipe quand tu gagnes le niveau 2-4.</p>`;
       if (guardianOf(this.content, this.state)) return `<h2>Un socle libre</h2><p>${this.state.coop ? "Ton gardien est déjà posé. Celui-ci attend celui d'un ami." : "Ton gardien est déjà posé, et il n'y en a qu'un par partie."}</p>`;
-      return `<button class="card guardian r-${def.rarity}" data-do="place" data-slot="${slot}" data-tower="${def.id}"><img src="${this.faces[def.id]}" alt="" /><b>${def.name}</b><span>${def.power!.name} : ${powerText(def)}</span><em class="price">${this.price(def.base[0]!.cost)}</em></button>`;
+      return `<button class="card guardian r-${def.rarity}" data-do="place" data-slot="${slot}" data-tower="${def.id}" title="Poser le gardien (6)" aria-keyshortcuts="6"><img src="${this.faces[def.id]}" alt="" /><b>${def.name}</b><span>${def.power!.name} : ${powerText(def)}</span><em class="price">${this.price(def.base[0]!.cost)}</em></button>`;
     }
     const juice = this.juice(slot);
     return `${juice ? `<p class="warn juice">${juice}</p>` : ""}<div class="cards" style="--n:${team.length}">${team.map(({ id, evolved }) => {
       const def = this.content.towers[id]!;
-      return `<button class="card" data-do="place" data-slot="${slot}" data-tower="${id}" title="${def.summary}">
+      return `<button class="card" data-do="place" data-slot="${slot}" data-tower="${id}" title="${def.summary} (${this.keyOf(id)})" aria-keyshortcuts="${this.keyOf(id)}">
         <img src="${this.faces[evolved ? `${id}-2` : id]}" alt="" /><b>${def.short}</b><span>${def.tag}</span><em class="price">${this.price(def.base[0]!.cost)}</em>
       </button>`;
     }).join("")}</div>`;
@@ -324,7 +367,7 @@ export class Hud {
   }
   private faceOf(id: number): string {
     const tower = this.state.towers.find((t) => t.id === id)!;
-    return `<img src="${this.faces[tower.path === 1 && tower.level >= BRANCH_LEVEL ? `${tower.type}-2` : tower.type]}" alt="${defOf(this.content, tower).short}" />`;
+    return `<img src="${this.faces[tower.path === 1 && tower.level >= BRANCH_LEVEL ? `${tower.type}-2` : tower.type]}" alt="${towerTitle(defOf(this.content, tower), tower)}" />`;
   }
   /** Qui aide cette tour et de combien, ou qui elle aide. */
   private auraHtml(tower: Tower): string {
@@ -355,8 +398,8 @@ export class Hud {
     const def = defOf(this.content, tower);
     const mine = manages(this.state, tower);
     const branched = tower.level >= BRANCH_LEVEL;
-    const choosing = tower.level + 1 === BRANCH_LEVEL && !def.power;
-    const branch = def.paths[tower.path]!;
+    const title = towerTitle(def, tower);
+    const choosing = choosesBranch(def, this.state, tower);
     const attack = attackOf(this.content, tower);
     const aura = auraOn(this.content, this.state, tower);
     /** Valeurs réelles, bonus reçus compris. */
@@ -372,16 +415,15 @@ export class Hud {
     const targets = !mine || !["tir", "copie", "essaim"].includes(attack) ? "" : `<div class="segment" role="group" aria-label="Cible">${TARGETS.map(([mode, label]) =>
       `<button data-do="target" data-id="${tower.id}" data-target="${mode}" aria-pressed="${tower.target === mode}">${label}</button>`).join("")}</div>`;
     const upgrade = (path: PathIndex, label: string, detail: string) =>
-      `<button class="btn up" data-do="upgrade" data-id="${tower.id}" data-path="${path}">${label}${detail ? `<small>${detail}</small>` : ""}</button>`;
+      `<button class="btn up" data-do="upgrade" data-id="${tower.id}" data-path="${path}"${choosing ? "" : ' title="Améliorer (A)" aria-keyshortcuts="A"'}>${label}${detail ? `<small>${detail}</small>` : ""}</button>`;
     // Un gardien ne se pose qu'une fois : il ne se revend pas.
-    const sell = def.power || !mine ? "" : `<button class="btn sell" data-do="sell" data-id="${tower.id}"><b>Revendre</b><small>+${sellValue(this.content, tower)}</small></button>`;
+    const sell = def.power || !mine ? "" : `<button class="btn sell" data-do="sell" data-id="${tower.id}" title="Revendre (Suppr)" aria-keyshortcuts="Delete"><b>Revendre</b><small>+${sellValue(this.content, tower)}</small></button>`;
     const head = `<div class="row"><img class="face" src="${this.faces[branched && tower.path === 1 ? `${def.id}-2` : def.id]}" alt="" />
-        <div class="grow"><h2>${branched ? branch.name : def.short}<span class="levels" role="img" aria-label="Niveau ${tower.level + 1} sur 5">${pips}</span></h2><p class="stats">${stats}</p></div>
-        ${sell}<button class="btn close" data-do="close" aria-label="Fermer">✕</button></div>${this.auraHtml(tower)}`;
+        <div class="grow"><h2>${title}<span class="levels" role="img" aria-label="Niveau ${tower.level + 1} sur 5">${pips}</span></h2><p class="stats">${stats}</p></div>
+        ${sell}<button class="btn close" data-do="close" aria-label="Fermer" title="Fermer (Échap)" aria-keyshortcuts="Escape">✕</button></div>${this.auraHtml(tower)}`;
     if (!mine) return `${head}<p class="whose" style="--seat:${SEAT_COLORS[tower.owner]}">La tour de ${escape(this.names[tower.owner] ?? "")}</p>`;
     if (choosing)
-      return `${head}<div class="actions choose">${def.paths.map((path, i) => upgrade(i as PathIndex, `${path.name} : ${this.price(path.levels[0]!.cost)}`,
-        canBranch(this.state, tower.type, i as PathIndex, tower.owner) ? path.summary : "Évolution requise")).join("")}</div>`;
+      return `${head}<div class="actions choose">${def.paths.map((path, i) => upgrade(i as PathIndex, `${path.name} : ${this.price(path.levels[0]!.cost)}`, path.summary)).join("")}</div>`;
     return `${head}${targets}<div class="actions">${nextLevel ? upgrade(tower.path, `Améliorer : ${this.price(nextLevel.cost)}`, "") : `<button class="btn" aria-disabled="true">Niveau maximum</button>`}</div>`;
   }
 }

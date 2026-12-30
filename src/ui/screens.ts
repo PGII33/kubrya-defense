@@ -7,6 +7,7 @@ import type { Catalog, GameState, LevelDef, RelicDef } from "../core/types";
 import { boardSlot } from "./board";
 import { RARITY } from "./labels";
 import { sfx, updateVolume } from "../audio";
+import { SHORTCUTS } from "./keys";
 import { updateMusicVolume } from "../music";
 import { motion, musicVolume, setSettings, volume, wantsLess, type Motion } from "../settings";
 import { openSheet } from "./sheet";
@@ -65,6 +66,7 @@ export function showSettings(back: () => void, backup?: () => void) {
     ${slider("volume", "Sons", volume(), "Coupés")}${slider("music", "Musique", musicVolume(), "Coupée")}
     <h2>Animations</h2><div class="segment" role="group" aria-label="Animations">${MOTION.map(([id, label]) => `<button data-id="${id}" aria-pressed="${motion() === id}">${label}</button>`).join("")}</div>
     <p class="note">${wantsLess() ? "Ton appareil demande moins d'animations (accessibilité ou économie d'énergie). Choisis « Complètes » pour tout voir quand même." : "« Douces » retire les flashs et les secousses."}</p>
+    <div class="shortcuts"><h2>Raccourcis clavier</h2><dl>${SHORTCUTS.map(([keys, action]) => `<dt><kbd>${keys}</kbd></dt><dd>${action}</dd>`).join("")}</dl></div>
     ${backup ? '<button class="btn" data-id="backup">Sauvegarde<small>La copier ou en reprendre une</small></button>' : ""}
     <button class="btn go" data-id="close">Fermer</button>`, {
     close: back, backup: backup ?? (() => {}),
