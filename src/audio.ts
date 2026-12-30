@@ -3,8 +3,8 @@ import type { Content, GameEvent, GameState } from "./core/types";
 import { musicVolume, volume } from "./settings";
 
 /** Bruitages fabriqués par le navigateur : aucun fichier à télécharger. Ce module écoute le jeu et n'y change rien. */
-interface Tone { type?: OscillatorType; from: number; to?: number; time: number; gain: number; at?: number }
-interface Noise { filter?: BiquadFilterType; from: number; to?: number; q?: number; time: number; gain: number; at?: number }
+interface Tone { type?: OscillatorType; from: number; to?: number; time: number; gain: number; at?: number; attack?: number }
+interface Noise { filter?: BiquadFilterType; from: number; to?: number; q?: number; time: number; gain: number; at?: number; attack?: number }
 interface Kit { tone(tone: Tone): void; noise(noise: Noise): void }
 interface Sound {
   /** Millisecondes minimales entre deux lectures : à x4, vingt tours tirent en même temps. */
@@ -124,11 +124,11 @@ let voices = 0;
 /** pitch : petite variation, pour que cent tirs ne sonnent pas pareil. counted : ces sons comptent dans le bruit ambiant. */
 export function kitOf(ctx: BaseAudioContext, out: AudioNode, pitch = 1, counted = true): Kit {
   const start = ctx.currentTime + 0.005;
-  const voice = (source: AudioScheduledSourceNode, chain: AudioNode, { gain, time, at = 0 }: Tone | Noise) => {
+  const voice = (source: AudioScheduledSourceNode, chain: AudioNode, { gain, time, at = 0, attack = 0.004 }: Tone | Noise) => {
     const envelope = ctx.createGain();
     const from = start + at;
     envelope.gain.setValueAtTime(0, from);
-    envelope.gain.linearRampToValueAtTime(gain, from + 0.004);
+    envelope.gain.linearRampToValueAtTime(gain, from + attack);
     envelope.gain.exponentialRampToValueAtTime(0.0005, from + time);
     chain.connect(envelope).connect(out);
     if (counted) voices++;
