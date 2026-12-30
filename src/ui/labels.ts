@@ -4,6 +4,8 @@ import { powerOf, type AuraKind } from "../core/sim";
 import type { ThreatId } from "../core/threats";
 import type { AttackKind, Source, SpecialId, TowerDef, TowerLevel } from "../core/types";
 
+/** Une couleur par place, en coop : pastille du joueur, anneau et niveaux de ses tours. */
+export const SEAT_COLORS = ["#4da3ff", "#ff8a3d", "#9be33d", "#ff6bd0"] as const;
 export const RARITY: Record<Rarity, string> = { brut: "Brut", taille: "Taillé", poli: "Poli", grave: "Gravé", runique: "Runique", primordial: "Primordial" };
 export const NATURE: Record<Nature, string> = { vif: "Vif", dense: "Dense", creux: "Creux" };
 export const ROLE: Record<Role, string> = { degats: "Dégâts", controle: "Contrôle", soutien: "Soutien", economie: "Économie" };

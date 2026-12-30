@@ -185,6 +185,8 @@ export interface MapDef {
   flood?: { pools: number[][]; plan: number[] };
   /** Numéro de la dalle réservée au gardien. */
   pedestal: number;
+  /** Coop : un socle par joueur, dans l'ordre des places. */
+  pedestals?: number[];
   /** Mode infini : chaque zone garde l'aspect de son thème. */
   zones?: { theme: string; x: number; y: number; width: number; height: number }[];
 }
@@ -232,6 +234,8 @@ export interface Content {
   enemies: Record<string, EnemyDef>;
   waves: WaveDef[];
   map: MapDef;
+  /** Coop : les personnages vus par chaque joueur, bonus de faction compris. */
+  seats?: Record<string, TowerDef>[];
   /** Duel : secondes entre deux vagues, et envois possibles. */
   duel?: { every: number; packs: PackDef[] };
 }
@@ -241,6 +245,8 @@ export interface PackDef { id: string; name: string; enemy: string; count: numbe
 export interface TeamMember { id: string; evolved: boolean }
 export interface Tower {
   id: number; type: string; slot: number;
+  /** Place du joueur qui l'a posée. Toujours 0 hors coop. */
+  owner: number;
   /** De 0 à 4 ; affiché de 1 à 5. */
   level: number;
   path: PathIndex;
@@ -296,7 +302,7 @@ export interface Ally { id: number; /** Modèle affiché. */ look: string; route
 /** Vague qui parcourt le chemin. foe : elle vient d'un boss et assomme les tours ; sinon elle repousse les ennemis. */
 export type TideLook = "vague" | "train";
 export interface Tide {
-  id: number; route: Route; look: TideLook; /** Gravats par ennemi touché. */ loot: number; dist: number; foe: boolean; hit: number[];
+  id: number; owner: number; route: Route; look: TideLook; /** Gravats par ennemi touché. */ loot: number; dist: number; foe: boolean; hit: number[];
   damage: number; nature: Nature; push: number; stunTime: number; reach: number;
 }
 /** Nuage posé sur le chemin : blesse chaque seconde les ennemis au sol qui le traversent. */
@@ -331,7 +337,11 @@ export type GameEvent =
   /** Un gardien déclenche son pouvoir. */
   | { type: "pouvoir"; tower: number; kind: PowerDef["kind"] }
   /** La jauge du gardien vient de se remplir. */
-  | { type: "pret" }
+  | { type: "pret"; seat: number }
+  /** Coop : des Gravats changent de main, un joueur vote, le choix est fait. */
+  | { type: "don"; from: number; to: number; amount: number }
+  | { type: "vote"; seat: number }
+  | { type: "choisi"; id: string }
   /** Un boss lance une marée, puis une tour est trempée. */
   | { type: "maree"; look: TideLook }
   /** Un boss bondit, puis retombe. */
@@ -339,19 +349,31 @@ export type GameEvent =
   /** Un ennemi repart de l'entrée. */
   | { type: "renvoi"; tower: number; x: number; y: number }
   | { type: "trempee"; tower: number }
-  | { type: "vol" | "butin"; x: number; y: number; gain: number }
+  | { type: "vol"; x: number; y: number; gain: number }
+  | { type: "butin"; x: number; y: number; gain: number; seat: number }
   | { type: "vague"; wave: number; bonus: number; income: number };
 
 /** choix : mode infini, le joueur doit choisir le prochain thème. */
 export type Phase = "preparation" | "vague" | "choix" | "victoire" | "defaite";
 /** Partie infinie : la carte et les vagues s'en déduisent entièrement. */
 export interface EndlessRun { seed: number; themes: string[]; relics: RelicId[] }
+/** Ce qui appartient à un seul joueur. */
+export interface Wallet { team: TeamMember[]; gravats: number; gauge: number; purchases: number }
+/** Joueur d'une coop. away : absent, les autres s'occupent de ses tours. left : parti pour de bon. */
+export interface CoopSeat extends Wallet { away: boolean; left: boolean }
+/**
+ * Partie à plusieurs. acting : joueur dont la bourse, l'équipe et la jauge sont recopiées à la racine de l'état, où les règles les lisent.
+ * votes : choix en cours. closeAt : pas où le vote se ferme, 0 tant que personne n'a voté.
+ */
+export interface CoopState { seats: CoopSeat[]; acting: number; votes: (string | null)[]; closeAt: number }
 /** État complet d'une partie : sérialisable en JSON. */
 export interface GameState {
   tick: number; rng: number; phase: Phase;
   team: TeamMember[];
   /** Null hors du mode infini. */
   run: EndlessRun | null;
+  /** Null hors d'une partie à plusieurs. */
+  coop: CoopState | null;
   /** Null hors d'un duel. income : Gravats en plus à chaque vague. nextWave, readyAt : pas de la prochaine vague et du prochain envoi permis. */
   duel: { income: number; nextWave: number; readyAt: number; sent: number } | null;
   /** Nombre de vagues lancées. */
@@ -381,8 +403,13 @@ export type Command =
   | { type: "lancerVague" }
   /** Déclenche le pouvoir du gardien. */
   | { type: "pouvoir" }
-  /** Vagues automatiques : la suivante part dès que la précédente est vaincue. */
+  /** Coop : donne des Gravats, ou vote pour une relique ou un thème. */
+  | { type: "donner"; to: number; amount: number }
+  | { type: "voter"; id: string }
+  /** Coop : le serveur signale un départ ou un retour. */
+  | { type: "presence"; away: boolean; left: boolean }
   /** Duel : envoie des monstres, ou en reçoit. */
   | { type: "envoyer"; pack: string }
   | { type: "recevoir"; pack: string }
+  /** Vagues automatiques : la suivante part dès que la précédente est vaincue. */
   | { type: "auto"; on: boolean };

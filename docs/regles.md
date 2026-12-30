@@ -103,6 +103,24 @@ Règles dans `src/core/duel.ts`, envois dans `data/duel.json`. Choix de Micky (2
 Chaque navigateur simule sa carte et envoie ses monstres ; le serveur (`server/salon.ts`) relaie, garde l'heure et désigne le gagnant. Il croit les joueurs sur leur propre partie : un duel se joue entre amis. Messages décrits dans `src/core/room.ts`.
 Un joueur absent plus de 60 s perd. En revenant avant, sa partie se rejoue jusqu'au présent.
 
+## Coop
+Règles dans `src/core/coop.ts` et `endless.ts` (`coopContent`). Choix de Micky (30 décembre 2026) : mode infini, chacun sa bourse, chacun son équipe.
+- De 2 à 4 joueurs, une carte, un Noyau. Ouverte à tous, même si le mode infini ne l'est pas encore.
+- Par joueur en plus : 2 dalles par zone, un socle, et des ennemis 75 % plus solides. Leur nombre ne change pas.
+- Un ennemi vaincu et une vague lancée rapportent à chacun autant qu'en solo. Ce que produit ou vole une tour va à son propriétaire. Un boss voleur fait les poches de tous.
+- Les bonus de faction ne valent que pour les tours de l'équipe. Auras, copies et pouvoirs aident tout le monde. Chaque gardien a sa jauge.
+- On n'améliore, ne règle et ne revend que ses tours. On peut donner 25 ou 100 Gravats.
+- Reliques et thèmes : un vote chacun. Le premier vote lance 20 s ; la majorité gagne, une égalité se tire au sort.
+- Pause et vitesse (jusqu'à x3) valent pour tous, et n'importe qui peut les changer. On peut construire en pause.
+- **Absent** plus de 60 s : les autres gèrent ses tours et touchent sa part. Il récupère tout en revenant. **Parti** pour de bon : il garde ses gains, laisse ses Gravats et ne revient pas dans cette partie.
+- Si tout le monde ferme, la partie se met en pause et attend une journée.
+- Gains de chacun : ceux du mode infini, sans les paliers. Record à part.
+- Équilibre des robots : à 2, 3 ou 4, ils tiennent à peu près autant de vagues qu'en solo.
+
+Chaque navigateur simule toute la partie. Le serveur (`server/table.ts`) date et numérote les commandes, et tient l'horloge ; il ne simule rien. Messages dans `src/core/table.ts`.
+Une commande en retard fait revenir au pas où elle s'applique, puis tout se rejoue (`src/core/follow.ts`). À chaque vague, un joueur dépose l'état : les autres comparent leur empreinte, et se recalent si elle diffère.
+Tous les navigateurs doivent donc calculer pareil : dans `src/core/`, ni `**`, ni `Math.pow`, `sin`, `exp` ou `hypot`.
+
 ## Sauvegarde
 La progression reste dans le navigateur. Les réglages, ouverts depuis les menus, en donnent un code (`src/core/backup.ts`) à coller sur un autre appareil. Il remplace toute la progression, après confirmation.
 Un code abîmé est refusé. Il ne contient ni la partie infinie en cours, ni les réglages.

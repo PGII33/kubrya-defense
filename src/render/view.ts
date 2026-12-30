@@ -5,7 +5,7 @@ import {
 import { CATALOG } from "../content";
 import { pathLength, pointAt } from "../core/path";
 import { floodOf, pathOf, routeOf, wayOf, type Route } from "../core/route";
-import { attackOf, AURAS, auraOn, enemyPosition, isAloft, isDrowned, LEAP_TIME, lookOf, rangeOf, TICKS_PER_SECOND, type AuraKind } from "../core/sim";
+import { attackOf, AURAS, auraOn, enemyPosition, isAloft, isDrowned, isPedestal, LEAP_TIME, lookOf, rangeOf, TICKS_PER_SECOND, type AuraKind } from "../core/sim";
 import type { Content, Enemy, GameEvent, GameState, PowerDef, ThemeDef, Tower, TowerLevel } from "../core/types";
 import { BLAST_STYLES, SHOT_STYLES, WAVE_STYLES, type Brush } from "./attacks";
 import { Effects } from "./effects";
@@ -13,6 +13,7 @@ import { bakeIsland } from "./island";
 import { MODELS, PARTS } from "./models";
 import { meshOf } from "./voxel";
 import { motion } from "../settings";
+import { SEAT_COLORS } from "../ui/labels";
 
 const FLY_HEIGHT = 0.45;
 /** Hauteur d'un rayonnage rangé sous le chemin. */
@@ -97,10 +98,13 @@ const SHOTS: Record<string, string[]> = {
 /** Une couleur par genre de bonus, la même que dans le panneau (style.css). */
 const AURA_COLORS: Record<AuraKind, string> = { boost: "#ff7a66", haste: "#ffd24d", reach: "#6ff0e4" };
 const MAX_ARROWS = 150;
-const MAX_HALOS = 160;
+const MAX_HALOS = 220;
+/** Couleur des niveaux d'une tour, hors coop. */
+const PIP_COLOR = "#ffd24d";
 /** Anneau sous la troupe de Mémé Armoire : on la distingue des ennemis. */
 const FRIEND = "#7ed957";
 const MAX_CLOUDS = 80;
+const SEAT_RING = new Vector3(1.75, 1, 1.75);
 /** Anneau des monstres envoyés par l'adversaire, en duel. */
 const SENT_COLOR = "#ff5a4d";
 const HALO_COLORS = Object.fromEntries(CATALOG.specials.map((s) => [s.id, s.color]));
@@ -150,7 +154,7 @@ export class View {
   /** Niveaux de seconde branche : ils disent si un projectile vient d'une évolution. */
   private evolved = new Set<TowerLevel>();
   private brush!: Brush;
-  private pips = new InstancedMesh(new BoxGeometry(0.12, 0.12, 0.12), new MeshLambertMaterial({ color: "#ffd24d", emissive: "#6b4a00" }), MAX_PIPS);
+  private pips = new InstancedMesh(new BoxGeometry(0.12, 0.12, 0.12), new MeshLambertMaterial({ emissive: "#4a3a10" }), MAX_PIPS);
   /** Une flèche au-dessus d'une tour par bonus reçu. */
   private arrows = new InstancedMesh(new ConeGeometry(0.13, 0.22, 4), new MeshBasicMaterial({ depthTest: false, transparent: true }), MAX_ARROWS);
   /** Anneau au sol sous les ennemis d'une vague spéciale, de la couleur de la vague. */
@@ -193,6 +197,7 @@ export class View {
     for (let i = 0; i < MAX_BEAMS; i++) this.beams.setColorAt(i, new Color("#ffffff"));
     for (let i = 0; i < MAX_BARS; i++) this.bars.setColorAt(i, new Color("#ffffff"));
     for (let i = 0; i < MAX_ARROWS; i++) this.arrows.setColorAt(i, new Color("#ffffff"));
+    for (let i = 0; i < MAX_PIPS; i++) this.pips.setColorAt(i, new Color(PIP_COLOR));
     for (let i = 0; i < MAX_HALOS; i++) this.halos.setColorAt(i, new Color("#ffffff"));
     for (let i = 0; i < MAX_CLOUDS; i++) this.clouds.setColorAt(i, new Color("#ffffff"));
     for (let i = 0; i < MAX_GNATS; i++) this.gnats.setColorAt(i, new Color(["#33283a", "#4a5a3a", "#ffd24d"][i % 3]!));
@@ -210,7 +215,7 @@ export class View {
   /** Change de niveau : nouvelle île, plus aucun personnage. */
   load(content: Content, theme: ThemeDef, themes: ThemeDef[] = [theme]) {
     this.content = content;
-    this.evolved = new Set(Object.values(content.towers).flatMap((t) => t.paths[1]?.levels ?? []));
+    this.evolved = new Set((content.seats ?? [content.towers]).flatMap((towers) => Object.values(towers)).flatMap((t) => t.paths[1]?.levels ?? []));
     this.rays = [];
     if (this.island) {
       this.world3d.remove(this.island);
@@ -740,7 +745,14 @@ export class View {
       actor.group.position.copy(position);
       const hop = aims ? 0.06 : 0.16;
       const squash = actor.action * hop;
-      const guardian = tower.slot === this.content.map.pedestal;
+      const guardian = isPedestal(this.content.map, tower.slot);
+      const seat = state.coop && SEAT_COLORS[tower.owner]!;
+      if (seat && halo < MAX_HALOS) {
+        // Le carré de couleur dit à qui est la tour.
+        this.matrix.makeRotationY(Math.PI / 4).scale(SEAT_RING).setPosition(position.x, PAD_Y + 0.015, position.z);
+        this.halos.setMatrixAt(halo, this.matrix);
+        this.halos.setColorAt(halo++, TINT.set(seat));
+      }
       const scale = (guardian ? 1.15 : 1) + tower.level * 0.07;
       actor.group.scale.set(scale * (1 + squash), scale * (1 - squash + Math.sin(this.time * 2.4 + tower.id) * 0.012), scale * (1 + squash));
       if (aims) {
@@ -757,6 +769,7 @@ export class View {
         const angle = this.cameraAngle();
         this.matrix.makeRotationY(angle).setPosition(
           position.x + Math.cos(angle) * offset + Math.sin(angle) * 0.52, PAD_Y - 0.08, position.z - Math.sin(angle) * offset + Math.cos(angle) * 0.52);
+        this.pips.setColorAt(pip, TINT.set(seat || PIP_COLOR));
         this.pips.setMatrixAt(pip++, this.matrix);
       }
       const aura = auraOn(this.content, state, tower);
@@ -776,6 +789,7 @@ export class View {
     this.arrows.instanceColor!.needsUpdate = true;
     this.pips.count = pip;
     this.pips.instanceMatrix.needsUpdate = true;
+    this.pips.instanceColor!.needsUpdate = true;
 
     const oldAllies = new Map(previous.allies.map((a) => [a.id, a]));
     for (const ally of state.allies) {

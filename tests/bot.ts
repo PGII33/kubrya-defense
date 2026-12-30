@@ -1,10 +1,11 @@
 import { CATALOG, contentOf } from "../src/content";
 import { chooseRelic, chooseTheme, createEndless, offerOf, relicOffer } from "../src/core/endless";
+import { ballot, createCoop, stepCoop, type Order } from "../src/core/coop";
 import { dailyContent, dailyOf } from "../src/core/daily";
 import { createDuel, loanOf, TRAVEL } from "../src/core/duel";
 import { pathLength, pointAt } from "../src/core/path";
 import { floodOf } from "../src/core/route";
-import { BRANCH_LEVEL, canPlace, canSend, canUsePower, createGame, isOver, step, upgradeCost } from "../src/core/sim";
+import { BRANCH_LEVEL, canPlace, canSend, canUsePower, contentAs, createGame, isOver, isPedestal, pedestalOf, seatOf, step, upgradeCost, asSeat } from "../src/core/sim";
 import type { Command, Content, GameState, PathIndex, TeamMember } from "../src/core/types";
 
 export interface Plan {
@@ -29,21 +30,22 @@ export function rankSlots({ map, waves }: Content): number[] {
       }
     return map.flood ? n * (1 - waves.filter((_, i) => floodOf(map, i + 1).includes(slot)).length / waves.length) : n;
   });
-  return map.slots.map((_, i) => i).filter((i) => i !== map.pedestal).sort((a, b) => cover[b]! - cover[a]! || a - b);
+  return map.slots.map((_, i) => i).filter((i) => !isPedestal(map, i)).sort((a, b) => cover[b]! - cover[a]! || a - b);
 }
 
 /** Joueur automatique simple : pose dans l'ordre, puis améliore la tour la moins chère à améliorer. */
 export function decide(content: Content, state: GameState, plan: Plan, slots = rankSlots(content)): Command[] {
   const commands: Command[] = [];
   if (state.tick % 15 === 0) {
-    const count = state.towers.filter((t) => t.slot !== content.map.pedestal).length;
-    const socle = content.map.pedestal;
+    const socle = pedestalOf(content, state);
+    const own = state.towers.filter((t) => t.owner === seatOf(state));
+    const count = own.filter((t) => t.slot !== socle).length;
     if (plan.guardian && state.wave >= 3 && canPlace(content, state, socle, plan.guardian)) commands.push({ type: "poser", slot: socle, tower: plan.guardian });
     if (canUsePower(content, state) && state.enemies.length >= 4) commands.push({ type: "pouvoir" });
     const type = plan.order[Math.min(count, plan.order.length - 1)]!;
     const path = plan.path ?? 0;
-    const cheapest = state.towers
-      .map((t) => ({ id: t.id, guard: t.slot === content.map.pedestal, cost: upgradeCost(content, t, t.level + 1 === BRANCH_LEVEL && t.slot !== content.map.pedestal ? path : t.path) }))
+    const cheapest = own
+      .map((t) => ({ id: t.id, guard: t.slot === socle, cost: upgradeCost(content, t, t.level + 1 === BRANCH_LEVEL && t.slot !== socle ? path : t.path) }))
       .filter((t): t is { id: number; guard: boolean; cost: number } => t.cost !== null)
       .sort((a, b) => a.cost - b.cost)[0];
     const price = content.towers[type]!.base[0]!.cost;
@@ -95,6 +97,34 @@ export function playEndless(plan: Plan, seed = 1): GameState {
     state = step(content, state, commands);
   }
   return state;
+}
+/** Coop : un robot par équipe. Tous votent pour le premier choix. gone : pas où un joueur s'en va. */
+export function playCoop(plans: Plan[], seed = 1, gone: Record<number, number> = {}): GameState {
+  let game = createCoop(CATALOG, seed, plans.map(teamOf));
+  let slots = rankSlots(game.content);
+  let more = 0;
+  let n = 0;
+  for (let i = 0; i < 30 * 60 * 90 && !isOver(game.state); i++) {
+    const { content, state } = game;
+    const { tick } = state;
+    const orders: Order[] = [];
+    const give = (seat: number, command: Command) => orders.push({ n: ++n, at: tick, seat, command });
+    if (state.phase === "choix") {
+      if (tick % 15 === 0) plans.forEach((_, seat) => give(seat, { type: "voter", id: ballot(CATALOG, state)[0]! }));
+    } else plans.forEach((plan, seat) => {
+      // Chacun décide à son tour : deux robots ne visent pas la même dalle au même pas.
+      if (tick % 15 === seat * 3) for (const command of decide(contentAs(content, seat), asSeat({ ...state, tick: 0 }, seat), { ...plan, towers: plan.towers + more }, slots)) if (command.type !== "lancerVague") give(seat, command);
+    });
+    for (const [seat, at] of Object.entries(gone)) if (at === tick) give(Number(seat), { type: "presence", away: true, left: true });
+    if (state.phase === "preparation" && state.prepTicks < 0 && tick % 90 === 89) give(0, { type: "lancerVague" });
+    game = stepCoop(CATALOG, game, orders);
+    if (game.content !== content) {
+      const grown = game.content.map.slots.length > content.map.slots.length;
+      slots = rankSlots(game.content);
+      if (grown) more += 3;
+    }
+  }
+  return game.state;
 }
 export const LEVELS = CATALOG.levels.map((l) => l.id);
 

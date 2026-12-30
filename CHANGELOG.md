@@ -7,6 +7,13 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
+## 0.16.0 (30 décembre 2026)
+- Coop de 2 à 4 joueurs : le mode infini sur une même carte, avec un seul Noyau. On s'invite par un lien ou un code.
+- Chacun vient avec son équipe et son gardien, et dépense ses propres Gravats. On peut en donner à un ami.
+- La carte a plus de dalles et un socle par joueur. Les ennemis sont plus solides.
+- Reliques et thèmes se votent. Pause et vitesse valent pour toute la table.
+- Un absent retrouve la partie où elle en est ; au bout d'une minute, les autres s'occupent de ses tours. On peut partir avec ses gains sans arrêter la partie.
+
 ## 0.15.0 (30 décembre 2026)
 - Duel à deux, sur invitation : un lien ou un code de cinq lettres.
 - Même carte et mêmes vagues pour les deux, chacun de son côté. Le dernier Noyau debout gagne.

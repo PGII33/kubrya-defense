@@ -25,7 +25,8 @@ export interface RoomView {
   /** Place du gagnant, -1 pour une égalité, null tant que ce n'est pas fini. */
   winner: number | null; ending: Ending | null; again: boolean[];
 }
-export type RoomError = "complet" | "introuvable" | "version" | "pseudo" | "trop-vite" | "reseau";
+/** commence, parti : coop seulement, partie en cours ou déjà quittée. */
+export type RoomError = "commence" | "parti" | "complet" | "introuvable" | "version" | "pseudo" | "trop-vite" | "reseau";
 export type FromRoom =
   | RoomView
   | { t: "envoi"; pack: string; at: number; n: number }

@@ -49,6 +49,8 @@ export interface Profile {
   tutorial: Lesson[];
   /** Duels gagnés et perdus. */
   duels: { won: number; lost: number };
+  /** Record à plusieurs, en vagues repoussées. */
+  coop: number;
   /** Identité au classement, choisie au premier envoi d'un score. */
   player: Player | null;
 }
@@ -66,7 +68,7 @@ export function newProfile(catalog: Catalog, seed: number): Profile {
   return {
     version: 1, rng: seed | 0, prismes: 0, colle: 0, pity: 0, runiquePity: 0,
     units: Object.fromEntries(starters.map((id) => [id, { copies: 1, evolved: false }])),
-    team: starters, guardian: null, cleared: {}, auto: false, endless: 0, daily: null, tutorial: [], duels: { won: 0, lost: 0 }, player: null,
+    team: starters, guardian: null, cleared: {}, auto: false, endless: 0, daily: null, tutorial: [], duels: { won: 0, lost: 0 }, coop: 0, player: null,
   };
 }
 
@@ -165,6 +167,12 @@ export function settleDuel(previous: Profile, won: boolean | null, wave: number)
 
 /** Mode infini : ce que rapportent les vagues repoussées. Un palier (toutes les 10 vagues) ne se touche qu'une fois. */
 export const ENDLESS_PAY = { wave: 8, boss: 25, step: 10, stepPrismes: 150, stepColle: 2 } as const;
+/** Monstres capturés pendant une partie infinie, un toutes les 10 vagues, parmi les thèmes traversés. */
+function capture(catalog: Catalog, profile: Profile, state: GameState, waves: number): Gain[] {
+  const themes = catalog.themes.filter((t) => state.run?.themes.includes(t.id));
+  const pool = [...new Set(themes.flatMap((t) => t.endless.monsters.map((id) => catalog.enemies[id]!.model)))];
+  return pool.length ? Array.from({ length: Math.floor(waves / ENDLESS_PAY.step) }, () => gain(catalog, profile, pool[Math.floor(random(profile) * pool.length)]!)) : [];
+}
 export interface EndlessReward { waves: number; record: boolean; prismes: number; colle: number; steps: number; drops: Gain[] }
 
 /** Récompense une partie infinie, perdue ou arrêtée : on garde toujours ses gains. */
@@ -177,12 +185,22 @@ export function settleEndless(catalog: Catalog, previous: Profile, state: GameSt
   const colle = bosses + steps * ENDLESS_PAY.stepColle;
   profile.prismes += prismes;
   profile.colle += colle;
-  // Un monstre capturé toutes les 10 vagues, parmi les thèmes traversés.
-  const themes = catalog.themes.filter((t) => state.run?.themes.includes(t.id));
-  const pool = [...new Set(themes.flatMap((t) => t.endless.monsters.map((id) => catalog.enemies[id]!.model)))];
-  const drops = pool.length ? Array.from({ length: Math.floor(waves / ENDLESS_PAY.step) }, () => gain(catalog, profile, pool[Math.floor(random(profile) * pool.length)]!)) : [];
+  const drops = capture(catalog, profile, state, waves);
   profile.endless = Math.max(previous.endless, waves);
   return { profile, reward: { waves, record: waves > previous.endless, prismes, colle, steps, drops } };
+}
+
+/** Coop finie ou quittée : la paie du mode infini, sans les paliers, qui se gagnent seul. */
+export function settleCoop(catalog: Catalog, previous: Profile, state: GameState): { profile: Profile; reward: EndlessReward } {
+  const profile = copy(previous);
+  const waves = wavesHeld(state);
+  const bosses = Math.floor(waves / BLOCK);
+  const prismes = waves * ENDLESS_PAY.wave + bosses * ENDLESS_PAY.boss;
+  profile.prismes += prismes;
+  profile.colle += bosses;
+  const drops = capture(catalog, profile, state, waves);
+  profile.coop = Math.max(previous.coop, waves);
+  return { profile, reward: { waves, record: waves > previous.coop, prismes, colle: bosses, steps: 0, drops } };
 }
 
 /** Taux réels des personnages d'une bannière. */
@@ -257,6 +275,7 @@ export function parseProfile(catalog: Catalog, text: string | null): Profile | n
     else if (typeof raw.guardian === "string" && raw.guardian in profile.units && catalog.towers[raw.guardian]!.power) profile.guardian = raw.guardian;
     profile.player = parsePlayer(raw.player);
     profile.duels = { won: count(raw.duels?.won), lost: count(raw.duels?.lost) };
+    profile.coop = count(raw.coop);
     // Une sauvegarde d'avant le tutoriel : ce joueur sait déjà jouer.
     const seen: unknown = raw.tutorial ?? (Object.keys(profile.cleared).length ? LESSONS.filter((id) => id !== "gardien" && id !== "socle") : []);
     profile.tutorial = LESSONS.filter((id) => Array.isArray(seen) && seen.includes(id));

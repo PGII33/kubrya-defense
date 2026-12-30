@@ -1,8 +1,9 @@
-import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, canSend, earlyBonus, guardianOf, isDrowned, isGuardian, isOver, levelOf, levelsOf, linkedTo, modelsOf, nextIsFree, powerCost, priceOf, sellValue, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
+import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, canSend, earlyBonus, guardianOf, isDrowned, isGuardian, isOver, levelOf, levelsOf, linkedTo, modelsOf, nextIsFree, powerCost, priceOf, sellValue, defOf, isPedestal, manages, pedestalOf, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
 import { CATALOG } from "../content";
 import { floodOf, turnsAt, wayOf } from "../core/route";
 import { waveIncome } from "../core/rules";
-import { AURA, powerText, statsOf } from "./labels";
+import { AURA, powerText, SEAT_COLORS, statsOf } from "./labels";
+import { escape } from "./room";
 import type { Command, Content, GameState, PathIndex, TargetMode, Tower, TowerLevel } from "../core/types";
 
 export interface HudActions {
@@ -13,6 +14,8 @@ export interface HudActions {
   preview(range: number | null): void;
   /** Mode infini : rouvre le choix du prochain thème. */
   choose(): void;
+  /** Coop : un joueur de la bande du haut a été touché. */
+  mate(seat: number): void;
   /** Le bouton du pouvoir vient d'apparaître ou de disparaître : la carte doit lui laisser la place. */
   resized(): void;
 }
@@ -30,6 +33,9 @@ export class Hud {
   private relics = document.querySelector<HTMLElement>("#relics")!;
   private power = document.querySelector<HTMLElement>("#power")!;
   private rivalBox = document.querySelector<HTMLElement>("#rival")!;
+  private matesBox = document.querySelector<HTMLElement>("#mates")!;
+  /** Coop : pseudos, dans l'ordre des places. */
+  private names: string[] = [];
   private toastBox = document.querySelector<HTMLElement>("#toast")!;
   private key = "";
   /** Le panneau affiche des prix gratuits. */
@@ -51,6 +57,10 @@ export class Hud {
       <button class="btn" data-do="speed" aria-label="Vitesse">x1</button>
       <button class="btn" data-do="pause" aria-label="Pause">${PAUSE}</button>`;
     for (const root of [this.top, this.panel, this.power]) root.addEventListener("click", (event) => this.click(event));
+    this.matesBox.addEventListener("click", (event) => {
+      const button = (event.target as Element).closest<HTMLElement>("[data-seat]");
+      if (button) actions.mate(Number(button.dataset.seat));
+    });
     this.panel.addEventListener("pointerover", (event) => {
       const card = (event.target as Element).closest<HTMLElement>("[data-tower]");
       if (card && event.pointerType === "mouse") actions.preview(this.content.towers[card.dataset.tower!]!.base[0]!.range);
@@ -64,6 +74,8 @@ export class Hud {
     this.key = "";
     this.power.hidden = true;
     this.rivalBox.hidden = !content.duel;
+    this.matesBox.hidden = !content.seats;
+    this.matesBox.parentElement!.classList.toggle("shared", !!content.seats);
     this.top.querySelector<HTMLElement>('[data-do="speed"]')!.hidden = !!content.duel;
     this.relics.replaceChildren();
     this.toastBox.classList.remove("on");
@@ -112,6 +124,19 @@ export class Hud {
     this.rivalBox.classList.toggle("low", !!info && info.hp <= 6);
   }
 
+  /** Coop : chaque joueur, sa couleur et ses Gravats. */
+  mates(state: GameState, seats: { name: string; online: boolean; left: boolean }[], you: number) {
+    this.names = seats.map((s) => s.name);
+    if (this.matesBox.childElementCount !== seats.length)
+      this.matesBox.innerHTML = seats.map((_, i) => `<button data-seat="${i}" style="--seat:${SEAT_COLORS[i]}"${i === you ? " disabled" : ""}><b></b><small></small></button>`).join("");
+    seats.forEach(({ name, online, left }, i) => {
+      const button = this.matesBox.children[i] as HTMLElement;
+      this.text("b", i === you ? "Toi" : name, button);
+      this.text("small", left ? "Parti" : !online ? "Absent" : String(state.coop!.seats[i]!.gravats), button);
+      button.classList.toggle("off", left || !online);
+    });
+  }
+
   hurt() {
     const core = this.top.querySelector("#core")!;
     core.classList.add("hurt");
@@ -140,14 +165,14 @@ export class Hud {
     const relics = state.run?.relics ?? [];
     if (this.relics.childElementCount !== relics.length) this.relics.innerHTML = relics.map((id) => `<img src="${this.faces[`relique-${id}`]}" alt="" />`).join("");
     const tower = slot === null ? undefined : state.towers.find((t) => t.slot === slot);
-    const key = slot === null ? `vague ${state.wave} ${state.phase === "choix"}` : tower ? `tour ${tower.id} ${tower.level} ${tower.target} ${this.auraKey(tower)} ${this.juice(slot!)}` : `slot ${slot} ${this.juice(slot)}`;
+    const key = slot === null ? `vague ${state.wave} ${state.phase === "choix"}` : tower ? `tour ${tower.id} ${tower.level} ${manages(state, tower)} ${tower.target} ${this.auraKey(tower)} ${this.juice(slot!)}` : `slot ${slot} ${this.juice(slot)}`;
     if (key !== this.key || nextIsFree(state) !== this.free) {
       this.free = nextIsFree(state);
       // Seulement si l'on vient d'améliorer cette tour, pas si on l'ouvre.
       const upgraded = tower && this.key.startsWith(`tour ${tower.id} ${tower.level - 1} `);
       this.key = key;
       this.sellAt = -Infinity;
-      if (upgraded && tower.level + 1 === BRANCH_LEVEL && !isGuardian(this.content.towers[tower.type]!)) this.choiceAt = performance.now();
+      if (upgraded && tower.level + 1 === BRANCH_LEVEL && !isGuardian(defOf(this.content, tower))) this.choiceAt = performance.now();
       this.panel.innerHTML = slot === null ? this.waveHtml() : tower ? this.towerHtml(tower) : this.slotHtml(slot);
     }
     this.refresh(slot, tower);
@@ -220,7 +245,7 @@ export class Hud {
       for (const upgrade of this.panel.querySelectorAll<HTMLElement>('[data-do="upgrade"]')) {
         const path = Number(upgrade.dataset.path) as PathIndex;
         const cost = upgradeCost(content, tower, path);
-        const known = tower.level + 1 !== BRANCH_LEVEL || canBranch(state, tower.type, path);
+        const known = tower.level + 1 !== BRANCH_LEVEL || canBranch(state, tower.type, path, tower.owner);
         this.disable(upgrade, !known || cost === null || state.gravats < priceOf(state, cost) || isOver(state));
         upgrade.dataset.why = known ? "Pas assez de Gravats" : "Fais évoluer ce personnage dans le menu Tours";
       }
@@ -274,7 +299,8 @@ export class Hud {
   }
   private slotHtml(slot: number): string {
     const { towers, map } = this.content;
-    const onPedestal = slot === map.pedestal;
+    const onPedestal = isPedestal(map, slot);
+    if (onPedestal && slot !== pedestalOf(this.content, this.state)) return `<h2>Le socle de ${escape(this.names[map.pedestals!.indexOf(slot)] ?? "")}</h2><p>Il attend son gardien. Le tien a son propre socle.</p>`;
     const team = this.state.team.filter(({ id }) => isGuardian(towers[id]!) === onPedestal);
     if (onPedestal) {
       const def = team[0] && towers[team[0].id]!;
@@ -297,7 +323,7 @@ export class Hud {
   }
   private faceOf(id: number): string {
     const tower = this.state.towers.find((t) => t.id === id)!;
-    return `<img src="${this.faces[tower.path === 1 && tower.level >= BRANCH_LEVEL ? `${tower.type}-2` : tower.type]}" alt="${this.content.towers[tower.type]!.short}" />`;
+    return `<img src="${this.faces[tower.path === 1 && tower.level >= BRANCH_LEVEL ? `${tower.type}-2` : tower.type]}" alt="${defOf(this.content, tower).short}" />`;
   }
   /** Qui aide cette tour et de combien, ou qui elle aide. */
   private auraHtml(tower: Tower): string {
@@ -325,7 +351,8 @@ export class Hud {
   }
 
   private towerHtml(tower: Tower): string {
-    const def = this.content.towers[tower.type]!;
+    const def = defOf(this.content, tower);
+    const mine = manages(this.state, tower);
     const branched = tower.level >= BRANCH_LEVEL;
     const choosing = tower.level + 1 === BRANCH_LEVEL && !def.power;
     const branch = def.paths[tower.path]!;
@@ -341,18 +368,19 @@ export class Hud {
     const next = new Map(nextLevel ? statsOf(helped(nextLevel), attack) : []);
     const stats = now.slice(0, 5).map(([label, value]) => `<span>${label} <b${better.has(label) ? ' class="better"' : ""}>${value}${next.has(label) && next.get(label) !== value ? ` → ${next.get(label)}` : ""}</b></span>`).join("");
     const pips = Array.from({ length: 5 }, (_, i) => `<i class="${i <= tower.level ? "on" : ""}"></i>`).join("");
-    const targets = !["tir", "copie", "essaim"].includes(attack) ? "" : `<div class="segment" role="group" aria-label="Cible">${TARGETS.map(([mode, label]) =>
+    const targets = !mine || !["tir", "copie", "essaim"].includes(attack) ? "" : `<div class="segment" role="group" aria-label="Cible">${TARGETS.map(([mode, label]) =>
       `<button data-do="target" data-id="${tower.id}" data-target="${mode}" aria-pressed="${tower.target === mode}">${label}</button>`).join("")}</div>`;
     const upgrade = (path: PathIndex, label: string, detail: string) =>
       `<button class="btn up" data-do="upgrade" data-id="${tower.id}" data-path="${path}">${label}${detail ? `<small>${detail}</small>` : ""}</button>`;
     // Un gardien ne se pose qu'une fois : il ne se revend pas.
-    const sell = def.power ? "" : `<button class="btn sell" data-do="sell" data-id="${tower.id}"><b>Revendre</b><small>+${sellValue(this.content, tower)}</small></button>`;
+    const sell = def.power || !mine ? "" : `<button class="btn sell" data-do="sell" data-id="${tower.id}"><b>Revendre</b><small>+${sellValue(this.content, tower)}</small></button>`;
     const head = `<div class="row"><img class="face" src="${this.faces[branched && tower.path === 1 ? `${def.id}-2` : def.id]}" alt="" />
         <div class="grow"><h2>${branched ? branch.name : def.short}<span class="levels" role="img" aria-label="Niveau ${tower.level + 1} sur 5">${pips}</span></h2><p class="stats">${stats}</p></div>
         ${sell}<button class="btn close" data-do="close" aria-label="Fermer">✕</button></div>${this.auraHtml(tower)}`;
+    if (!mine) return `${head}<p class="whose" style="--seat:${SEAT_COLORS[tower.owner]}">La tour de ${escape(this.names[tower.owner] ?? "")}</p>`;
     if (choosing)
       return `${head}<div class="actions choose">${def.paths.map((path, i) => upgrade(i as PathIndex, `${path.name} : ${this.price(path.levels[0]!.cost)}`,
-        canBranch(this.state, tower.type, i as PathIndex) ? path.summary : "Évolution requise")).join("")}</div>`;
+        canBranch(this.state, tower.type, i as PathIndex, tower.owner) ? path.summary : "Évolution requise")).join("")}</div>`;
     return `${head}${targets}<div class="actions">${nextLevel ? upgrade(tower.path, `Améliorer : ${this.price(nextLevel.cost)}`, "") : `<button class="btn" aria-disabled="true">Niveau maximum</button>`}</div>`;
   }
 }

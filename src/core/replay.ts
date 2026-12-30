@@ -14,15 +14,17 @@ export const MAX_MOVES = 4000;
 /** Une partie dure une dizaine de minutes ; au-delà d'une heure de jeu, elle n'est pas classée. */
 const MAX_TICKS = 60 * 60 * TICKS_PER_SECOND;
 
-const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
+export const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 
-function parseCommand(catalog: Catalog, raw: unknown): Command | null {
+export function parseCommand(catalog: Catalog, raw: unknown): Command | null {
   if (typeof raw !== "object" || !raw) return null;
   const c = raw as Record<string, unknown>;
   switch (c.type) {
     case "lancerVague": case "pouvoir": return { type: c.type };
     case "auto": return typeof c.on === "boolean" ? { type: "auto", on: c.on } : null;
     case "poser": return isCount(c.slot) && typeof c.tower === "string" && Object.hasOwn(catalog.towers, c.tower) ? { type: "poser", slot: c.slot, tower: c.tower } : null;
+    case "donner": return isCount(c.to) && isCount(c.amount) && c.amount > 0 ? { type: "donner", to: c.to, amount: c.amount } : null;
+    case "voter": return typeof c.id === "string" && c.id.length < 40 ? { type: "voter", id: c.id } : null;
     case "revendre": return isCount(c.id) ? { type: "revendre", id: c.id } : null;
     case "cibler": return isCount(c.id) && (c.target === "premier" || c.target === "solide" || c.target === "proche") ? { type: "cibler", id: c.id, target: c.target } : null;
     case "ameliorer":

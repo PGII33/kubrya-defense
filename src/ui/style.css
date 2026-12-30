@@ -481,3 +481,22 @@ button.keeper:hover { filter: brightness(1.1); }
 .pick img { width: 60px; height: 60px; }
 .pick b { font: 15px/1.1 var(--title); }
 .pick small { margin-top: 2px; color: var(--soft); font-size: 12px; line-height: 1.2; }
+
+/* Coop */
+.endless.coop { background: linear-gradient(100deg, #1c6b63, #2f7d3f 52%, #b7791f); }
+#mates { position: absolute; left: 6px; right: 6px; top: 0; display: flex; gap: 4px; pointer-events: auto; }
+#mates[hidden] { display: none; }
+#mates button { flex: 1 1 0; min-width: 0; max-width: 190px; min-height: 44px; display: flex; flex-direction: column; justify-content: center; padding: 2px 8px; border-radius: 6px; background: var(--panel); box-shadow: inset 0 -4px 0 var(--seat); text-align: left; }
+#mates button:disabled { color: inherit; cursor: default; }
+#mates b { max-width: 100%; overflow: hidden; font: 15px/1.15 var(--title); text-overflow: ellipsis; white-space: nowrap; }
+#mates small { color: var(--gold); font: 14px/1.15 var(--title); font-variant-numeric: tabular-nums; }
+#mates .off { opacity: .6; }
+#mates .off small { color: var(--soft); }
+#stage.shared #relics { top: 48px; }
+#stage.shared #toast { top: 50px; }
+.whose { padding: 8px 12px; border-left: 6px solid var(--seat); border-radius: 4px; background: var(--raised); color: var(--text) !important; font-weight: 600; }
+.seats li[style] { border-left: 6px solid var(--seat); }
+.relic[aria-pressed=true], .path[aria-pressed=true] { outline: 4px solid var(--gold); outline-offset: -4px; }
+.voices { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 4px; background: var(--gold); color: #35260a; font: 15px/1.2 var(--title); text-shadow: none; }
+.seats + .note { margin-top: 10px !important; }
+.sheet > .btn + .note { margin: 14px 0 0; }

@@ -3,7 +3,7 @@ import { RELIC } from "./relics";
 import { nextRandom } from "./rng";
 import { floodOf, pathOf, routeOf, wayOf, type Route } from "./route";
 import { natureMultiplier, POWER, waveIncome, type Nature } from "./rules";
-import type { AttackKind, BossDef, BossPhase, Command, Content, Enemy, EnemyDef, GameState, PackDef, PathIndex, PowerDef, Projectile, RelicId, TeamMember, Tower, TowerDef, TowerLevel } from "./types";
+import type { AttackKind, BossDef, BossPhase, Command, Content, Enemy, EnemyDef, GameState, PackDef, PathIndex, PowerDef, Projectile, RelicId, TeamMember, Tower, TowerDef, TowerLevel, Wallet } from "./types";
 
 export const TICKS_PER_SECOND = 30;
 const DT = 1 / TICKS_PER_SECOND;
@@ -45,31 +45,85 @@ const TROUPE = ["theiere", "chaussette", "botte", "chandelle"];
 const BOSS_PUSH = 1;
 /** Un boss n'est jamais figé par un pouvoir : il ralentit de cette part, avant sa résistance. */
 const BOSS_SLOW = 0.9;
+/** Au carré. Une simple multiplication donne le même résultat dans tous les navigateurs, ce que « ** » ne promet pas. */
+const sq = (n: number): number => n * n;
 const ticks = (seconds: number) => Math.round(seconds * TICKS_PER_SECOND);
 
 export function createGame(content: Content, team: TeamMember[], seed: number, auto = false): GameState {
   return {
-    auto, run: null, duel: null,
+    auto, run: null, coop: null, duel: null,
     tick: 0, rng: seed | 0, phase: "preparation", team, wave: 0, prepTicks: -1,
     gravats: content.map.startGravats, coreHp: content.map.coreHp, kills: 0, nextId: 1, purchases: 0,
     towers: [], enemies: [], projectiles: [], allies: [], tides: [], clouds: [], swarms: [], gauge: 0, frenzyTicks: 0, frenzy: 0, spawnQueue: [], events: [],
   };
 }
 
+/** Personnage d'une tour, avec les bonus de l'équipe qui l'a posée. */
+export const defOf = (content: Content, tower: Pick<Tower, "type" | "owner">): TowerDef => (content.seats?.[tower.owner] ?? content.towers)[tower.type]!;
+/** Joueur dont on suit la bourse. Toujours 0 hors coop. */
+export const seatOf = (state: GameState): number => state.coop?.acting ?? 0;
+/** Le joueur suivi peut améliorer, régler ou revendre cette tour : la sienne, ou celle d'un absent. */
+export const manages = (state: GameState, tower: Pick<Tower, "owner">): boolean => tower.owner === seatOf(state) || !!state.coop?.seats[tower.owner]?.away;
+/** Un socle, le sien ou celui d'un autre joueur. */
+export const isPedestal = (map: Pick<Content["map"], "pedestal" | "pedestals">, slot: number): boolean => map.pedestals?.includes(slot) ?? slot === map.pedestal;
+/** Socle du joueur suivi. */
+export const pedestalOf = (content: Content, state: GameState): number => content.map.pedestals?.[seatOf(state)] ?? content.map.pedestal;
+
+/** Même partie, vue par un autre joueur : sa bourse, son équipe et sa jauge passent à la racine. */
+export function asSeat(state: GameState, seat: number): GameState {
+  if (!state.coop) return state;
+  const { team, gravats, gauge, purchases } = state.coop.seats[seat]!;
+  return { ...state, team, gravats, gauge, purchases, coop: { ...state.coop, acting: seat } };
+}
+/** Contenu vu par ce joueur : ses prix et ses bonus. */
+export const contentAs = (content: Content, seat: number): Content => (content.seats ? { ...content, towers: content.seats[seat]! } : content);
+/** La bourse à la racine et celle de la place suivie restent identiques. */
+function mirror(state: GameState) {
+  if (state.coop) state.gravats = state.coop.seats[state.coop.acting]!.gravats;
+}
+/** Gravats gagnés : par tout le monde, ou par le joueur donné. La part d'un absent va à ceux qui restent. */
+function earn(state: GameState, gain: number, owner: number | null = null) {
+  if (!state.coop) {
+    state.gravats += gain;
+    return;
+  }
+  const { seats } = state.coop;
+  const here = seats.filter((s) => !s.away);
+  if (owner !== null && (!seats[owner]!.away || !here.length)) seats[owner]!.gravats += gain;
+  else for (const seat of here.length ? here : seats) seat.gravats += Math.round((gain * (owner === null ? seats.length : 1)) / (here.length || seats.length));
+  mirror(state);
+}
+/** Un boss fait les poches de chacun. Renvoie le plus gros butin. */
+function rob(state: GameState, most: number): number {
+  if (!state.coop) {
+    const taken = Math.min(state.gravats, most);
+    state.gravats -= taken;
+    return taken;
+  }
+  let top = 0;
+  for (const seat of state.coop.seats) {
+    const taken = Math.min(seat.gravats, most);
+    seat.gravats -= taken;
+    top = Math.max(top, taken);
+  }
+  mirror(state);
+  return top;
+}
+
 export const levelsOf = (def: TowerDef, path: PathIndex): TowerLevel[] => [...def.base, ...def.paths[path]!.levels];
-export const levelOf = (content: Content, tower: Tower): TowerLevel => levelsOf(content.towers[tower.type]!, tower.path)[tower.level]!;
+export const levelOf = (content: Content, tower: Tower): TowerLevel => levelsOf(defOf(content, tower), tower.path)[tower.level]!;
 export function attackOf(content: Content, tower: Tower): AttackKind {
-  const def = content.towers[tower.type]!;
+  const def = defOf(content, tower);
   return tower.level < BRANCH_LEVEL ? def.attack : def.paths[tower.path]!.attack;
 }
-export const canBranch = (state: GameState, type: string, path: PathIndex): boolean =>
-  path === 0 || state.team.some((member) => member.id === type && member.evolved);
+export const canBranch = (state: GameState, type: string, path: PathIndex, owner = seatOf(state)): boolean =>
+  path === 0 || (state.coop?.seats[owner]?.team ?? state.team).some((member) => member.id === type && member.evolved);
 /** Prix du niveau suivant. Au niveau 2, il dépend de la branche choisie. */
 export const upgradeCost = (content: Content, tower: Tower, path: PathIndex = tower.path): number | null =>
-  levelsOf(content.towers[tower.type]!, tower.level + 1 === BRANCH_LEVEL ? path : tower.path)[tower.level + 1]?.cost ?? null;
+  levelsOf(defOf(content, tower), tower.level + 1 === BRANCH_LEVEL ? path : tower.path)[tower.level + 1]?.cost ?? null;
 /** Un gardien ne se pose qu'une fois : il ne se revend pas. */
 export const isGuardian = (def: TowerDef): boolean => !!def.power;
-export const guardianOf = (content: Content, state: GameState): Tower | undefined => state.towers.find((t) => isGuardian(content.towers[t.type]!));
+export const guardianOf = (content: Content, state: GameState): Tower | undefined => state.towers.find((t) => t.owner === seatOf(state) && isGuardian(content.towers[t.type]!));
 /** Points nécessaires pour déclencher le pouvoir. */
 export const powerCost = (def: TowerDef): number => Math.round(POWER[def.rarity].cost * (1 - (def.power?.discount ?? 0)));
 /** Pouvoir réel du gardien, rareté comprise. La vitesse de crescendo ne change pas : c'est sa durée qui grandit. */
@@ -86,7 +140,7 @@ export function powerOf(def: TowerDef): PowerDef {
 /** Le pouvoir est chargé et servirait à quelque chose. */
 export const canUsePower = (content: Content, state: GameState): boolean => {
   const tower = guardianOf(content, state);
-  return !!tower && state.phase === "vague" && state.enemies.length > 0 && state.gauge >= powerCost(content.towers[tower.type]!);
+  return !!tower && state.phase === "vague" && state.enemies.length > 0 && state.gauge >= powerCost(defOf(content, tower));
 };
 export const hasRelic = (state: GameState, id: RelicId): boolean => !!state.run?.relics.includes(id);
 /** Le prochain achat est offert par le Carnet de fidélité. */
@@ -110,10 +164,10 @@ export function bossOf(content: Content, enemy: Pick<Enemy, "type" | "phase">): 
   return boss?.phases ? { ...boss, ...boss.phases[enemy.phase] } : boss;
 }
 export function canPlace(content: Content, state: GameState, slot: number, type: string): boolean {
-  const def = content.towers[type];
-  return !!def && isGuardian(def) === (slot === content.map.pedestal) && state.team.some((member) => member.id === type) && !isOver(state) && slot in content.map.slots && !state.towers.some((t) => t.slot === slot) && !isDrowned(content, state, slot)
+  const def = contentAs(content, seatOf(state)).towers[type];
+  return !!def && (isGuardian(def) ? slot === pedestalOf(content, state) : !isPedestal(content.map, slot)) && state.team.some((member) => member.id === type) && !isOver(state) && slot in content.map.slots && !state.towers.some((t) => t.slot === slot) && !isDrowned(content, state, slot)
     && state.gravats >= priceOf(state, def.base[0]!.cost)
-    && (def.max === null || state.towers.filter((t) => t.type === type).length < def.max);
+    && (def.max === null || state.towers.filter((t) => t.type === type && t.owner === seatOf(state)).length < def.max);
 }
 /** On peut lancer dès que la vague précédente est entièrement sortie. */
 export const canLaunch = (content: Content, state: GameState): boolean =>
@@ -142,7 +196,12 @@ export function applyCommands(content: Content, previous: GameState, commands: C
 /** Avance la partie d'un pas de 1/30 s, sans modifier l'état reçu. */
 export function step(content: Content, previous: GameState, commands: Command[] = []): GameState {
   const state = applyCommands(content, previous, commands);
-  if (isOver(state) || state.phase === "choix") return state;
+  if (isOver(state)) return state;
+  if (state.phase === "choix") {
+    // À plusieurs, l'horloge du salon tourne pendant le vote.
+    if (state.coop) state.tick++;
+    return state;
+  }
   state.tick++;
   if (state.duel) {
     // En duel, l'horloge commande : une vague part même si la précédente n'est pas finie.
@@ -187,6 +246,7 @@ export function mend(content: Content, state: GameState) {
 function copy(state: GameState): GameState {
   return {
     ...state, duel: state.duel && { ...state.duel },
+    coop: state.coop && { ...state.coop, seats: state.coop.seats.map((s) => ({ ...s })), votes: [...state.coop.votes] },
     towers: state.towers.map((t) => ({ ...t })),
     enemies: state.enemies.map((e) => ({ ...e })),
     projectiles: state.projectiles.map((p) => ({ ...p, hit: [...p.hit] })),
@@ -205,6 +265,15 @@ function random(state: GameState): number {
   return value;
 }
 
+/** Applique une commande d'un joueur d'une coop. */
+export function applyAs(content: Content, previous: GameState, seat: number, command: Command): GameState {
+  const state = copy(asSeat(previous, seat));
+  run(content, state, command);
+  const { gravats, gauge, purchases } = state;
+  Object.assign(state.coop!.seats[seat]!, { gravats, gauge, purchases });
+  return state;
+}
+
 function run(content: Content, state: GameState, command: Command) {
   if (isOver(state)) return;
   if (command.type === "lancerVague") {
@@ -215,6 +284,17 @@ function run(content: Content, state: GameState, command: Command) {
     state.auto = command.on;
     return;
   }
+  if (command.type === "donner") {
+    const { to, amount } = command;
+    const seat = state.coop?.seats[to];
+    if (!seat || seat.left || to === seatOf(state) || amount <= 0 || state.gravats < amount) return;
+    state.gravats -= amount;
+    seat.gravats += amount;
+    state.events.push({ type: "don", from: seatOf(state), to, amount });
+    return;
+  }
+  // Votes et présences sont l'affaire de coop.ts.
+  if (command.type === "voter" || command.type === "presence") return;
   if (command.type === "pouvoir") {
     if (canUsePower(content, state)) unleash(content, state);
     return;
@@ -239,16 +319,16 @@ function run(content: Content, state: GameState, command: Command) {
   }
   if (command.type === "poser") {
     if (!canPlace(content, state, command.slot, command.tower)) return;
-    const cost = priceOf(state, content.towers[command.tower]!.base[0]!.cost);
+    const cost = priceOf(state, contentAs(content, seatOf(state)).towers[command.tower]!.base[0]!.cost);
     const id = state.nextId++;
     state.gravats -= cost;
     state.purchases++;
-    state.towers.push({ id, type: command.tower, slot: command.slot, level: 0, path: 0, cooldown: 0, harvest: 0, stun: 0, target: "premier", invested: cost, strikes: 0, prey: 0, grip: 0, noise: 0, guise: "" });
+    state.towers.push({ id, owner: seatOf(state), type: command.tower, slot: command.slot, level: 0, path: 0, cooldown: 0, harvest: 0, stun: 0, target: "premier", invested: cost, strikes: 0, prey: 0, grip: 0, noise: 0, guise: "" });
     state.events.push({ type: "pose", tower: id });
     return;
   }
   const tower = state.towers.find((t) => t.id === command.id);
-  if (!tower) return;
+  if (!tower || !manages(state, tower)) return;
   if (command.type === "cibler") tower.target = command.target;
   else if (command.type === "revendre") {
     if (isGuardian(content.towers[tower.type]!)) return;
@@ -258,7 +338,7 @@ function run(content: Content, state: GameState, command: Command) {
     const branching = tower.level + 1 === BRANCH_LEVEL;
     const path = branching ? command.path ?? 0 : tower.path;
     const full = upgradeCost(content, tower, path);
-    if (full === null || !canBranch(state, tower.type, path)) return;
+    if (full === null || !canBranch(state, tower.type, path, tower.owner)) return;
     const cost = priceOf(state, full);
     if (state.gravats < cost) return;
     tower.path = path;
@@ -276,7 +356,7 @@ function launch(content: Content, state: GameState) {
   state.wave++;
   const income = waveIncome(state.wave) + (state.duel?.income ?? 0);
   if (state.duel) state.duel.nextWave = state.tick + ticks(content.duel!.every);
-  state.gravats += bonus + income;
+  earn(state, bonus + income);
   state.phase = "vague";
   state.prepTicks = 0;
   for (const group of wave.groups)
@@ -324,7 +404,7 @@ function hastes(content: Content, state: GameState): Map<number, number> {
   if (!leaders.length) return new Map();
   return new Map(state.enemies.filter((e) => !content.enemies[e.type]!.boss).map((e) => {
     const at = enemyPosition(content, e);
-    return [e.id, Math.max(0, ...leaders.filter((l) => l.id !== e.id && distance2(l.at, at) <= HASTEN_RANGE ** 2).map((l) => l.by))];
+    return [e.id, Math.max(0, ...leaders.filter((l) => l.id !== e.id && distance2(l.at, at) <= sq(HASTEN_RANGE)).map((l) => l.by))];
   }));
 }
 
@@ -338,7 +418,7 @@ function leaps(content: Content, state: GameState, enemy: Enemy, end: number): b
     if (enemy.leap > 0) return true;
     const at = enemyPosition(content, enemy);
     for (const tower of state.towers) {
-      if (distance2(at, slotPoint(content, tower)) > jump.reach ** 2) continue;
+      if (distance2(at, slotPoint(content, tower)) > sq(jump.reach)) continue;
       tower.stun = Math.max(tower.stun, ticks(jump.stunTime));
       state.events.push({ type: "morsure", tower: tower.id });
     }
@@ -415,7 +495,7 @@ function jab(content: Content, state: GameState, enemy: Enemy, { every, range, t
   }
   const from = enemyPosition(content, enemy);
   const near = state.towers.filter((t) => t.stun === 0 && !isDrowned(content, state, t.slot)).map((tower) => ({ tower, d: distance2(from, slotPoint(content, tower)) }))
-    .filter(({ d }) => d <= range ** 2).sort((a, b) => a.d - b.d)[0];
+    .filter(({ d }) => d <= sq(range)).sort((a, b) => a.d - b.d)[0];
   if (!near) return;
   near.tower.stun = ticks(time);
   enemy.stunIn = once ? -1 : ticks(every);
@@ -457,7 +537,7 @@ function healEnemies(content: Content, state: GameState) {
     // Un boss ne se laisse pas soigner, et deux soigneurs ne se cumulent pas : sinon un groupe deviendrait invincible.
     if (enemy.hp <= 0 || enemy.hp >= enemy.maxHp || content.enemies[enemy.type]!.boss) continue;
     const at = enemyPosition(content, enemy);
-    const heal = Math.max(0, ...healers.filter((h) => h.enemy !== enemy && distance2(h.at, at) <= HEAL_RANGE ** 2).map((h) => h.heal));
+    const heal = Math.max(0, ...healers.filter((h) => h.enemy !== enemy && distance2(h.at, at) <= sq(HEAL_RANGE)).map((h) => h.heal));
     enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.maxHp * heal * DT);
   }
 }
@@ -468,7 +548,7 @@ function runBoss(content: Content, state: GameState, enemy: Enemy) {
     const from = enemyPosition(content, enemy);
     const near = state.towers
       .map((tower) => ({ tower, d: distance2(from, slotPoint(content, tower)) }))
-      .filter(({ tower, d }) => tower.stun === 0 && !isDrowned(content, state, tower.slot) && d <= boss.stunRange ** 2)
+      .filter(({ tower, d }) => tower.stun === 0 && !isDrowned(content, state, tower.slot) && d <= sq(boss.stunRange))
       .sort((a, b) => (boss.prey === "forte" ? b.tower.invested - a.tower.invested : boss.prey === "bruyante" ? b.tower.noise - a.tower.noise : 0) || a.d - b.d)
       .slice(0, boss.targets ?? 1);
     // Sans proie à portée, le boss garde son attaque prête.
@@ -480,21 +560,20 @@ function runBoss(content: Content, state: GameState, enemy: Enemy) {
       }
       enemy.stunIn = ticks(boss.stunEvery);
       if (boss.drain && enemy.hp > 0) mendBoss(content, enemy, boss.drain);
-      const gain = Math.min(state.gravats, boss.steal);
-      state.gravats -= gain;
+      const gain = rob(state, boss.steal);
       if (gain) state.events.push({ type: "vol", x: from.x, y: from.y, gain });
     }
   }
   if (boss.tide && --enemy.tideIn <= 0) {
     enemy.tideIn = ticks(boss.tide.every);
-    state.tides.push({ id: state.nextId++, route: enemy.route, look: boss.tide.look ?? "vague", loot: 0, dist: 0, foe: true, hit: [], damage: 0, nature: "vif", push: 0, stunTime: boss.tide.stunTime, reach: boss.tide.reach });
+    state.tides.push({ id: state.nextId++, owner: 0, route: enemy.route, look: boss.tide.look ?? "vague", loot: 0, dist: 0, foe: true, hit: [], damage: 0, nature: "vif", push: 0, stunTime: boss.tide.stunTime, reach: boss.tide.reach });
     state.events.push({ type: "maree", look: boss.tide.look ?? "vague" });
   }
   if (boss.swallow && --enemy.gulpIn <= 0) {
     const from = enemyPosition(content, enemy);
     const { range, count, heal, every } = boss.swallow;
     const meal = state.enemies.filter((e) => e.hp > 0 && isOrdinary(content, e)).map((e) => ({ e, d: distance2(from, enemyPosition(content, e)) }))
-      .filter(({ d }) => d <= range ** 2).sort((a, b) => a.d - b.d).slice(0, count);
+      .filter(({ d }) => d <= sq(range)).sort((a, b) => a.d - b.d).slice(0, count);
     // Rien à portée : il garde sa faim.
     if (meal.length) {
       enemy.gulpIn = ticks(every);
@@ -514,16 +593,16 @@ function runBoss(content: Content, state: GameState, enemy: Enemy) {
 /** Pouvoir du gardien : il passe outre la résistance laissée par un gel ou un recul récent. */
 function unleash(content: Content, state: GameState) {
   const tower = guardianOf(content, state)!;
-  const def = content.towers[tower.type]!;
+  const def = defOf(content, tower);
   const power = powerOf(def);
   state.gauge = 0;
   state.events.push({ type: "pouvoir", tower: tower.id, kind: power.kind });
   if (power.kind === "crescendo") {
-    state.frenzy = power.haste!;
-    state.frenzyTicks = ticks(power.time!);
+    state.frenzy = Math.max(state.frenzy, power.haste!);
+    state.frenzyTicks = Math.max(state.frenzyTicks, ticks(power.time!));
   } else if (power.kind === "maree" || power.kind === "train") {
     const damage = (levelOf(content, tower).damage ?? 0) * power.damage!;
-    state.tides.push({ id: state.nextId++, route: routeOf(content.map, state.wave), look: power.kind === "train" ? "train" : "vague", loot: power.loot ?? 0, dist: pathLength(content.map.path), foe: false, hit: [], damage, nature: def.nature, push: power.push ?? 0, stunTime: 0, reach: 0 });
+    state.tides.push({ id: state.nextId++, owner: tower.owner, route: routeOf(content.map, state.wave), look: power.kind === "train" ? "train" : "vague", loot: power.loot ?? 0, dist: pathLength(content.map.path), foe: false, hit: [], damage, nature: def.nature, push: power.push ?? 0, stunTime: 0, reach: 0 });
   } else if (power.kind === "troupe") {
     const damage = (levelOf(content, tower).damage ?? 0) * power.damage!;
     // Ils partent en file du Noyau : le dernier est le plus près de lui.
@@ -555,7 +634,7 @@ function moveTides(content: Content, state: GameState) {
     if (tide.foe) {
       const at = pointAt(pathOf(content.map, tide.route), tide.dist);
       for (const tower of state.towers) {
-        if (tide.hit.includes(tower.id) || distance2(at, slotPoint(content, tower)) > tide.reach ** 2) continue;
+        if (tide.hit.includes(tower.id) || distance2(at, slotPoint(content, tower)) > sq(tide.reach)) continue;
         tide.hit.push(tower.id);
         tower.stun = Math.max(tower.stun, ticks(tide.stunTime));
         state.events.push({ type: "trempee", tower: tower.id });
@@ -569,9 +648,9 @@ function moveTides(content: Content, state: GameState) {
       tide.hit.push(enemy.id);
       hurt(content, state, enemy, tide.damage, tide.nature);
       if (tide.loot) {
-        state.gravats += tide.loot;
+        earn(state, tide.loot, tide.owner);
         const { x, y } = enemyPosition(content, enemy);
-        state.events.push({ type: "butin", x, y, gain: tide.loot });
+        state.events.push({ type: "butin", x, y, gain: tide.loot, seat: tide.owner });
       }
       const push = foe.slowResist >= 1 ? 0 : foe.boss ? BOSS_PUSH : tide.push;
       enemy.dist = Math.max(0, enemy.dist - push);
@@ -591,7 +670,7 @@ const slotPoint = (content: Content, tower: Tower) => {
   const [x, y] = content.map.slots[tower.slot]!;
   return { x, y };
 };
-const distance2 = (a: { x: number; y: number }, b: { x: number; y: number }) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+const distance2 = (a: { x: number; y: number }, b: { x: number; y: number }) => sq(a.x - b.x) + sq(a.y - b.y);
 
 /** Part des coups que retient le meilleur Couvercle qui marche juste devant. Un boss n'en profite pas. */
 function guardOn(content: Content, state: GameState, enemy: Enemy): number {
@@ -659,7 +738,7 @@ export function auraOn(content: Content, state: GameState, tower: Tower): Aura {
   for (const other of state.towers) {
     if (other === tower || other.stun > 0 || isDrowned(content, state, other.slot) || attackOf(content, other) !== "aura") continue;
     const level = levelOf(content, other);
-    if (distance2(slotPoint(content, other), slotPoint(content, tower)) > level.range ** 2) continue;
+    if (distance2(slotPoint(content, other), slotPoint(content, tower)) > sq(level.range)) continue;
     for (const kind of AURAS) {
       const value = level[kind] ?? 0;
       if (!value) continue;
@@ -678,7 +757,7 @@ export function modelsOf(content: Content, state: GameState, tower: Tower): Towe
   if (attackOf(content, tower) !== "copie") return [];
   const { range, copies } = levelOf(content, tower);
   return state.towers.filter((t) => t !== tower && !isGuardian(content.towers[t.type]!) && !["aura", "aucune", "copie"].includes(attackOf(content, t))
-    && distance2(slotPoint(content, t), slotPoint(content, tower)) <= range ** 2)
+    && distance2(slotPoint(content, t), slotPoint(content, tower)) <= sq(range))
     .sort((a, b) => b.invested - a.invested || a.id - b.id).slice(0, copies ?? 1);
 }
 /** Voisine dont la prochaine attaque prendra la forme. */
@@ -713,7 +792,7 @@ function runTowers(content: Content, state: GameState) {
   const wakers = state.towers.filter((t) => t.stun === 0 && !isDrowned(content, state, t.slot) && levelOf(content, t).wake);
   for (const tower of state.towers) {
     if (tower.stun > 0) {
-      const help = Math.max(0, ...wakers.filter((w) => distance2(slotPoint(content, w), slotPoint(content, tower)) <= levelOf(content, w).range ** 2).map((w) => levelOf(content, w).wake!));
+      const help = Math.max(0, ...wakers.filter((w) => distance2(slotPoint(content, w), slotPoint(content, tower)) <= sq(levelOf(content, w).range)).map((w) => levelOf(content, w).wake!));
       tower.stun = Math.max(0, tower.stun - 1 - help);
       continue;
     }
@@ -721,14 +800,14 @@ function runTowers(content: Content, state: GameState) {
     // Une copie attaque comme son modèle, à une part de ses dégâts. Sans voisine à copier, elle se débrouille seule.
     const own = levelOf(content, tower);
     const model = nextModel(content, state, tower);
-    const def = content.towers[(model ?? tower).type]!;
+    const def = defOf(content, model ?? tower);
     const level = model ? levelOf(content, model) : own;
     const attack = model ? attackOf(content, model) : attackOf(content, tower) === "copie" ? "tir" : attackOf(content, tower);
     const radius = model && { radius: rangeOf(content, state, tower) };
     // Les récoltes ne poussent que pendant les vagues.
     if (own.income && state.phase === "vague" && ++tower.harvest >= ticks(own.incomeEvery!)) {
       tower.harvest = 0;
-      state.gravats += own.income;
+      earn(state, own.income, tower.owner);
       state.events.push({ type: "recolte", tower: tower.id, gain: own.income });
     }
     if (attack === "aucune" || attack === "aura") continue;
@@ -758,11 +837,11 @@ function runTowers(content: Content, state: GameState) {
       continue;
     }
     const inRange = state.enemies.filter((e) =>
-      e.hp > 0 && distance2(from, positions.get(e.id)!) <= (level.range * (1 + reach)) ** 2 && !(def.groundOnly && isAloft(content, e)));
+      e.hp > 0 && distance2(from, positions.get(e.id)!) <= sq(level.range * (1 + reach)) && !(def.groundOnly && isAloft(content, e)));
     if (!inRange.length) continue;
     strike();
     if (own.loot) {
-      state.gravats += own.loot;
+      earn(state, own.loot, tower.owner);
       state.events.push({ type: "recolte", tower: tower.id, gain: own.loot });
     }
     if (attack === "onde") {
@@ -840,7 +919,7 @@ function land(content: Content, state: GameState, shot: Projectile, target: Enem
   const { splash } = shot.level;
   const center = enemyPosition(content, target);
   const victims = splash
-    ? state.enemies.filter((e) => e.hp > 0 && distance2(center, enemyPosition(content, e)) <= splash ** 2)
+    ? state.enemies.filter((e) => e.hp > 0 && distance2(center, enemyPosition(content, e)) <= sq(splash))
     : [target];
   for (const enemy of victims) {
     const def = content.enemies[enemy.type]!;
@@ -871,7 +950,7 @@ function moveProjectiles(content: Content, state: GameState) {
     const next = state.enemies
       .filter((e) => e.hp > 0 && !shot.hit.includes(e.id))
       .map((e) => ({ id: e.id, d: distance2(shot, enemyPosition(content, e)) }))
-      .filter((e) => e.d <= BOUNCE_RANGE ** 2)
+      .filter((e) => e.d <= sq(BOUNCE_RANGE))
       .sort((a, b) => a.d - b.d)[0];
     if (!next) return false;
     shot.targetId = next.id;
@@ -888,7 +967,7 @@ function moveClouds(content: Content, state: GameState) {
     if (enemy.hp <= 0 || isAloft(content, enemy)) continue;
     const at = enemyPosition(content, enemy);
     for (const cloud of state.clouds) {
-      if (distance2(at, cloud) > cloud.radius ** 2) continue;
+      if (distance2(at, cloud) > sq(cloud.radius)) continue;
       enemy.hp -= cloud.damage * DT * natureMultiplier(cloud.nature, def.nature) * (1 + enemy.mark) * (enemy.shieldTicks > 0 ? SHIELD : 1);
       if (cloud.slow) afflict(def, enemy, { cost: 0, range: 0, cooldown: 0, slow: cloud.slow, slowTime: 0.3 });
     }
@@ -903,7 +982,7 @@ function moveSwarms(content: Content, state: GameState) {
     if (!prey) {
       if (swarm.hops-- <= 0) return false;
       prey = state.enemies.filter((e) => e.hp > 0).map((e) => ({ e, d: distance2(swarm, enemyPosition(content, e)) }))
-        .filter(({ d }) => d <= SWARM_REACH ** 2).sort((a, b) => a.d - b.d || a.e.id - b.e.id)[0]?.e;
+        .filter(({ d }) => d <= sq(SWARM_REACH)).sort((a, b) => a.d - b.d || a.e.id - b.e.id)[0]?.e;
       if (!prey) return false;
       Object.assign(swarm, { prey: prey.id, ticks: swarm.time, damage: swarm.damage * (1 + swarm.grow) });
     }
@@ -936,6 +1015,21 @@ function moveAllies(content: Content, state: GameState) {
   });
 }
 
+/** Un ennemi vaincu remplit la jauge de chaque gardien posé. */
+function charge(content: Content, state: GameState, points: number) {
+  const wallets: Pick<Wallet, "gauge">[] = state.coop?.seats ?? [state];
+  for (const guardian of state.towers) {
+    const def = defOf(content, guardian);
+    if (!isGuardian(def)) continue;
+    const wallet = wallets[guardian.owner]!;
+    const full = powerCost(def);
+    if (wallet.gauge >= full) continue;
+    wallet.gauge = Math.min(full, wallet.gauge + points);
+    if (wallet.gauge === full) state.events.push({ type: "pret", seat: guardian.owner });
+  }
+  if (state.coop) state.gauge = state.coop.seats[state.coop.acting]!.gauge;
+}
+
 function collectDefeated(content: Content, state: GameState) {
   for (const enemy of state.enemies) {
     const { revive } = content.enemies[enemy.type]!;
@@ -948,24 +1042,19 @@ function collectDefeated(content: Content, state: GameState) {
     for (const torch of state.enemies.filter((e) => e.hp <= 0 && e.burnTicks > 0))
       for (const enemy of state.enemies) {
         if (enemy.hp <= 0 || content.enemies[enemy.type]!.fireproof || enemy.burn > torch.burn) continue;
-        if (distance2(enemyPosition(content, torch), enemyPosition(content, enemy)) > RELIC.allumettes.range ** 2) continue;
+        if (distance2(enemyPosition(content, torch), enemyPosition(content, enemy)) > sq(RELIC.allumettes.range)) continue;
         enemy.burn = torch.burn;
         enemy.burnTicks = Math.max(enemy.burnTicks, ticks(RELIC.allumettes.time));
       }
-  const guardian = guardianOf(content, state);
-  const full = guardian ? powerCost(content.towers[guardian.type]!) : 0;
   const fallen = state.enemies.filter((enemy) => enemy.hp <= 0);
   state.enemies = state.enemies.filter((enemy) => {
     if (enemy.hp > 0) return true;
     const gain = content.enemies[enemy.type]!.reward;
     const { x, y } = enemyPosition(content, enemy);
-    state.gravats += gain;
+    earn(state, gain);
     state.kills++;
-    if (state.gauge < full) {
-      const { boss, coreDamage } = content.enemies[enemy.type]!;
-      state.gauge = Math.min(full, state.gauge + (boss ? 10 : coreDamage > 1 ? 5 : 1));
-      if (state.gauge === full) state.events.push({ type: "pret" });
-    }
+    const { boss, coreDamage } = content.enemies[enemy.type]!;
+    charge(content, state, boss ? 10 : coreDamage > 1 ? 5 : 1);
     state.events.push({ type: "vaincu", x, y, enemy: enemy.type, gain });
     return false;
   });

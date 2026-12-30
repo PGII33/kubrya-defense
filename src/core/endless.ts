@@ -45,6 +45,8 @@ const CORNER_BOTTOM: Point[][] = [
 const turned = (list: Point[][]) => list.map((path) => path.map(([x, y]): Point => [WIDTH - 1 - x, HEIGHT - 1 - y]));
 const SHAPES = [CORE, ACROSS, CORNER_TOP, CORNER_BOTTOM, turned(ACROSS), turned(ACROSS)];
 
+/** Thème qui ouvre une partie. */
+export const firstTheme = (catalog: Catalog, seed: number): string => catalog.themes[Math.floor(roll(seed, 99) * catalog.themes.length)]!.id;
 /** Hasard propre à une partie et à une étape : le même choix redonne toujours la même suite. */
 const roll = (seed: number, step: number): number => nextRandom((seed ^ Math.imul(step + 1, 0x9e3779b1)) | 0)[0];
 
@@ -53,7 +55,7 @@ function shuffled<T>(list: T[], seed: number, step: number): T[] {
 }
 
 /** Dalles d'une zone : les cases qui voient le plus de chemin, sans former de gros blocs. */
-function slotsOf(path: Point[], count: number): { slots: Point[]; pedestal: Point } {
+function slotsOf(path: Point[], count: number, players: number): { slots: Point[]; pedestals: Point[] } {
   const road = Array.from({ length: pathLength(path) + 1 }, (_, d) => pointAt(path, d));
   const cells: { x: number; y: number; seen: number }[] = [];
   for (let x = 0; x < WIDTH; x++)
@@ -63,20 +65,21 @@ function slotsOf(path: Point[], count: number): { slots: Point[]; pedestal: Poin
   const kept: Point[] = [];
   for (const { x, y } of cells) {
     const touching = kept.filter(([a, b]) => Math.abs(a - x) + Math.abs(b - y) === 1).length;
-    if (kept.length < count && touching < 2) kept.push([x, y]);
+    // À plusieurs, il faut plus de dalles : les blocs peuvent être un peu plus gros.
+    if (kept.length < count && touching < (players > 1 ? 3 : 2)) kept.push([x, y]);
   }
-  const free = cells.find((c) => !kept.some(([x, y]) => x === c.x && y === c.y))!;
-  return { slots: kept, pedestal: [free.x, free.y] };
+  const free = cells.filter((c) => !kept.some(([x, y]) => x === c.x && y === c.y)).slice(0, players);
+  return { slots: kept, pedestals: free.map((c) => [c.x, c.y]) };
 }
 
 /** Assemble les zones choisies. Les dalles gardent leur numéro quand la carte s'agrandit. */
-function mapOf(run: EndlessRun): MapDef {
+function mapOf(run: EndlessRun, players = 1): MapDef {
   const zones = run.themes.slice(0, MAX_ZONES).map((theme, i) => {
     const shapes = SHAPES[i]!;
     const shape = shapes[Math.floor(roll(run.seed, i) * shapes.length)]!;
-    const { slots, pedestal } = slotsOf(shape, i ? 7 : 9);
+    const { slots, pedestals } = slotsOf(shape, (i ? 7 : 9) + 2 * (players - 1), players);
     // Le socle est à côté du Noyau, juste après les dalles de la première zone : son numéro ne bougera plus.
-    return { theme, place: PLACES[i]!, shape, slots: i ? slots : [...slots, pedestal] };
+    return { theme, place: PLACES[i]!, shape, slots: i ? slots : [...slots, ...pedestals] };
   });
   const left = Math.min(...zones.map((z) => z.place[0]));
   const at = ([column, row]: Point) => ([x, y]: Point): Point => [(column - left) * WIDTH + x, row * HEIGHT + y];
@@ -85,13 +88,19 @@ function mapOf(run: EndlessRun): MapDef {
     coreHp: 20, startGravats: 190, prepTime: 12, earlyBonusPerSecond: 2, sellRatio: 0.7,
     path: [...zones].reverse().flatMap((z) => z.shape.map(at(z.place))),
     slots: zones.flatMap((z) => z.slots.map(at(z.place))),
-    pedestal: zones[0]!.slots.length - 1,
+    pedestal: zones[0]!.slots.length - players,
+    ...(players > 1 && { pedestals: Array.from({ length: players }, (_, i) => zones[0]!.slots.length - players + i) }),
     zones: zones.map((z) => ({ theme: z.theme, x: (z.place[0] - left) * WIDTH, y: z.place[1] * HEIGHT, width: WIDTH, height: HEIGHT })),
   };
 }
 
 /** Solidité des ennemis : elle grimpe sans fin, donc toute défense finit par céder. */
-export const endlessHp = (wave: number): number => Math.round(95 * 1.22 ** (wave - 1)) / 100;
+export const endlessHp = (wave: number): number => {
+  // Des multiplications plutôt qu'une puissance : tous les navigateurs tombent sur le même nombre.
+  let hp = 95;
+  for (let i = 1; i < wave; i++) hp *= 1.22;
+  return Math.round(hp) / 100;
+};
 
 /** Les cinq vagues d'un thème : chaque monstre seul, puis mélangés, une élite, et enfin le boss. */
 export function wavesOf(catalog: Catalog, theme: ThemeDef, before: ThemeDef | undefined, block: number): WaveDef[] {
@@ -119,16 +128,30 @@ export function wavesOf(catalog: Catalog, theme: ThemeDef, before: ThemeDef | un
 
 const specialOf = (catalog: Catalog, seed: number, block: number) => catalog.specials[Math.floor(roll(seed, 600 + block) * catalog.specials.length)]!.id;
 
-/** Tout le contenu d'une partie infinie se déduit de sa graine et des thèmes choisis. */
-export function endlessContent(catalog: Catalog, team: TeamMember[], run: EndlessRun): Content {
+function wavesFor(catalog: Catalog, run: EndlessRun): WaveDef[] {
   const themes = run.themes.map((id) => catalog.themes.find((t) => t.id === id)!);
   // Une vague spéciale juste avant chaque boss, sauf le premier.
-  const waves = themes.flatMap((theme, i) => wavesOf(catalog, theme, themes[i - 1], i).map((wave, j) => (i && j === BLOCK - 2 ? { ...wave, special: specialOf(catalog, run.seed, i) } : wave)));
-  return withSpecials(catalog, withRelics(withFactions({ towers: catalog.towers, enemies: catalog.enemies, waves, map: mapOf(run) }, team), run.relics));
+  return themes.flatMap((theme, i) => wavesOf(catalog, theme, themes[i - 1], i).map((wave, j) => (i && j === BLOCK - 2 ? { ...wave, special: specialOf(catalog, run.seed, i) } : wave)));
 }
+/** Tout le contenu d'une partie infinie se déduit de sa graine et des thèmes choisis. */
+export function endlessContent(catalog: Catalog, team: TeamMember[], run: EndlessRun): Content {
+  return withSpecials(catalog, withRelics(withFactions({ towers: catalog.towers, enemies: catalog.enemies, waves: wavesFor(catalog, run), map: mapOf(run) }, team), run.relics));
+}
+/** Solidité des ennemis par joueur en plus. Chacun gagne autant qu'en solo, mais les dalles et les cercles se partagent. */
+export const COOP_HP = 0.75;
+/** Mode infini à plusieurs : la carte a plus de dalles, et chaque équipe garde ses propres bonus. */
+export function coopContent(catalog: Catalog, teams: TeamMember[][], run: EndlessRun): Content {
+  const more = 1 + COOP_HP * (teams.length - 1);
+  const waves = wavesFor(catalog, run).map((wave) => ({ ...wave, hp: Math.round(wave.hp * more * 100) / 100 }));
+  const base: Content = { towers: catalog.towers, enemies: catalog.enemies, waves, map: mapOf(run, teams.length) };
+  return { ...withSpecials(catalog, withRelics(base, run.relics)), seats: teams.map((team) => withRelics(withFactions(base, team), run.relics).towers) };
+}
+/** Contenu de cette partie après un choix. */
+const contentFor = (catalog: Catalog, { coop, team }: GameState, run: EndlessRun): Content =>
+  coop ? coopContent(catalog, coop.seats.map((s) => s.team), run) : endlessContent(catalog, team, run);
 
 export function createEndless(catalog: Catalog, team: TeamMember[], seed: number, auto = false): { state: GameState; content: Content } {
-  const run: EndlessRun = { seed, themes: [catalog.themes[Math.floor(roll(seed, 99) * catalog.themes.length)]!.id], relics: [] };
+  const run: EndlessRun = { seed, themes: [firstTheme(catalog, seed)], relics: [] };
   const content = endlessContent(catalog, team, run);
   return { content, state: { ...createGame(content, team, seed, auto), run } };
 }
@@ -137,17 +160,18 @@ export function createEndless(catalog: Catalog, team: TeamMember[], seed: number
 export const offerOf = (catalog: Catalog, run: EndlessRun): ThemeDef[] =>
   shuffled(catalog.themes, run.seed, 200 + run.themes.length).slice(0, OFFERS);
 /** Reliques proposées après un boss ; vide si rien n'est à choisir. */
-export function relicOffer(catalog: Catalog, { run, phase, wave, team }: GameState): RelicDef[] {
+export function relicOffer(catalog: Catalog, { run, phase, wave, team, coop }: GameState): RelicDef[] {
   if (phase !== "choix" || !run || run.relics.length >= Math.floor(wave / BLOCK)) return [];
-  return shuffled(relicPool(catalog, team, run.relics), run.seed, 400 + run.relics.length).slice(0, OFFERS);
+  return shuffled(relicPool(catalog, coop ? coop.seats.flatMap((s) => s.team) : team, run.relics), run.seed, 400 + run.relics.length).slice(0, OFFERS);
 }
 /** Prend une relique. Elle se choisit avant le thème suivant. Renvoie null si le choix est invalide. */
 export function chooseRelic(catalog: Catalog, previous: GameState, id: string): { state: GameState; content: Content } | null {
   const relic = relicOffer(catalog, previous).find((r) => r.id === id);
   if (!relic) return null;
   const run: EndlessRun = { ...previous.run!, relics: [...previous.run!.relics, relic.id] };
-  const content = endlessContent(catalog, previous.team, run);
-  const state: GameState = { ...previous, run, purchases: relic.id === "carnet" ? 0 : previous.purchases, events: [] };
+  const content = contentFor(catalog, previous, run);
+  const fresh = relic.id === "carnet" && { purchases: 0 };
+  const state: GameState = { ...previous, run, ...fresh, coop: previous.coop && { ...previous.coop, seats: previous.coop.seats.map((s) => ({ ...s, ...fresh })) }, events: [] };
   if (relic.id === "pansement") mend(content, state);
   return { content, state };
 }
@@ -160,7 +184,7 @@ export function chooseTheme(catalog: Catalog, previous: GameState, id: string): 
   if (!offerOf(catalog, previous.run).some((t) => t.id === id)) return null;
   const run: EndlessRun = { ...previous.run, themes: [...previous.run.themes, id] };
   // Le départ attend le joueur : il a une nouvelle zone à défendre.
-  return { content: endlessContent(catalog, previous.team, run), state: { ...previous, run, phase: "preparation", prepTicks: -1, events: [] } };
+  return { content: contentFor(catalog, previous, run), state: { ...previous, run, phase: "preparation", prepTicks: -1, events: [] } };
 }
 
 /** Vagues entièrement repoussées. */
