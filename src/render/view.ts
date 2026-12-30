@@ -82,6 +82,25 @@ const COLORS: Record<string, string[]> = {
   "grand-gloutombre": ["#563873", "#fff6ef", "#ff9b3d", "#e24d6b"],
   oreille: ["#563873", "#8b62ad", "#ffd24d", "#33204a"],
   "grande-armoire": ["#a86c45", "#7a57ad", "#ffd24d", "#f5f2ea"],
+  // Apparences d'événements.
+  "noel-ourson": ["#c8402f", "#ffd24d", "#b98052"],
+  "noel-boule": ["#c4283c", "#ffd24d", "#2f6b3f"],
+  "noel-bocal": ["#2f6b3f", "#e2452f", "#ffd24d"],
+  "chan-grillepain": ["#f2c46b", "#5b8fd6", "#d99a45"],
+  "chan-cocotte": ["#2f6f6a", "#f2c46b", "#33313d"],
+  "chan-theiere": ["#c4722a", "#e2452f", "#ffd24d"],
+  "val-chandelle": ["#f7a8bd", "#ff4d6d", "#ffd0dc"],
+  "val-ourson": ["#c98a9a", "#e2324f", "#fff6df"],
+  "val-bocal": ["#f7c3d6", "#c43c5e", "#9a5fd0"],
+  "paq-theiere": ["#ffd95c", "#f29a3a", "#fff6ea"],
+  "paq-chaussette": ["#f2a0bd", "#f2708f", "#ffffff"],
+  "paq-botte": ["#6fa05a", "#d9b46a", "#e58ab0"],
+  "ete-bocal": ["#ffd24d", "#f29a3a", "#e2324f"],
+  "ete-botte": ["#f0634f", "#2fb8a6", "#ffb35c"],
+  "ete-parapluie": ["#ff5a4d", "#fff6df", "#2fb8a6"],
+  "hal-chandelle": ["#ef7a24", "#ffe58a", "#c95a14"],
+  "hal-parapluie": ["#33233f", "#8b62ad", "#ff5a3d"],
+  "hal-encyclopedie": ["#1c1a2a", "#8fd268", "#e0708a"],
 };
 
 /** Couleurs des projectiles et de leurs effets, par personnage. */

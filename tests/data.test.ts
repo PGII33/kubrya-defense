@@ -100,6 +100,10 @@ describe("données", () => {
       expect(MODELS[model] && !PARTS[model], `${id} : ${model}`).toBeTruthy();
     }
   });
+  it("une apparence d'événement n'est le modèle d'aucun ennemi de la table", () => {
+    const skins = CATALOG.events.flatMap((e) => Object.values(e.reskins));
+    expect(Object.values(CATALOG.enemies).map((e) => e.model).filter((model) => skins.includes(model))).toEqual([]);
+  });
   it("l'élite d'un monstre est l'évolution du personnage capturable", () => {
     for (const enemy of Object.values(CATALOG.enemies)) {
       if (enemy.boss || enemy.model.endsWith("-2")) continue;

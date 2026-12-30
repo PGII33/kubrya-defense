@@ -107,3 +107,28 @@ Les rangs affichés sur les planches de `references/` datent d'avant cette éche
 | 8. Le Ventre de Gloutombre | Fourchettes qui assomment, Couvercles qui protègent, Grand trident, Cloche d'argent | Gloutombre, en trois phases : la faim (mord, lèche, vole), le rhume (paupière, éternuement), la colère (silence, saut) |
 
 Chaque boss est un morceau de Gloutombre. Le boss final est Gloutombre lui-même : il perd ses mains, puis son nez.
+
+## Apparences des événements
+
+Chaque apparence remplace le modèle d'un ennemi pendant son événement. Le nom, les statistiques et l'identifiant de l'ennemi ne changent pas.
+
+| Événement | Ennemi | Apparence |
+|---|---|---|
+| Noël | Ourson recousu | Ourson mal emballé |
+| Noël | Boule à neige | Boule vexée |
+| Noël | Bocal | Renne d'aquarium |
+| Chandeleur | Grille-pain furieux | Crêpière contrariée |
+| Chandeleur | Cocotte-minute | Cocotte qui saute |
+| Chandeleur | Théière maudite | Théière au sirop |
+| Saint-Valentin | Chandelle | Chandelle transie |
+| Saint-Valentin | Ourson recousu | Ourson au gros cœur |
+| Saint-Valentin | Bocal | Bocal en couple |
+| Pâques | Théière maudite | Théière poussin |
+| Pâques | Chaussette perdue | Chaussette de garenne |
+| Pâques | Botte trouée | Nid botté |
+| Été | Bocal | Bocal en vacances |
+| Été | Botte trouée | Botte palmée |
+| Été | Parapluie rageur | Parasol rageur |
+| Halloween | Chandelle | Chandelle citrouille |
+| Halloween | Parapluie rageur | Chauve-pluie |
+| Halloween | Encyclopédie | Grimoire affamé |

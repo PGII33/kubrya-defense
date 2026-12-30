@@ -1,3 +1,4 @@
+import { apparences } from "./apparences";
 import { ball, bakeModel, type VoxelBox, type VoxelModel } from "./voxel";
 
 // Les modèles regardent vers +z.
@@ -799,9 +800,13 @@ const SIZES: [string, VoxelBox[], VoxelBox[], number][] = [
   ["mini-langue", PETITE_LANGUE, PETITE_LANGUE_2, 0.054], ["mini-nez", PETIT_NEZ, PETIT_NEZ_2, 0.052],
   ["mini-machoire", PETITE_MACHOIRE, PETITE_MACHOIRE_2, 0.052], ["mini-oeil", PETIT_OEIL, PETIT_OEIL_2, 0.054], ["mini-main", PETITE_MAIN, PETITE_MAIN_2, 0.046],
 ];
+/** Apparences d'événements : mêmes formes, habillées, à la taille de leur modèle d'origine. */
+const APPARENCES = apparences({ evolved, OURSON, BOULE, BOCAL, GRILLEPAIN, COCOTTE, THEIERE, CHANDELLE, CHAUSSETTE, BOTTE, PARAPLUIE, ENCYCLOPEDIE });
+const TAILLES: Record<string, number> = Object.fromEntries(SIZES.map(([id, , , size]) => [id, size]));
 /** « pip-2 » est la forme évoluée de « pip ». */
 export const MODELS: Record<string, VoxelModel> = {
   ...Object.fromEntries(SIZES.flatMap(([id, base, second, size]) => [[id, bakeModel(base, size)], [`${id}-2`, bakeModel(second, size)]])),
+  ...Object.fromEntries(Object.entries(APPARENCES).map(([id, { origine, boxes }]) => [id, bakeModel(boxes, TAILLES[origine]!)])),
   orpheline: bakeModel(evolved(CHAUSSETTE, { "#f5f2ea": "#bcdcf5", "#ec5b4c": "#7a57ad" }, []), 0.038),
   "machoire-bas": bakeModel(MACHOIRE_BAS, 0.062),
   "machoire-haut": bakeModel(MACHOIRE_HAUT, 0.062),
