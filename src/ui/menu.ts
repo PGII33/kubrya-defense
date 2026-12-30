@@ -1,10 +1,11 @@
 import {
-  canEvolve, COPIES_TO_EVOLVE, DAILY_PAY, ENDLESS_PAY, EVOLVE_COLLE, gachaRates, RUNIQUE_PITY, isUnlocked, membersOf, PITY, PULL_COST, TEAM_SIZE, teamOf, toggleTeam, type Gain, type Profile,
+  canEvolve, COPIES_TO_EVOLVE, DAILY_PAY, ENDLESS_PAY, EVOLVE_COLLE, evolutionState, gachaRates, RUNIQUE_PITY, isUnlocked, membersOf, PITY, PULL_COST, TEAM_SIZE, teamOf, toggleTeam, type Gain, type Profile,
 } from "../core/profile";
 import { online } from "../account";
 import { install, installMode } from "../app";
 import type { Refusal } from "../core/account";
 import { bannerAt, starOf } from "../core/banner";
+import { ALL_UNITS, browse, type CollectionView } from "../core/collection";
 import { DAILY, DAILY_AFTER, dailyOf, DAY } from "../core/daily";
 import { loadCoop } from "../coop";
 import { BLOCK, ENDLESS, ENDLESS_AFTER } from "../core/endless";
@@ -25,6 +26,13 @@ import { closeSheet, openSheet, sheetHead } from "./sheet";
 
 type Tab = "histoire" | "tours" | "invocation";
 const TABS: [Tab, string][] = [["histoire", "Histoire"], ["tours", "Tours"], ["invocation", "Invocation"]];
+
+/** Menus de tri et de filtre : nom lu à l'écran, puis les choix. Le premier ne filtre rien. */
+const FILTERS: Record<keyof CollectionView, [string, [string, string][]]> = {
+  sort: ["Rareté", [["", "D'origine"], ["croissant", "Brut d'abord"], ["decroissant", "Rare d'abord"]]],
+  source: ["Obtention", [["", "Toutes"], ["depart", "Départ"], ["histoire", "Histoire"], ["gacha", "Gacha"], ["epreuve", "Épreuve"]]],
+  evolution: ["Évolution", [["", "Toutes"], ["evoluee", "Évoluée"], ["prete", "Peut évoluer"], ["pas-encore", "Pas encore"]]],
+};
 
 const HOUR = 3_600_000;
 const hourNow = () => Math.floor(Date.now() / HOUR);
@@ -69,6 +77,8 @@ export class Menu {
   private tab: Tab = "histoire";
   /** Dans l'onglet Tours : les gardiens ont leur propre liste. */
   private guards = false;
+  /** Tri et filtres de chaque liste, gardés tant que le jeu est ouvert. */
+  private views: Record<"tours" | "gardiens", CollectionView> = { tours: ALL_UNITS, gardiens: ALL_UNITS };
   private profile!: Profile;
   /** Une animation est en cours. */
   private busy = false;
@@ -106,9 +116,22 @@ export class Menu {
       else if (go === "kind") {
         this.guards = arg === "gardiens";
         this.refresh();
+      } else if (go === "clear") {
+        const list = this.guards ? "gardiens" : "tours";
+        this.views[list] = { ...ALL_UNITS, sort: this.views[list].sort };
+        this.refresh();
+        this.root.querySelector<HTMLElement>("[data-filter=source]")?.focus({ preventScroll: true });
       } else if (go === "account") this.account();
       else if (go === "settings") showSettings(closeSheet, online.info ? undefined : () => this.backup());
       else if (go === "backup") this.backup();
+    });
+    this.root.addEventListener("change", (event) => {
+      const { filter } = (event.target as HTMLElement).dataset;
+      if (!filter) return;
+      const list = this.guards ? "gardiens" : "tours";
+      this.views[list] = { ...this.views[list], [filter]: (event.target as HTMLSelectElement).value };
+      this.refresh();
+      this.root.querySelector<HTMLElement>(`[data-filter=${filter}]`)?.focus({ preventScroll: true });
     });
     setInterval(() => {
       if (this.root.hidden || this.busy) return;
@@ -357,13 +380,17 @@ export class Menu {
       : `<button class="keeper empty" data-go="kind" data-arg="gardiens">${all.some((t) => t.power && t.id in units) ? "Place de gardien libre : touche pour en choisir un." : "Place de gardien : le premier s'obtient au niveau 2-4."}</button>`;
     const plain = all.filter((t) => !t.power);
     const guards = all.filter((t) => t.power);
-    const cards = plain.map((unit) => {
+    const view = this.views[this.guards ? "gardiens" : "tours"];
+    const list = this.guards ? guards : plain;
+    const shown = browse(this.catalog, this.profile, list, view);
+    const cards = (this.guards ? [] : shown).map((unit) => {
       const owned = units[unit.id];
       if (!owned) return `<button class="unit missing" data-go="unit" data-arg="${unit.id}"><img src="${this.faces[unit.id]}" alt="" class="shadow" /><b>???</b><small>${featured.has(unit.id) ? "En bannière" : hint(unit.sources)}</small></button>`;
-      const state = owned.evolved ? "Évolué" : canEvolve(this.catalog, this.profile, unit.id) ? "Évolution prête" : `${owned.copies} / ${COPIES_TO_EVOLVE}`;
+      const evolution = evolutionState(this.catalog, this.profile, unit.id);
+      const state = evolution === "evoluee" ? "Évolué" : evolution === "prete" ? "Évolution prête" : `${owned.copies} / ${COPIES_TO_EVOLVE}`;
       return `<button class="unit r-${unit.rarity}" data-go="unit" data-arg="${unit.id}"><img src="${this.face(unit.id)}" alt="" /><b>${unit.short}</b><small>${state}</small>${team.includes(unit.id) ? '<em>Équipe</em>' : ""}</button>`;
     }).join("");
-    const guardCards = guards.map((unit) => {
+    const guardCards = (this.guards ? shown : []).map((unit) => {
       const image = (shadow: string) => `<img src="${this.faces[unit.id]}" alt=""${shadow} />`;
       if (!(unit.id in units)) return `<button class="guard missing" data-go="unit" data-arg="${unit.id}">${image(' class="shadow"')}<span><b>???</b><small>${RARITY[unit.rarity]}</small><small>${featured.has(unit.id) ? "En bannière" : hint(unit.sources)}</small></span></button>`;
       return `<button class="guard r-${unit.rarity}" data-go="unit" data-arg="${unit.id}">${image("")}<span><b>${unit.name}</b><small class="rank">${RARITY[unit.rarity]}</small><small>${unit.power!.name}, ${powerCost(unit)} points</small></span>${guardian === unit ? "<em>Équipe</em>" : ""}</button>`;
@@ -373,7 +400,16 @@ export class Menu {
     const back = this.pending ? `<button class="btn go back" data-go="back">Équipe prête<small>Retour : ${this.pending.label}</small></button>` : "";
     return `${back}<section class="team"><h2>Ton équipe</h2><div class="slots">${slots}</div>${keeper}${this.bonuses()}</section>
       <section><div class="segment kinds" role="group" aria-label="Collection">${kind("tours", "Tours", plain, !this.guards)}${kind("gardiens", "Gardiens", guards, this.guards)}</div>
-      ${this.guards ? `<div class="guards">${guardCards}</div>` : `<div class="grid">${cards}</div>`}</section>`;
+      ${this.filterBar(view)}<p class="shown" role="status">${shown.length} sur ${list.length}</p>
+      ${!shown.length ? `<div class="nothing"><p>Personne ne correspond à ces filtres.</p><button class="btn" data-go="clear">Effacer les filtres</button></div>` : this.guards ? `<div class="guards">${guardCards}</div>` : `<div class="grid">${cards}</div>`}</section>`;
+  }
+  private filterBar(view: CollectionView): string {
+    // Les gardiens n'évoluent pas.
+    const keys = (Object.keys(FILTERS) as (keyof CollectionView)[]).filter((key) => !this.guards || key !== "evolution");
+    return `<div class="filters">${keys.map((key) => {
+      const [label, choices] = FILTERS[key];
+      return `<label><span>${label}</span><select data-filter="${key}"${view[key] ? ' class="on"' : ""}>${choices.map(([value, text]) => `<option value="${value}"${value === view[key] ? " selected" : ""}>${text}</option>`).join("")}</select></label>`;
+    }).join("")}</div>`;
   }
   private bonuses(): string {
     const list = factionsOf(this.catalog.towers, this.profile.team).sort((a, b) => b.step - a.step || b.count - a.count);

@@ -235,6 +235,10 @@ export function canEvolve(catalog: Catalog, profile: Profile, id: string): boole
   const unit = profile.units[id];
   return !!unit && !catalog.towers[id]!.power && !unit.evolved && unit.copies >= COPIES_TO_EVOLVE && profile.colle >= EVOLVE_COLLE[catalog.towers[id]!.rarity];
 }
+export type EvolutionState = "evoluee" | "prete" | "pas-encore";
+/** Où en est l'évolution. Un personnage non possédé ou un gardien est « pas-encore ». */
+export const evolutionState = (catalog: Catalog, profile: Profile, id: string): EvolutionState =>
+  profile.units[id]?.evolved ? "evoluee" : canEvolve(catalog, profile, id) ? "prete" : "pas-encore";
 /** Fusionne les exemplaires : le personnage garde sa branche d'origine et débloque la seconde. */
 export function evolve(catalog: Catalog, previous: Profile, id: string): Profile {
   if (!canEvolve(catalog, previous, id)) return previous;

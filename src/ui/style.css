@@ -310,6 +310,14 @@ button.keeper:hover { filter: brightness(1.1); }
 .kinds { max-width: 420px; }
 .kinds button { font: 17px var(--title); }
 .kinds small { font: 600 13px system-ui, sans-serif; }
+.filters { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; max-width: 560px; margin-top: 10px; }
+.filters span { display: block; margin-bottom: 2px; color: var(--soft); font-size: 12.5px; font-weight: 700; }
+.filters select { width: 100%; min-height: 44px; padding: 0 2px; border: 2px solid var(--raised); border-radius: 6px; background: var(--panel); color: var(--text); font: 600 14px system-ui, sans-serif; }
+.filters select.on { border-color: var(--teal); }
+.shown { margin: 8px 0 0; color: var(--soft); font-size: 13px; text-align: right; }
+.shown + .guards, .shown + .grid { margin-top: 4px; }
+.nothing { padding: 16px; text-align: center; color: var(--soft); }
+.nothing p { margin: 0 0 12px; }
 .guards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-top: 10px; }
 .guard { position: relative; display: flex; align-items: center; gap: 12px; min-height: 108px; padding: 8px 12px 12px 8px; border-radius: 6px; background: var(--raised); box-shadow: inset 0 -4px 0 var(--r, var(--edge)); text-align: left; }
 .guard:hover { filter: brightness(1.1); }
