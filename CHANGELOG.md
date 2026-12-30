@@ -7,7 +7,7 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
-## 0.15.0 (à publier)
+## 0.15.0 (30 décembre 2026)
 - Duel à deux, sur invitation : un lien ou un code de cinq lettres.
 - Même carte et mêmes vagues pour les deux, chacun de son côté. Le dernier Noyau debout gagne.
 - On envoie des monstres chez l'autre contre des Gravats, et chaque envoi augmente le revenu de toutes les vagues suivantes.
