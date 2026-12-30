@@ -1,4 +1,4 @@
-import { earlyBonus, isPedestal, upgradeCost } from "../core/sim";
+import { BRANCH_LEVEL, canBranch, earlyBonus, isPedestal, upgradeCost } from "../core/sim";
 import { LESSONS, type Lesson, type Profile } from "../core/profile";
 import type { Content, GameState } from "../core/types";
 
@@ -7,13 +7,15 @@ export interface Scene { game: { content: Content; state: GameState; selected: n
 type Game = NonNullable<Scene["game"]>;
 /** Élément de l'interface, dalle, ou bout du chemin. */
 type Target = string | number | "entree" | "noyau";
-interface Step {
+export interface Step {
   /** Attend ce moment avant de s'afficher. */
   when?(scene: Scene): boolean;
   text(scene: Scene): string;
   target?(scene: Scene): Target | null;
   /** Étape à faire. Sans elle, l'étape se lit : la partie s'arrête et un bouton « Suivant » apparaît. */
   done?(scene: Scene): boolean;
+  /** Étape sans objet pour ce joueur : sautée. */
+  skip?(scene: Scene): boolean;
 }
 
 const read = (text: string, target?: Target, when?: (game: Game) => boolean): Step =>
@@ -26,6 +28,8 @@ const openTab = (tab: string, text: string): Step => ({ text: () => text, target
 /** Première dalle libre dans l'ordre conseillé pour le niveau 1-1. */
 const freeSlot = ({ state, content }: Game) =>
   [3, 5, 4, ...content.map.slots.keys()].find((slot) => !isPedestal(content.map, slot) && !state.towers.some((t) => t.slot === slot)) ?? 0;
+/** Un gardien n'a pas de branche à choisir. */
+const hasEvolved = ({ state, content }: Game) => state.team.some((m) => m.evolved && !content.towers[m.id]!.power);
 const cheapest = ({ state, content }: Game) => Math.min(...state.team.map((m) => content.towers[m.id]!.base[0]!.cost));
 const hasGuardian = ({ state, content }: Game) => state.towers.some((t) => isPedestal(content.map, t.slot));
 const onSocle = ({ selected, content }: Game) => selected !== null && isPedestal(content.map, selected);
@@ -39,7 +43,7 @@ const place = (first: string) => (game: Game): [string, Target] => {
   return [`Choisis ${def.short}. Son prix, ${def.base[0]!.cost} Gravats, est écrit sur sa carte.`, `#panel [data-tower="${id}"]`];
 };
 
-const STEPS: Record<Lesson, Step[]> = {
+export const STEPS: Record<Lesson, Step[]> = {
   debut: [
     { text: () => "Bienvenue, Rebâtisseur ! Gloutombre a croqué le monde. On va le recoller. Touche le premier niveau.", target: () => '#menu [data-arg="1-1"]', done: () => false },
   ],
@@ -65,7 +69,13 @@ const STEPS: Record<Lesson, Step[]> = {
   ],
   "1-3": [
     read("Une élite arrive à la fin : très solide, et elle croque 4 points de Noyau. Garde des Gravats pour améliorer tes meilleures tours."),
-    read("Au niveau 3, une tour choisit sa branche pour toute la partie. La seconde, plus forte et plus chère, demande d'avoir fait évoluer le personnage.", "#panel .choose", (game) => selectedTower(game)?.level === 1),
+    {
+      ...read("Au niveau 3, cette tour choisit sa branche pour toute la partie. La seconde est plus forte, mais plus chère.", "#panel .choose", (game) => {
+        const tower = selectedTower(game);
+        return !!tower && tower.level === BRANCH_LEVEL - 1 && canBranch(game.state, tower.type, 1, tower.owner);
+      }),
+      skip: ({ game }) => !!game && !hasEvolved(game),
+    },
     read("Tu peux choisir sa cible : l'ennemi le plus avancé, le plus solide ou le plus proche.", "#panel .segment", (game) => selectedTower(game)?.level === 2 && !!document.querySelector("#panel .segment")),
   ],
   "1-4": [
@@ -151,7 +161,7 @@ export class Coach {
   /** À appeler à chaque image. Renvoie vrai si la partie doit attendre que le joueur ait lu. */
   update(scene: Scene): boolean {
     let current = this.lesson && STEPS[this.lesson][this.step];
-    while (current?.done && (!current.when || current.when(scene)) && current.done(scene)) {
+    while (current && (current.skip?.(scene) || (current.done && (!current.when || current.when(scene)) && current.done(scene)))) {
       this.next();
       current = this.lesson && STEPS[this.lesson][this.step];
     }
