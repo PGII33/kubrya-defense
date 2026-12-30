@@ -464,7 +464,14 @@ button.keeper:hover { filter: brightness(1.1); }
 #next { font-variant-numeric: tabular-nums; }
 .field { width: 100%; min-height: 48px; padding: 0 12px; border: 2px solid var(--raised); border-radius: 6px; background: var(--ink); color: var(--text); font: 600 16px system-ui, sans-serif; user-select: text; -webkit-user-select: text; }
 .field.code { font: 22px var(--title); letter-spacing: .12em; text-transform: uppercase; }
-.sheet .field + .btn { margin-top: 12px; }
+.sheet .field + .btn, .sheet .pass + .btn { margin-top: 12px; }
+.pass { display: flex; gap: 8px; }
+.pass .field { flex: 1; min-width: 0; }
+.pass .field::-ms-reveal { display: none; }
+.eye { flex: none; width: 48px; min-height: 48px; display: grid; place-items: center; border-radius: 6px; background: var(--raised); }
+.eye[aria-pressed=true] { background: var(--teal); color: #0d2b28; }
+.eye svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.eye[aria-pressed=false] .slash { display: none; }
 .sheet .join { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .sheet .join .btn { width: auto; }
 .big-code { font: 24px var(--title); letter-spacing: .1em; color: var(--gold); user-select: text; -webkit-user-select: text; }
