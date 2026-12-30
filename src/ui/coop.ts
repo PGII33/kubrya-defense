@@ -7,19 +7,18 @@ import type { TableView } from "../core/table";
 import type { GameState } from "../core/types";
 import { SEAT_COLORS } from "./labels";
 import { codeHtml, escape, invite, nameHtml, seatHtml, status, TeamPicker, typedCode, whoPlays, type Faces } from "./room";
-import { openSheet } from "./sheet";
+import { openSheet, sheetHead } from "./sheet";
 
 export interface TableActions { create(name: string): void; join(name: string, code: string): void; resume(): void; close(): void }
 /** Entrée de la coop. code : lien reçu d'un ami. waiting : partie en cours à rejoindre. */
 export function showTableDoor(profile: Profile, actions: TableActions, { code = "", problem = "", waiting = "" } = {}) {
-  openSheet(`<h1 id="screen-title">${code ? "On t'attend !" : "Coop"}</h1>
+  openSheet(`${sheetHead(code ? "On t'attend !" : "Coop")}
     <p>Le mode infini, de ${COOP_MIN} à ${COOP_MAX} joueurs. Une seule carte, un seul Noyau. Chacun pose les tours de son équipe et dépense ses propres Gravats.</p>
     ${waiting ? `<button class="btn go" data-id="resume">Reprendre la partie<small>Salon ${waiting}, où tes amis t'attendent</small></button>` : ""}
     ${nameHtml(profile)}
     ${code ? `<button class="btn go" data-id="join">Rejoindre la partie</button>` : `<button class="btn${waiting ? "" : " go"}" data-id="create">Créer une partie</button>${codeHtml}`}
     ${status(problem)}
-    <p class="note">${ENDLESS_PAY.wave} Prismes par vague tenue, ${ENDLESS_PAY.boss} Prismes et 1 Colle par boss, pour chaque joueur.${profile.coop ? ` Ton record : ${profile.coop} vagues.` : ""}</p>
-    <button class="btn flat" data-id="close">Fermer</button>`, {
+    <p class="note">${ENDLESS_PAY.wave} Prismes par vague tenue, ${ENDLESS_PAY.boss} Prismes et 1 Colle par boss, pour chaque joueur.${profile.coop ? ` Ton record : ${profile.coop} vagues.` : ""}</p>`, {
     close: actions.close, resume: actions.resume,
     create: () => { const name = whoPlays(); if (name) actions.create(name); },
     join: () => {

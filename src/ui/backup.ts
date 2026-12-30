@@ -1,7 +1,7 @@
 import { decodeProfile, encodeProfile } from "../core/backup";
 import type { Profile } from "../core/profile";
 import type { Catalog } from "../core/types";
-import { closeSheet, openSheet } from "./sheet";
+import { closeSheet, openSheet, sheetHead } from "./sheet";
 
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? "s" : ""}`;
 const summary = (title: string, { cleared, units, prismes, colle, endless }: Profile) => `<h2>${title}</h2>
@@ -11,7 +11,7 @@ const summary = (title: string, { cleared, units, prismes, colle, endless }: Pro
 /** Copier la progression, ou la remplacer par une autre. replace : le joueur a confirmé. */
 export function showBackup(catalog: Catalog, profile: Profile, replace: (next: Profile) => void) {
   const code = encodeProfile(profile);
-  openSheet(`<h1 id="screen-title">Sauvegarde</h1><p>Pour changer d'appareil, ou la garder en lieu sûr. Avec un compte, tout cela devient automatique.</p>
+  openSheet(`${sheetHead("Sauvegarde")}<p>Pour changer d'appareil, ou la garder en lieu sûr. Avec un compte, tout cela devient automatique.</p>
     <h2><label for="backup-code">Ton code</label></h2>
     <textarea id="backup-code" rows="3" readonly>${code}</textarea>
     <div class="two"><button class="btn go" data-id="copy">Copier</button><button class="btn" data-id="file">Fichier</button></div>
@@ -19,8 +19,7 @@ export function showBackup(catalog: Catalog, profile: Profile, replace: (next: P
     <textarea id="backup-paste" rows="3" placeholder="Colle un code ici" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
     <input id="backup-file" type="file" accept=".txt,text/plain" hidden />
     <div class="two"><button class="btn" data-id="check">Vérifier</button><button class="btn" data-id="open">Ouvrir un fichier</button></div>
-    <p id="backup-status" class="note" role="status"></p>
-    <button class="btn flat" data-id="close">Fermer</button>`, {
+    <p id="backup-status" class="note" role="status"></p>`, {
     close: closeSheet,
     copy: () => void copy(),
     file: () => download(code),
