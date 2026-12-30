@@ -42,6 +42,12 @@ export function showPause(resume: () => void, restart: (() => void) | null, quit
     <button class="btn" data-id="quit">${restart ? "Abandonner<small>Sans récompense</small>" : "Arrêter là<small>Tu gardes tes gains</small>"}</button>${extra}`, { close: resume, restart: restart ?? (() => {}), quit, settings, later: later ?? (() => {}) });
 }
 
+/** Menu ouvert pendant un duel, qui continue derrière. */
+export function showDuelMenu(actions: { close: () => void; settings: () => void; quit: () => void }) {
+  openSheet(`<h1 id="screen-title">Duel en cours</h1><p>Pas de pause en duel : Gloutombre et ton adversaire continuent.</p>
+    <button class="btn go" data-id="close">Reprendre</button><button class="btn" data-id="settings">Sons et animations</button><button class="btn" data-id="quit">Abandonner<small>L'autre gagne</small></button>`, actions);
+}
+
 const MOTION: [Motion, string][] = [["completes", "Complètes"], ["douces", "Douces"], ["aucune", "Aucune"]];
 /** Réglages de l'appareil. back : ce qui se rouvre en fermant. backup : ouvre la sauvegarde, hors partie seulement. */
 export function showSettings(back: () => void, backup?: () => void) {

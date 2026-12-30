@@ -90,6 +90,19 @@ S'ouvre après le niveau 1-4 (`src/core/daily.ts`, règles dans `data/regles-def
 - Le jeu envoie les commandes du joueur (`src/core/replay.ts`), jamais un score : le serveur rejoue la partie. Il croit encore le joueur sur les personnages qu'il possède, jusqu'aux comptes de la 1.0.
 - Une partie commencée avant minuit UTC s'envoie jusqu'à deux heures après.
 
+## Duel
+Règles dans `src/core/duel.ts`, envois dans `data/duel.json`. Choix de Micky (29 décembre 2026) : envoi de monstres, équipes au choix du salon, invitation par code ou lien.
+- Une carte de l'Histoire sans détour ni suc, 20 points de Noyau, 220 Gravats au départ. Les huit thèmes se suivent, avec la solidité du mode infini.
+- Première vague à 25 s, puis une toutes les 24 s, même si la précédente n'est pas finie. Ni pause, ni accélération, ni départ anticipé.
+- Un envoi arrive 3 s plus tard, avec la solidité de la vague en cours, entouré d'un anneau rouge. 1,5 s entre deux envois. Il ajoute environ 22 % de son prix au revenu de chaque vague.
+- Un monstre reçu ne rapporte que 20 % de ses Gravats.
+- Équipe prêtée : 10 personnages évolués et 3 gardiens tirés de la graine, dont au moins 5 de dégâts, 1 de contrôle et 1 d'économie. On en garde 5 et 1.
+- Victoire : 80 Prismes. Défaite ou égalité : 35. Rien avant la vague 4.
+- Équilibre des robots : sur 12 duels, celui qui attaque en gardant une réserve bat 3 fois sur 4 celui qui n'attaque jamais ; celui qui attaque sans se défendre perd 3 fois sur 4 contre lui. Un duel entre robots dure environ 7 minutes.
+
+Chaque navigateur simule sa carte et envoie ses monstres ; le serveur (`server/salon.ts`) relaie, garde l'heure et désigne le gagnant. Il croit les joueurs sur leur propre partie : un duel se joue entre amis. Messages décrits dans `src/core/room.ts`.
+Un joueur absent plus de 60 s perd. En revenant avant, sa partie se rejoue jusqu'au présent.
+
 ## Sauvegarde
 La progression reste dans le navigateur. Les réglages, ouverts depuis les menus, en donnent un code (`src/core/backup.ts`) à coller sur un autre appareil. Il remplace toute la progression, après confirmation.
 Un code abîmé est refusé. Il ne contient ni la partie infinie en cours, ni les réglages.

@@ -14,6 +14,7 @@ import { bonusText, FACTION, hint, powerText, RARITY, ROLE, statsOf, strongAgain
 import { playEvolution, playSummon } from "./ceremony";
 import { showBackup } from "./backup";
 import { boardSlot, fillBoard } from "./board";
+import { isOnline } from "../online";
 import { showSettings } from "./screens";
 import { closeSheet, openSheet } from "./sheet";
 
@@ -41,6 +42,7 @@ export interface MenuActions {
   /** Partie infinie à reprendre, s'il y en a une. */
   saved(): GameState | null;
   resume(): void;
+  duel(): void;
   /** Termine la partie à reprendre et donne ses gains. */
   cash(): void;
   /** Remplace toute la progression. */
@@ -87,6 +89,7 @@ export class Menu {
       else if (go === "endless") this.endlessSheet();
       else if (go === "ending") this.actions.ending();
       else if (go === "daily") this.dailySheet();
+      else if (go === "duel") this.actions.duel();
       else if (go === "unit") this.unitSheet(this.catalog.towers[arg!]!);
       else if (go === "pull") this.pull(Number(arg) as 1 | 10);
       else if (go === "kind") {
@@ -148,7 +151,7 @@ export class Menu {
 
   // Histoire
   private story(): string {
-    return `<div class="themes">${this.dailyCard()}${this.endlessCard()}${this.catalog.themes.map((theme) => {
+    return `<div class="themes">${this.dailyCard()}${this.endlessCard()}${this.duelCard()}${this.catalog.themes.map((theme) => {
       const levels = this.catalog.levels.filter((l) => l.theme === theme.id);
       const open = isUnlocked(this.catalog, this.profile, levels[0]!.id);
       return `<section class="theme" style="--sky:linear-gradient(${theme.sky.join(",")});--ground:${theme.card ?? theme.ground[0]};--soil:${theme.soil[0]}">
@@ -174,6 +177,11 @@ export class Menu {
     return `<button class="endless daily${won ? " won" : ""}" data-go="daily" aria-disabled="${!open}"><span class="what"><strong>Défi du jour</strong>
       <small>${!open ? `Bats le boss du niveau ${DAILY_AFTER} pour l'ouvrir` : won ? `Gagné ! Prochain dans ${dayLeft()}` : `${name}, encore ${dayLeft()}`}</small></span>
       <img src="${this.faces[this.catalog.enemies[level.emblem]!.model]}" alt="" class="${open ? "" : "shadow"}" /></button>`;
+  }
+  private duelCard(): string {
+    if (!isOnline) return "";
+    const { won, lost } = this.profile.duels;
+    return `<button class="endless duel" data-go="duel"><span class="what"><strong>Duel</strong><small>${won + lost ? `${won} gagné${won > 1 ? "s" : ""}, ${lost} perdu${lost > 1 ? "s" : ""}` : "Défie un ami, envoie-lui des monstres"}</small></span><img src="${this.faces.pip}" alt="" /><img src="${this.faces.chaussette}" alt="" /></button>`;
   }
   private dailySheet() {
     const { level, rule, faction } = dailyOf(this.catalog, this.day);

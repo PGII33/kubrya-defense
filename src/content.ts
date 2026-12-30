@@ -1,6 +1,7 @@
 import enemies from "../data/enemies.json";
 import levels from "../data/levels.json";
 import themes from "../data/themes.json";
+import packs from "../data/duel.json";
 import dailyRules from "../data/regles-defi.json";
 import relics from "../data/relics.json";
 import trials from "../data/trials.json";
@@ -22,6 +23,7 @@ export const CATALOG: Catalog = {
   relics: relics as RelicDef[],
   specials: specials as SpecialWave[],
   dailyRules: dailyRules as DailyRule[],
+  packs,
   trials: trials as unknown as LevelDef[],
   themes: themes as ThemeDef[],
 };

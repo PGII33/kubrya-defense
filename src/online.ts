@@ -3,7 +3,7 @@ import type { Player } from "./core/player";
 import type { Attempt } from "./core/replay";
 
 /** Adresse du serveur, sans barre finale. Vide : le jeu se passe de classement. */
-const SERVER: string = import.meta.env.VITE_SERVEUR ?? "";
+export const SERVER: string = import.meta.env.VITE_SERVEUR ?? "";
 export const isOnline = SERVER !== "";
 
 export const newKey = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");

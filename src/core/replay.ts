@@ -32,20 +32,27 @@ function parseCommand(catalog: Catalog, raw: unknown): Command | null {
   }
 }
 
-/** Relit une partie envoyée par un joueur, sans lui faire confiance. Renvoie null si elle est impossible. */
-export function parseAttempt(catalog: Catalog, raw: unknown): Attempt | null {
-  if (typeof raw !== "object" || !raw) return null;
-  const { day, auto, team: members, moves: list } = raw as Record<string, unknown>;
-  if (!isCount(day) || typeof auto !== "boolean" || !Array.isArray(members) || !Array.isArray(list) || list.length > MAX_MOVES) return null;
+/** Relit une équipe : 1 à 5 personnages et un gardien au plus, sans doublon. */
+export function parseTeam(catalog: Catalog, raw: unknown): TeamMember[] | null {
+  if (!Array.isArray(raw)) return null;
   const team: TeamMember[] = [];
-  for (const m of members.slice(0, TEAM_SIZE + 2)) {
+  for (const m of raw.slice(0, TEAM_SIZE + 2)) {
     if (typeof m?.id !== "string" || !Object.hasOwn(catalog.towers, m.id) || team.some((t) => t.id === m.id)) return null;
     // Un gardien n'évolue pas.
     if (m.evolved === true && catalog.towers[m.id]!.power) return null;
     team.push({ id: m.id, evolved: m.evolved === true });
   }
   const guards = team.filter((m) => catalog.towers[m.id]!.power).length;
-  if (guards > 1 || team.length === guards || team.length - guards > TEAM_SIZE) return null;
+  return guards > 1 || team.length === guards || team.length - guards > TEAM_SIZE ? null : team;
+}
+
+/** Relit une partie envoyée par un joueur, sans lui faire confiance. Renvoie null si elle est impossible. */
+export function parseAttempt(catalog: Catalog, raw: unknown): Attempt | null {
+  if (typeof raw !== "object" || !raw) return null;
+  const { day, auto, team: members, moves: list } = raw as Record<string, unknown>;
+  if (!isCount(day) || typeof auto !== "boolean" || !Array.isArray(list) || list.length > MAX_MOVES) return null;
+  const team = parseTeam(catalog, members);
+  if (!team) return null;
   const moves: Move[] = [];
   let last = 0;
   for (const item of list) {

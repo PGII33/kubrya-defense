@@ -155,6 +155,8 @@ export interface EnemyDef {
   /** Sa version élite, qui est aussi l'évolution du personnage. */
   elite: string | null;
   boss: BossDef | null;
+  /** Envoyé par l'adversaire, en duel. */
+  sent?: true;
   /** Variante d'une vague spéciale. */
   special?: SpecialId;
 }
@@ -220,6 +222,8 @@ export interface Catalog {
   relics: RelicDef[];
   specials: SpecialWave[];
   dailyRules: DailyRule[];
+  /** Monstres à envoyer en duel. */
+  packs: PackDef[];
   themes: ThemeDef[];
 }
 /** Ce dont une partie a besoin. */
@@ -228,7 +232,11 @@ export interface Content {
   enemies: Record<string, EnemyDef>;
   waves: WaveDef[];
   map: MapDef;
+  /** Duel : secondes entre deux vagues, et envois possibles. */
+  duel?: { every: number; packs: PackDef[] };
 }
+/** Monstres à envoyer chez l'adversaire. income : Gravats gagnés en plus à chaque vague. from : première vague où il sert. */
+export interface PackDef { id: string; name: string; enemy: string; count: number; interval: number; cost: number; income: number; from: number }
 
 export interface TeamMember { id: string; evolved: boolean }
 export interface Tower {
@@ -299,6 +307,8 @@ export type GameEvent =
   | { type: "touche" | "vaincu"; x: number; y: number; enemy: string; gain: number }
   | { type: "explosion"; x: number; y: number; radius: number; from: string }
   | { type: "fuite"; damage: number }
+  /** Duel : des monstres partent, ou arrivent. */
+  | { type: "envoi" | "assaut"; pack: string }
   | { type: "tir" | "pose" | "amelioration" | "morsure" | "invocation"; tower: number }
   /** radius : seulement pour une attaque copiée, qui n'a pas la portée de sa tour. */
   | { type: "onde"; tower: number; radius?: number }
@@ -342,6 +352,8 @@ export interface GameState {
   team: TeamMember[];
   /** Null hors du mode infini. */
   run: EndlessRun | null;
+  /** Null hors d'un duel. income : Gravats en plus à chaque vague. nextWave, readyAt : pas de la prochaine vague et du prochain envoi permis. */
+  duel: { income: number; nextWave: number; readyAt: number; sent: number } | null;
   /** Nombre de vagues lancées. */
   wave: number;
   /** Pas restants avant le lancement automatique ; -1 : attend le joueur. */
@@ -370,4 +382,7 @@ export type Command =
   /** Déclenche le pouvoir du gardien. */
   | { type: "pouvoir" }
   /** Vagues automatiques : la suivante part dès que la précédente est vaincue. */
+  /** Duel : envoie des monstres, ou en reçoit. */
+  | { type: "envoyer"; pack: string }
+  | { type: "recevoir"; pack: string }
   | { type: "auto"; on: boolean };

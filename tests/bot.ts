@@ -1,10 +1,11 @@
 import { CATALOG, contentOf } from "../src/content";
 import { chooseRelic, chooseTheme, createEndless, offerOf, relicOffer } from "../src/core/endless";
 import { dailyContent, dailyOf } from "../src/core/daily";
+import { createDuel, loanOf, TRAVEL } from "../src/core/duel";
 import { pathLength, pointAt } from "../src/core/path";
 import { floodOf } from "../src/core/route";
-import { BRANCH_LEVEL, canPlace, canUsePower, createGame, isOver, step, upgradeCost } from "../src/core/sim";
-import type { Command, Content, GameState, PathIndex } from "../src/core/types";
+import { BRANCH_LEVEL, canPlace, canSend, canUsePower, createGame, isOver, step, upgradeCost } from "../src/core/sim";
+import type { Command, Content, GameState, PathIndex, TeamMember } from "../src/core/types";
 
 export interface Plan {
   /** Ordre de pose, répété sur le dernier élément. */
@@ -110,3 +111,51 @@ export const PLANS = {
   /** Personnages de l'Histoire et de l'Invocation, à poser évolués ou non. */
   complete: { order: ["pip", "pip", "boulon", "theiere", "boulon", "boulon", "mini-machoire", "cigale", "theiere", "mini-machoire", "theiere", "cigale"], towers: 11 },
 } satisfies Record<string, Plan>;
+
+/** Façon d'attaquer en duel, de la vague from à la vague until. keep : réserve gardée pour se défendre, en part du coût de l'envoi. */
+export interface Raid { from: number; until: number; keep: number }
+export const RAIDS = {
+  jamais: { from: 99, until: 0, keep: 0 }, tot: { from: 1, until: 8, keep: 0 }, tard: { from: 9, until: 99, keep: 0 },
+  toujours: { from: 1, until: 99, keep: 0 }, prudent: { from: 1, until: 99, keep: 1.5 },
+} satisfies Record<string, Raid>;
+export interface Side { team: TeamMember[]; plan: Plan; raid: Raid }
+/** Deux robots s'affrontent. Renvoie le gagnant (0 ou 1, -1 : égalité), et l'état final de chacun. */
+export function playDuel(seed: number, sides: [Side, Side]): { winner: number; states: [GameState, GameState] } {
+  const games = sides.map(({ team }) => createDuel(CATALOG, { seed, mode: "prete" }, team));
+  const slots = games.map((g) => rankSlots(g.content));
+  const states = games.map((g) => g.state) as [GameState, GameState];
+  const inbox: [number, string][][] = [[], []];
+  while (!states.some(isOver) && states[0].tick < 30 * 60 * 30) {
+    const now = states[0].tick;
+    for (const me of [0, 1] as const) {
+      const { plan, raid } = sides[me];
+      const { content } = games[me]!;
+      const state = states[me];
+      const commands: Command[] = inbox[me]!.filter(([at]) => at === now).map(([, pack]) => ({ type: "recevoir", pack }));
+      const attacking = now % 15 === 7 && state.wave >= raid.from && state.wave <= raid.until;
+      // Il économise pour le plus gros envoi ouvert, sauf si sa défense passe d'abord.
+      const pack = attacking && [...content.duel!.packs].reverse().find((p) => state.gravats >= p.cost * (1 + raid.keep) && canSend(content, state, p.id));
+      if (pack) {
+        commands.push({ type: "envoyer", pack: pack.id });
+        inbox[1 - me]!.push([now + TRAVEL, pack.id]);
+      }
+      commands.push(...decide(content, state, plan, slots[me]).filter((c) => c.type !== "lancerVague"));
+      states[me] = step(content, state, commands);
+    }
+  }
+  const [a, b] = states.map((s) => s.phase === "defaite");
+  return { winner: a === b ? -1 : a ? 1 : 0, states };
+}
+/** Équipe raisonnable tirée de la sélection prêtée. */
+export function loanSide(seed: number, raid: Raid): Side {
+  const { units, guardians } = loanOf(CATALOG, seed);
+  const role = (r: string) => units.filter((id) => CATALOG.towers[id]!.role === r);
+  const hit = role("degats").slice(0, 3);
+  const eco = role("economie").slice(0, 1);
+  const hold = role("controle").slice(0, 5 - hit.length - eco.length);
+  const [a, b, c] = hit as [string, string, string];
+  return {
+    team: [...hit, ...eco, ...hold, guardians[0]!].map((id) => ({ id, evolved: !CATALOG.towers[id]!.power })), raid,
+    plan: { order: [a, ...eco, b, ...hold, ...eco, c, a, b, c], towers: 12, guardian: guardians[0]! },
+  };
+}

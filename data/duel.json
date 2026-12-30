@@ -1,0 +1,7 @@
+[
+  { "id": "chaussettes", "name": "Chaussettes", "enemy": "chaussette", "count": 7, "interval": 0.35, "cost": 40, "income": 9, "from": 1 },
+  { "id": "parapluies", "name": "Parapluies", "enemy": "parapluie", "count": 6, "interval": 0.6, "cost": 60, "income": 13, "from": 3 },
+  { "id": "theieres", "name": "Théières", "enemy": "theiere", "count": 8, "interval": 0.6, "cost": 90, "income": 20, "from": 5 },
+  { "id": "cuissarde", "name": "Cuissarde", "enemy": "cuissarde", "count": 1, "interval": 1, "cost": 130, "income": 28, "from": 7 },
+  { "id": "machoire", "name": "Mâchoire", "enemy": "machoire", "count": 1, "interval": 1, "cost": 320, "income": 65, "from": 11 }
+]

@@ -5,8 +5,17 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "observability": { "enabled": true },
-  "durable_objects": { "bindings": [{ "name": "CLASSEMENT", "class_name": "Classement" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Classement"] }],
+  "durable_objects": { "bindings": [{ "name": "CLASSEMENT", "class_name": "Classement" }, { "name": "SALON", "class_name": "Salon" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Classement"] }, { "tag": "v2", "new_sqlite_classes": ["Salon"] }],
   // Envois de score par adresse et par minute.
-  "ratelimits": [{ "name": "FREIN", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }]
+  "ratelimits": [{ "name": "FREIN", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }],
+  // Copie d'essai, avec le jeu dedans et ses propres données : npm run essai:publier.
+  "env": {
+    "essai": {
+      "name": "kubrya-essai",
+      "assets": { "directory": "dist-essai" },
+      "durable_objects": { "bindings": [{ "name": "CLASSEMENT", "class_name": "Classement" }, { "name": "SALON", "class_name": "Salon" }] },
+      "ratelimits": [{ "name": "FREIN", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }]
+    }
+  }
 }

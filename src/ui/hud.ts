@@ -1,4 +1,4 @@
-import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, earlyBonus, guardianOf, isDrowned, isGuardian, isOver, levelOf, levelsOf, linkedTo, modelsOf, nextIsFree, powerCost, priceOf, sellValue, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
+import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, canSend, earlyBonus, guardianOf, isDrowned, isGuardian, isOver, levelOf, levelsOf, linkedTo, modelsOf, nextIsFree, powerCost, priceOf, sellValue, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
 import { CATALOG } from "../content";
 import { floodOf, turnsAt, wayOf } from "../core/route";
 import { waveIncome } from "../core/rules";
@@ -29,6 +29,7 @@ export class Hud {
   private panel = document.querySelector<HTMLElement>("#panel")!;
   private relics = document.querySelector<HTMLElement>("#relics")!;
   private power = document.querySelector<HTMLElement>("#power")!;
+  private rivalBox = document.querySelector<HTMLElement>("#rival")!;
   private toastBox = document.querySelector<HTMLElement>("#toast")!;
   private key = "";
   /** Le panneau affiche des prix gratuits. */
@@ -62,6 +63,8 @@ export class Hud {
     this.content = content;
     this.key = "";
     this.power.hidden = true;
+    this.rivalBox.hidden = !content.duel;
+    this.top.querySelector<HTMLElement>('[data-do="speed"]')!.hidden = !!content.duel;
     this.relics.replaceChildren();
     this.toastBox.classList.remove("on");
   }
@@ -84,6 +87,7 @@ export class Hud {
     else if (action === "close") this.actions.close();
     else if (action === "choose") this.actions.choose();
     else if (action === "power") this.actions.send({ type: "pouvoir" });
+    else if (action === "raid") this.actions.send({ type: "envoyer", pack: button.dataset.pack! });
     else if (action === "launch") this.actions.send({ type: "lancerVague" });
     else if (action === "auto") {
       this.actions.send({ type: "auto", on: !this.state.auto });
@@ -101,6 +105,13 @@ export class Hud {
     this.toastTimer = window.setTimeout(() => this.toastBox.classList.remove("on"), time);
   }
 
+  /** Duel : où en est l'adversaire. */
+  rival(name: string, info: { hp: number; wave: number } | null, away: boolean) {
+    const text = `${name} : ${away ? "déconnecté…" : info ? `Noyau ${info.hp}` : "se prépare"}`;
+    if (this.rivalBox.textContent !== text) this.rivalBox.textContent = text;
+    this.rivalBox.classList.toggle("low", !!info && info.hp <= 6);
+  }
+
   hurt() {
     const core = this.top.querySelector("#core")!;
     core.classList.add("hurt");
@@ -111,7 +122,7 @@ export class Hud {
     this.state = state;
     this.text("#core span", String(state.coreHp));
     this.text("#money span", String(state.gravats));
-    this.text("#wave span", state.run ? `Vague ${state.wave}` : `Vague ${state.wave}/${this.content.waves.length}`);
+    this.text("#wave span", state.run || state.duel ? `Vague ${state.wave}` : `Vague ${state.wave}/${this.content.waves.length}`);
     const pause = this.top.querySelector('[data-do="pause"]')!;
     if (pause.getAttribute("aria-label") !== (paused ? "Reprendre" : "Pause")) {
       pause.setAttribute("aria-label", paused ? "Reprendre" : "Pause");
@@ -175,6 +186,15 @@ export class Hud {
   /** Met à jour prix, bonus et boutons sans recréer les éléments sous le doigt. */
   private refresh(slot: number | null, tower: Tower | undefined) {
     const { state, content } = this;
+    if (state.duel && slot === null) {
+      this.text("#next", `${Math.ceil(state.prepTicks / TICKS_PER_SECOND)} s`, this.panel);
+      this.text("#income", `+${waveIncome(state.wave + 1) + state.duel.income} Gravats`, this.panel);
+      for (const card of this.panel.querySelectorAll<HTMLElement>("[data-pack]")) {
+        const pack = content.duel!.packs.find((p) => p.id === card.dataset.pack)!;
+        this.disable(card, !canSend(content, state, pack.id));
+        card.dataset.why = state.wave < pack.from ? `À partir de la vague ${pack.from}` : state.gravats < pack.cost ? "Pas assez de Gravats" : "";
+      }
+    }
     const launch = this.panel.querySelector<HTMLElement>('[data-do="launch"]');
     if (launch) {
       const ready = canLaunch(content, state);
@@ -209,6 +229,7 @@ export class Hud {
 
   private waveHtml(): string {
     const next = this.content.waves[this.state.wave];
+    if (this.state.duel) return this.raidHtml();
     if (this.state.phase === "choix") return `<div><h2>Le chemin s'arrête là</h2><p>À toi de choisir la suite.</p></div><button class="btn go wide" data-do="choose">Choisir la suite</button>`;
     if (!next && this.state.run) return `<h2>Le boss du thème</h2><p>Repousse cette vague pour choisir la suite du chemin.</p>`;
     if (!next) return `<h2>Dernière vague</h2><p>Personne ne passe. Personne.</p>`;
@@ -225,6 +246,14 @@ export class Hud {
       <button class="btn auto" data-do="auto" aria-pressed="false" aria-label="Vagues automatiques">Auto<i></i></button></div>`;
   }
 
+  /** Duel : prochaine vague, et monstres à envoyer. */
+  private raidHtml(): string {
+    const next = this.content.waves[this.state.wave];
+    const special = next && CATALOG.specials.find((s) => s.id === next.special);
+    const foes = next ? [...new Set(next.groups.map((g) => g.enemy))].map((id) => `<img src="${this.faces[this.content.enemies[id]!.model]}" alt="${this.content.enemies[id]!.name}" title="${this.content.enemies[id]!.name}" />`).join("") : "";
+    return `<div class="incoming"><h2>Vague ${this.state.wave + 1} dans <span id="next"></span>${special ? ` <b class="special" style="--c:${special.color}">${special.name}</b>` : ""}</h2>${foes}<small id="income"></small></div>
+      <div class="cards packs">${this.content.duel!.packs.map((p) => `<button class="card" data-do="raid" data-pack="${p.id}" aria-label="Envoyer : ${p.count > 1 ? `${p.count} ` : ""}${p.name}, ${p.cost} Gravats, ${p.income} de revenu par vague"><img src="${this.faces[this.content.enemies[p.enemy]!.model]}" alt="" /><b>${p.count > 1 ? `${p.count} ` : ""}${p.name}</b><span>${this.state.wave < p.from ? `Vague ${p.from}` : `+${p.income} / vague`}</span><em class="price">${p.cost}</em></button>`).join("")}</div>`;
+  }
   /** Annonce le chemin de la prochaine vague, sur les cartes qui en ont deux. */
   private wayHtml(): string {
     const { map } = this.content;
