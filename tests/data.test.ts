@@ -4,7 +4,7 @@ import towers from "../data/towers.json";
 import { CATALOG, contentOf } from "../src/content";
 import { pathLength, pointAt } from "../src/core/path";
 import { floodOf } from "../src/core/route";
-import { MODELS } from "../src/render/models";
+import { MODELS, PARTS } from "../src/render/models";
 
 describe("données", () => {
   it("chaque personnage a ses caractéristiques, deux branches et une source", () => {
@@ -21,7 +21,7 @@ describe("données", () => {
       expect(MODELS[tower.id] && (tower.power || MODELS[`${tower.id}-2`]), tower.id).toBeDefined();
     }
   });
-  it.each([...CATALOG.levels, ...CATALOG.trials].map((l) => [l.id, l] as const))("niveau %s : chemin, dalles, vagues et butin valides", (_, level) => {
+  it.each([...CATALOG.levels, ...CATALOG.trials, ...CATALOG.eventLevels].map((l) => [l.id, l] as const))("niveau %s : chemin, dalles, vagues et butin valides", (_, level) => {
     const { path, slots, width, height } = level.map;
     const cells = new Set<string>();
     for (let d = 0; d <= pathLength(path); d++) {
@@ -68,6 +68,14 @@ describe("données", () => {
     for (const wave of level.waves) for (const group of wave.groups) expect(CATALOG.enemies[group.enemy]).toBeDefined();
     for (const drop of level.drops) expect(drop.id === "colle" || CATALOG.towers[drop.id]?.sources.includes(level.after ? "epreuve" : "histoire"), drop.id).toBe(true);
     expect(CATALOG.themes.some((t) => t.id === level.theme)).toBe(true);
+  });
+  it("un reskin remplace un ennemi ordinaire par un modèle dessiné", () => {
+    for (const { id, reskins } of CATALOG.events) for (const [enemy, model] of Object.entries(reskins)) {
+      expect(CATALOG.enemies[enemy], `${id} : ${enemy}`).toBeDefined();
+      // Un boss s'anime pièce par pièce.
+      expect(CATALOG.enemies[enemy]!.boss, enemy).toBeFalsy();
+      expect(MODELS[model] && !PARTS[model], `${id} : ${model}`).toBeTruthy();
+    }
   });
   it("l'élite d'un monstre est l'évolution du personnage capturable", () => {
     for (const enemy of Object.values(CATALOG.enemies)) {

@@ -12,6 +12,9 @@ it.each(EARLY)("niveau %s : gagnable avec l'équipe de départ", (id) => {
   expect(end.phase).toBe("victoire");
   expect(end.tick / 30 / 60).toBeLessThan(14);
 }, 60_000);
+it("chaque niveau d'événement est gagnable avec l'équipe de départ", () => {
+  for (const { id } of CATALOG.eventLevels) expect(play(id, PLANS.depart).phase, id).toBe("victoire");
+}, 120_000);
 it.each(LEVELS)("niveau %s en Indigeste : gagnable avec une équipe évoluée", (id) => {
   expect(play(`${id}+`, evolved).phase).toBe("victoire");
 }, 60_000);

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CATALOG } from "../src/content";
 import { mayPlay, payAttempt, scoreOf } from "../src/core/account";
 import { decodeProfile, encodeProfile } from "../src/core/backup";
-import { DAILY } from "../src/core/daily";
+import { DAILY, DAY } from "../src/core/daily";
 import { ENDLESS, wavesHeld } from "../src/core/endless";
 import { cleanName, nameKey } from "../src/core/player";
 import { newProfile, withChoices, type Profile } from "../src/core/profile";
@@ -82,17 +82,18 @@ describe("paie d'une partie", () => {
   const base: Attempt = { version: "1.0.0", game: "1-1", seed: 1, day: 0, auto: false, team: [{ id: "pip", evolved: false }], moves: [], end: 100 };
 
   it("refuse un niveau fermé, un personnage ou une évolution que le joueur n'a pas, et un défi passé", () => {
-    expect(mayPlay(CATALOG, fresh, base, today)).toBeNull();
+    const now = today * DAY + 5;
+    expect(mayPlay(CATALOG, fresh, base, now)).toBeNull();
     for (const change of [{ game: "1-2" }, { game: "1-1!" }, { game: ENDLESS }, { game: DAILY, day: today }, { team: [{ id: "cigale", evolved: false }] }, { team: [{ id: "pip", evolved: true }] }])
-      expect(mayPlay(CATALOG, fresh, { ...base, ...change }, today), JSON.stringify(change)).toBe("partie");
-    expect(mayPlay(CATALOG, opened, { ...base, game: ENDLESS }, today)).toBeNull();
-    for (const [day, why] of [[today, null], [today - 1, null], [today - 2, "jour"], [today + 1, "jour"]] as const) expect(mayPlay(CATALOG, opened, { ...base, game: DAILY, day }, today)).toBe(why);
+      expect(mayPlay(CATALOG, fresh, { ...base, ...change }, now), JSON.stringify(change)).toBe("partie");
+    expect(mayPlay(CATALOG, opened, { ...base, game: ENDLESS }, now)).toBeNull();
+    for (const [day, why] of [[today, null], [today - 1, null], [today - 2, "jour"], [today + 1, "jour"]] as const) expect(mayPlay(CATALOG, opened, { ...base, game: DAILY, day }, now)).toBe(why);
   });
   it("une partie de l'Histoire inachevée ne paie pas, une partie infinie si", () => {
     const start = [{ at: 0, command: { type: "lancerVague" as const } }];
-    expect(payAttempt(CATALOG, fresh, base, replay(CATALOG, { ...base, moves: start }))).toBeNull();
+    expect(payAttempt(CATALOG, fresh, base, replay(CATALOG, { ...base, moves: start }), today * DAY)).toBeNull();
     const endless = { ...base, game: ENDLESS, moves: start };
-    expect(payAttempt(CATALOG, opened, endless, replay(CATALOG, endless))!.paid).toMatchObject({ kind: "infini", reward: { waves: 0, prismes: 0 } });
+    expect(payAttempt(CATALOG, opened, endless, replay(CATALOG, endless), today * DAY)!.paid).toMatchObject({ kind: "infini", reward: { waves: 0, prismes: 0 } });
   });
   it("les choix du joueur ne changent ni ses gains ni ses personnages", () => {
     const next = withChoices(CATALOG, opened, { team: ["boulon", "cigale", "pip"], guardian: "bourdon", auto: true, tutorial: ["debut", "rien"], prismes: 9999, units: { cigale: { copies: 5, evolved: true } } });

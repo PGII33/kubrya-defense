@@ -92,6 +92,32 @@ S'ouvre après le niveau 1-4 (`src/core/daily.ts`, règles dans `data/regles-def
 - Le jeu envoie les commandes du joueur (`src/core/replay.ts`), jamais un score : le serveur rejoue la partie. Il vérifie aussi que l'équipe est bien à lui.
 - Une partie commencée avant minuit UTC se classe jusqu'à deux heures après. Jouée hors ligne, elle se paie encore le lendemain, sans classement.
 
+## Événements
+Sept événements reviennent chaque année (`data/evenements.json`, règles dans `src/core/events.ts`). Chacun dure 7 jours, du premier à 00:00 UTC au huitième exclu.
+
+| Événement | Premier jour |
+|---|---|
+| Nouvel An | 1er janvier |
+| Chandeleur | 2 février |
+| Saint-Valentin | 14 février |
+| Pâques | Dimanche de Pâques, calculé |
+| Été | 21 juin |
+| Halloween | 25 octobre |
+| Noël | 25 décembre |
+
+- Un événement ne se montre que pendant sa fenêtre, et seulement s'il a un niveau. Aucun n'en a encore. Il est ouvert à tous, sans niveau à gagner avant.
+- Ses niveaux restent hors de l'Histoire : ils n'ouvrent rien, n'ont pas d'Indigeste, et ne servent ni au défi du jour, ni au mode infini, ni aux duels.
+- Une victoire paie comme un niveau : ses Prismes et un butin. La première de l'année ajoute 150 Prismes et 1 Colle, une fois par événement. Une défaite paie comme ailleurs.
+- Avec un compte, l'heure du serveur décide. Une partie commencée avant la fin se paie encore 2 h après. Jouée hors ligne, elle doit donc arriver avant ce délai.
+- **Apparences** : un ennemi peut changer de modèle dans les niveaux de l'événement. Son nom, ses statistiques et son identifiant restent les mêmes.
+- Un événement passé garde son contenu pour l'année suivante. Seul son équilibrage peut changer.
+
+**Ajouter un événement** : le niveau va dans `data/niveaux-evenements.json`, au format de `data/levels.json`, avec un `id` à lui et un butin. Son `id` s'ajoute à `niveaux` dans `data/evenements.json`.
+`reskins` associe un ennemi à un modèle de `src/render/models.ts` : `{ "theiere": "theiere-fete" }`. Ses éclats prennent les couleurs de `COLORS` (`src/render/view.ts`), sinon celles de l'ennemi d'origine. Un boss n'en a pas.
+Un niveau peut porter `mechanic` : `{ "id": "…", … }`, transmis à la partie dans `Content.mechanic`. Aucune mécanique n'existe encore : il faut l'écrire dans `src/core/sim.ts`.
+
+**Accès de test** : `npm run dev`, `npm run serveur` et l'environnement d'essai ouvrent à toute date les événements qui ont un niveau (`VITE_EVENEMENTS_OUVERTS` pour le jeu, `EVENEMENTS_OUVERTS` pour le serveur). Jamais la production.
+
 ## Duel
 Règles dans `src/core/duel.ts`, envois dans `data/duel.json`. Choix de Micky (29 décembre 2026) : envoi de monstres, équipes au choix du salon, invitation par code ou lien.
 - Une carte de l'Histoire sans détour ni suc, 20 points de Noyau, 220 Gravats au départ. Les huit thèmes se suivent, avec la solidité du mode infini.

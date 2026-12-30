@@ -203,7 +203,26 @@ export interface LevelDef {
   gift?: string;
   /** Épreuve : niveau à gagner pour l'ouvrir. */
   after?: string;
+  /** Niveau d'événement : mécanique qui lui est propre, transmise à la partie. Aucune n'existe encore. */
+  mechanic?: Mechanic;
   map: MapDef; waves: WaveDef[];
+}
+/** id : nom de la mécanique, que la simulation reconnaît. Le reste : ses réglages. */
+export interface Mechanic { id: string; [setting: string]: unknown }
+/** Événement saisonnier, qui revient chaque année. */
+export interface SeasonDef {
+  /** Le même d'une année à l'autre : il sert à ne payer qu'une fois. */
+  id: string; nom: string;
+  /** Premier jour, « MM-JJ » en UTC, ou « paques » pour le dimanche de Pâques. */
+  debut: string;
+  /** En jours. */
+  duree: number;
+  /** Niveaux de data/niveaux-evenements.json. Sans niveau, l'événement ne se montre pas. */
+  niveaux: string[];
+  /** Ennemi → modèle affiché à sa place, dans ces niveaux. L'apparence seulement. */
+  reskins: Record<string, string>;
+  /** Première victoire de l'année, en plus des gains du niveau. */
+  recompense: { prismes: number; colle: number };
 }
 export interface ThemeDef {
   id: string; name: string; story: string;
@@ -221,6 +240,9 @@ export interface Catalog {
   levels: LevelDef[];
   /** Combats contre les gardiens, hors de la suite des niveaux. */
   trials: LevelDef[];
+  events: SeasonDef[];
+  /** Niveaux d'événement : hors de l'Histoire, du défi du jour, du mode infini et des duels. */
+  eventLevels: LevelDef[];
   relics: RelicDef[];
   specials: SpecialWave[];
   dailyRules: DailyRule[];
@@ -238,6 +260,8 @@ export interface Content {
   seats?: Record<string, TowerDef>[];
   /** Duel : secondes entre deux vagues, et envois possibles. */
   duel?: { every: number; packs: PackDef[] };
+  /** Mécanique propre à un niveau d'événement. */
+  mechanic?: Mechanic;
 }
 /** Monstres à envoyer chez l'adversaire. income : Gravats gagnés en plus à chaque vague. from : première vague où il sert. */
 export interface PackDef { id: string; name: string; enemy: string; count: number; interval: number; cost: number; income: number; from: number }

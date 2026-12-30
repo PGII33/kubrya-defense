@@ -16,6 +16,7 @@ export const WHY: Record<Refusal, string> = {
   version: "Le jeu vient de changer de version. Ferme-le puis rouvre-le.",
   ancienne: "Cette partie date d'une version précédente du jeu : le serveur ne sait plus la vérifier.",
   jour: "Ce défi est terminé.",
+  evenement: "Cet événement est terminé.",
   partie: "Le serveur n'a pas pu vérifier cette partie.",
   prismes: "Il te manque des Prismes.",
   banniere: "L'heure a tourné : la bannière vient de changer. Regarde la nouvelle avant de tirer.",

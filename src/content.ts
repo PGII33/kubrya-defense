@@ -3,13 +3,15 @@ import levels from "../data/levels.json";
 import themes from "../data/themes.json";
 import packs from "../data/duel.json";
 import dailyRules from "../data/regles-defi.json";
+import events from "../data/evenements.json";
+import eventLevels from "../data/niveaux-evenements.json";
 import relics from "../data/relics.json";
 import trials from "../data/trials.json";
 import specials from "../data/vagues-speciales.json";
 import towers from "../data/towers.json";
 import units from "../data/units.json";
 import { levelContent } from "./core/replay";
-import type { Catalog, Content, DailyRule, EnemyDef, LevelDef, RelicDef, SpecialWave, TeamMember, ThemeDef, TowerDef } from "./core/types";
+import type { Catalog, Content, DailyRule, EnemyDef, LevelDef, RelicDef, SeasonDef, SpecialWave, TeamMember, ThemeDef, TowerDef } from "./core/types";
 
 const byId = <T extends { id: string }>(list: T[]) => Object.fromEntries(list.map((item) => [item.id, item]));
 
@@ -23,6 +25,8 @@ export const CATALOG: Catalog = {
   dailyRules: dailyRules as DailyRule[],
   packs,
   trials: trials as unknown as LevelDef[],
+  events: events as SeasonDef[],
+  eventLevels: eventLevels as unknown as LevelDef[],
   themes: themes as ThemeDef[],
 };
 

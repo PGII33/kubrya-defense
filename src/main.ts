@@ -7,7 +7,8 @@ import { DAILY, dailyContent, dailyOf, DAY, type Daily } from "./core/daily";
 import { ballot, COOP, type CoopGame } from "./core/coop";
 import { DUEL } from "./core/duel";
 import { BLOCK, chooseRelic, chooseTheme, createEndless, ENDLESS, relicOffer } from "./core/endless";
-import { evolve, isUnlocked, LESSONS, membersOf, newProfile, pull, settle, settleDaily, settleEndless, teamOf, type EndlessReward, type Profile, type Reward } from "./core/profile";
+import { evolve, isUnlocked, LESSONS, membersOf, newProfile, pull, settle, settleDaily, settleEndless, settleEvent, teamOf, type EndlessReward, type Profile, type Reward } from "./core/profile";
+import { isEventLevel } from "./core/events";
 import { floodOf, turnsAt } from "./core/route";
 import { baseId, findLevel, isHard, isTrial, nextLevelId } from "./core/levels";
 import { applyCommands, asSeat, canLaunch, contentAs, createGame, guardianOf, isGuardian, isOver, linkedTo, nextIsFree, rangeOf, seatOf, step, TICKS_PER_SECOND } from "./core/sim";
@@ -18,6 +19,8 @@ import { MAX_SPEED, type Attempt } from "./core/replay";
 import type { Journal } from "./core/resume";
 import { online } from "./account";
 import type { Command, Content, GameEvent, GameState } from "./core/types";
+import { payingNow, seasonsNow } from "./events";
+import { dress } from "./render/looks";
 import { View } from "./render/view";
 import { clearRun, isSaving, loadProfile, loadRun, newSeed, saveProfile, saveRun } from "./save";
 import { setMusic } from "./music";
@@ -57,6 +60,8 @@ interface Match {
   seed?: number;
   /** Défi en cours : celui du jour où la partie a commencé. */
   daily?: Daily;
+  /** Niveau d'événement : jour UTC où la partie a commencé, et apparences des ennemis. */
+  event?: { day: number; reskins: Record<string, string> };
   /** Tout ce que le joueur fait, pour que le serveur rejoue la partie. */
   log: Journal | null;
   duel?: DuelRun;
@@ -113,7 +118,7 @@ const hud = new Hud(faces, {
 const menu = new Menu(CATALOG, faces, {
   play, change: remember, duel: () => door(), coop: () => tableDoor(), tutorial: () => { remember({ ...profile, tutorial: [] }); openMenu("histoire"); },
   ending: () => void ending(() => openMenu("histoire")),
-  saved: () => loadRun()?.state ?? null, resume, cash, saving: isSaving,
+  seasons, saved: () => loadRun()?.state ?? null, resume, cash, saving: isSaving,
   // Une vieille sauvegarde ne fait pas perdre le pseudo de cet appareil.
   replace: (next) => { remember({ ...next, player: next.player ?? profile.player }); openMenu("histoire"); },
   pull: async (count, hour) => {
@@ -152,6 +157,13 @@ const menu = new Menu(CATALOG, faces, {
     },
   },
 });
+/** Événements ouverts. Leurs apparences sont dessinées à la première demande, toujours depuis les menus. */
+function seasons() {
+  const open = seasonsNow();
+  const missing = open.flatMap((s) => Object.values(s.event.reskins)).filter((id) => !(id in faces));
+  if (missing.length) Object.assign(faces, view.portraits([...new Set(missing)]));
+  return open;
+}
 /** Crée le compte. Une partie infinie commencée sans lui se termine d'abord : le serveur ne l'a pas suivie. */
 async function signUp(name: string, password: string | null): Promise<Refusal | null> {
   const saved = loadRun();
@@ -216,6 +228,14 @@ function play(id: string) {
   const level = findLevel(CATALOG, id)!;
   const content = contentOf(id, team);
   const seed = newSeed();
+  if (isEventLevel(CATALOG, id)) {
+    const season = seasonsNow().find((s) => s.event.niveaux.includes(id));
+    // Fini entre-temps, par exemple devant le bouton « Rejouer ».
+    if (!season) return openMenu("histoire");
+    const event = { day: Math.floor(Date.now() / DAY), reskins: season.event.reskins };
+    start({ id, seed, event, log: newLog(), content, state: createGame(content, team, seed, profile.auto) }, [level.theme], `${season.event.nom} : ${level.name}`);
+    return;
+  }
   start({ id, seed, log: newLog(), content, state: createGame(content, team, seed, profile.auto) }, [level.theme],
     `${isTrial(level) ? "Épreuve :" : baseId(id)}  ${level.name}${isHard(id) ? " (Indigeste)" : ""}`);
 }
@@ -259,7 +279,8 @@ async function ending(after: () => void) {
 }
 
 /** Affiche la carte. Le dernier thème donne le ciel et la lumière. */
-function show(content: Content, themes: string[]) {
+function show(real: Content, themes: string[], reskins?: Record<string, string>) {
+  const content = dress(real, reskins);
   const theme = themeOf(themes.at(-1)!);
   document.body.style.setProperty("--sky", `linear-gradient(${theme.sky.join(",")})`);
   view.load(content, theme, [...new Set(themes)].map(themeOf));
@@ -538,10 +559,10 @@ function frameTable(game: Match, dt: number) {
   else if (paused && !tableMenu) hud.toast("Partie en pause", 900);
 }
 
-function start(game: Pick<Match, "id" | "seed" | "daily" | "log" | "duel" | "shared" | "content" | "state">, themes: string[], title: string) {
+function start(game: Pick<Match, "id" | "seed" | "daily" | "event" | "log" | "duel" | "shared" | "content" | "state">, themes: string[], title: string) {
   cut();
   match = { ...game, theme: themes.at(-1)!, previous: game.state, accumulator: 0, endDelay: 0, showResult: null };
-  show(game.content, themes);
+  show(game.content, themes, game.event?.reskins);
   // Lancer un niveau termine l'accueil ; quitter les menus n'interrompt pas leur leçon, elle reprendra.
   if (!profile.tutorial.includes("debut")) remember({ ...profile, tutorial: [...profile.tutorial, "debut"] });
   // Le premier gardien s'explique sur la carte, sauf si le niveau a déjà sa propre leçon.
@@ -849,6 +870,25 @@ function finish(game: Match) {
       bill(reward);
       if (won) void fillBoard("defi", day, faces);
     };
+    return;
+  }
+  if (game.event) {
+    const { day } = game.event;
+    const level = findLevel(CATALOG, id)!;
+    const title = won ? "Noyau sauvé !" : "Croqué !";
+    const bill = (reward: Reward) => showEnd(CATALOG, level, state, reward, reward.drop ? profile.units[reward.drop.id]!.copies : 0, faces, { restart, menu, next: null });
+    if (online.info) {
+      game.showResult = award(attemptOf(id, state, game.log!, game.seed!, day), null, title, restart, () => null, (played) => bill(rewardOf(played)));
+      return;
+    }
+    const season = payingNow(id, day);
+    if (!season) {
+      game.showResult = () => showUnpaid(title, WHY.evenement, false, { restart, menu, next: null });
+      return;
+    }
+    const { profile: after, reward } = settleEvent(CATALOG, profile, season, id, state);
+    remember(after);
+    game.showResult = () => bill(reward);
     return;
   }
   if (won) coach.finish();
