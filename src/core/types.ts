@@ -2,10 +2,10 @@ import type { Route, Way } from "./route";
 import type { Faction, Nature, Rarity, Role } from "./rules";
 
 export type TargetMode = "premier" | "solide" | "proche";
-/** aura : aide les tours voisines. invocation : envoie des alliés sur le chemin. aucune : ne fait que récolter. nuage : blesse ce qui le traverse. lien : attache des ennemis entre eux. renvoi : fait repartir un ennemi du début. essaim : passe d'un ennemi vaincu au suivant. copie : attaque comme la plus forte tour voisine. */
-export type AttackKind = "essaim" | "copie" | "renvoi" | "lien" | "tir" | "onde" | "nuage" | "aura" | "invocation" | "aucune";
-/** depart : possédé d'office. histoire : butin des niveaux. gacha : Invocation. epreuve : combat contre un gardien. */
-export type Source = "depart" | "histoire" | "gacha" | "epreuve";
+/** aura : aide les tours voisines. invocation : envoie des alliés sur le chemin. aucune : ne fait que récolter. nuage : blesse ce qui le traverse. lien : attache des ennemis entre eux. renvoi : fait repartir un ennemi du début. essaim : passe d'un ennemi vaincu au suivant. copie : attaque comme la plus forte tour voisine. attroupement : fait reculer les premiers vers le dernier du groupe. */
+export type AttackKind = "attroupement" | "essaim" | "copie" | "renvoi" | "lien" | "tir" | "onde" | "nuage" | "aura" | "invocation" | "aucune";
+/** depart : possédé d'office. histoire : butin des niveaux. gacha : Invocation. epreuve : combat contre un gardien. evenement : niveau d'un événement. */
+export type Source = "depart" | "histoire" | "gacha" | "epreuve" | "evenement";
 /** Branche d'amélioration choisie au niveau 3 : 0 = d'origine, 1 = débloquée par l'évolution. */
 export type PathIndex = 0 | 1;
 
@@ -60,6 +60,13 @@ export interface TowerLevel {
   swarm?: number; swarmTime?: number; swarmHops?: number; swarmGrow?: number;
   /** Part des dégâts de la tour copiée, et nombre de voisines copiées tour à tour. */
   copy?: number; copies?: number;
+  /**
+   * Décompte posé sur la cible, en secondes : part des dégâts reçus mise de côté, montant maximal et rayon de l'éclat.
+   * countEcho : les voisins touchés prennent un décompte à leur tour, réduit à cette part.
+   */
+  countdown?: number; countShare?: number; countMax?: number; countRange?: number; countEcho?: number;
+  /** Attroupement : recul maximal des ennemis vers le dernier du groupe, en cases. */
+  gather?: number;
 }
 /**
  * Effet actif d'un gardien, sur toute la carte.
@@ -316,6 +323,8 @@ export interface Enemy {
   gulpIn: number;
   /** Avalé : il ne se relève pas et ne libère personne. */
   eaten: boolean;
+  /** Décompte : pas restants (0 : aucun) et durée totale, dégâts mis de côté, part et montant maximal, rayon de l'éclat, et part transmise aux voisins. */
+  count: number; countTime: number; stash: number; countShare: number; countMax: number; countRange: number; countEcho: number;
 }
 export interface Projectile {
   id: number; from: string; x: number; y: number; targetId: number;
@@ -350,6 +359,11 @@ export type GameEvent =
   | { type: "avale"; x: number; y: number; by: "tour" | "boss" }
   /** Une liane attache ces ennemis. */
   | { type: "lien"; tower: number; targets: number[] }
+  /** Un décompte commence sur un ennemi, puis éclate autour de lui. */
+  | { type: "decompte"; x: number; y: number }
+  | { type: "echeance"; x: number; y: number; radius: number }
+  /** Ces ennemis viennent de reculer vers le dernier de leur groupe. from : là où ils étaient. radius : seulement pour une copie. */
+  | { type: "attroupement"; tower: number; moved: { id: number; from: { x: number; y: number } }[]; radius?: number }
   /** Un grand coup, un sur quatre. */
   | { type: "roulement"; tower: number; radius?: number }
   /** Des monstres sortent d'une porte, au milieu du chemin. */

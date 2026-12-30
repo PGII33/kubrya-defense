@@ -9,6 +9,9 @@ Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histo
 
 ## 1.1.0 (30 décembre)
 - Événements saisonniers : le calendrier est prêt. Chacun dure une semaine et revient chaque année. La première victoire donne 150 Prismes et 1 Colle de plus, une fois par année.
+- Deux nouvelles tours :
+  - La Dernière Seconde (Rouagiers, Gravé), la seule que Gloutombre n'a pas avalée. Son coup lance un décompte : 3, 2, 1, et une part de tout ce que l'ennemi a subi éclate autour de lui. Évoluée, elle passe le décompte aux voisins. Elle se gagne pendant le Nouvel An.
+  - Mirette (Orphéons, Poli), dans les bannières toute l'année. Les ennemis reculent se serrer pour admirer son numéro : parfait pour les attaques de zone. Évoluée, elle les fige sur place.
 - Bannière d'invocation à 10 personnages : 1 Runique, 2 Gravés, 3 Polis et 4 Taillés, gardien compris. Le Runique et les Gravés sont mis en avant. Maître Bourdon partage la place Runique avec L'Aiguilleur et La Recolleuse.
 - Toutes les tours n'ont plus 5 niveaux. Botte trouée et Fourchette tordue : 4, avec de plus grands bonds. Coucou : 6 petits niveaux moins chers. Cocotte-minute et Barbe-Lierre : 6, elles mûrissent lentement et finissent un peu plus fortes et un peu plus chères.
 - La musique ne tourne plus en boucle : chaque air a plusieurs parties et se réinvente au fil de la partie. Chaque monde a son caractère, et tous les boss partagent un même motif inquiétant.

@@ -404,9 +404,9 @@ export class Hud {
     const aura = auraOn(this.content, this.state, tower);
     /** Valeurs réelles, bonus reçus compris. */
     const helped = (level: TowerLevel): TowerLevel => ({
-      ...level, range: level.range * (1 + aura.reach), cooldown: level.cooldown / (1 + aura.haste), ...(level.damage && { damage: level.damage * (1 + aura.boost) }),
+      ...level, range: level.range * (1 + aura.reach), cooldown: level.cooldown / (1 + aura.haste), ...(level.damage && { damage: level.damage * (1 + aura.boost) }), ...(level.countMax && { countMax: level.countMax * (1 + aura.boost) }),
     });
-    const better = new Set([aura.boost && "Dégâts", aura.boost && "Dégâts/s", aura.haste && "Cadence", aura.reach && "Portée"]);
+    const better = new Set([aura.boost && "Dégâts", aura.boost && "Dégâts/s", aura.boost && "Éclat max", aura.haste && "Cadence", aura.reach && "Portée"]);
     const now = statsOf(helped(levelOf(this.content, tower)), attack);
     const nextLevel = choosing ? undefined : levelsOf(def, tower.path)[tower.level + 1];
     const next = new Map(nextLevel ? statsOf(helped(nextLevel), attack) : []);

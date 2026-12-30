@@ -103,13 +103,13 @@ describe("bannières", () => {
   const rarities = (banner: TowerDef[]) => banner.map((t) => t.rarity);
   const COMPOSITION = ["taille", "taille", "taille", "taille", "poli", "poli", "poli", "grave", "grave", "runique"];
   /** Chaque personnage du gacha revient en 9 heures au plus, et le Gravé de l'heure change toujours. */
-  const staysFair = (catalog: Catalog) => {
+  const staysFair = (catalog: Catalog, limit = 9) => {
     const banners = hours.map((hour) => bannerAt(catalog, hour));
     for (let i = 1; i < banners.length; i++) expect(starOf(banners[i]!)).not.toBe(starOf(banners[i - 1]!));
     for (const unit of gachaPool(catalog)) {
       const seen = hours.filter((_, i) => banners[i]!.includes(unit));
       expect(seen.length, unit.id).toBeGreaterThan(0);
-      for (let i = 1; i < seen.length; i++) expect(seen[i]! - seen[i - 1]!, unit.id).toBeLessThanOrEqual(9);
+      for (let i = 1; i < seen.length; i++) expect(seen[i]! - seen[i - 1]!, unit.id).toBeLessThanOrEqual(limit);
     }
   };
   it("est la même pour tous à la même heure, avec 10 cartes sans doublon", () => {
@@ -140,7 +140,8 @@ describe("bannières", () => {
       expect(banner.filter((t) => t.rarity === rarity && t.power).map((t) => t.id)).toEqual([id]);
       expect(starOf(banner).power).toBeUndefined();
     }
-    staysFair(catalog);
+    // Un gardien qui prend une place fait attendre un peu plus les autres.
+    staysFair(catalog, 11);
   });
   it("montre tous les personnages d'une rareté trop petite, sans doublon", () => {
     const few = ["mousso", "coucou", "boulon", "minuit", "aiguilleur"];

@@ -32,7 +32,7 @@ const TABS: [Tab, string][] = [["histoire", "Histoire"], ["tours", "Tours"], ["i
 /** Menus de tri et de filtre : nom lu à l'écran, puis les choix. Le premier ne filtre rien. */
 const FILTERS: Record<keyof CollectionView, [string, [string, string][]]> = {
   sort: ["Rareté", [["", "D'origine"], ["croissant", "Brut d'abord"], ["decroissant", "Rare d'abord"]]],
-  source: ["Obtention", [["", "Toutes"], ["depart", "Départ"], ["histoire", "Histoire"], ["gacha", "Gacha"], ["epreuve", "Épreuve"]]],
+  source: ["Obtention", [["", "Toutes"], ["depart", "Départ"], ["histoire", "Histoire"], ["gacha", "Gacha"], ["epreuve", "Épreuve"], ["evenement", "Événement"]]],
   evolution: ["Évolution", [["", "Toutes"], ["evoluee", "Évoluée"], ["prete", "Peut évoluer"], ["pas-encore", "Pas encore"]]],
 };
 

@@ -33,6 +33,10 @@ const MAX_GNATS = 420;
 const MAX_SHOTS = 128;
 const MAX_BEAMS = 40;
 const BEAM_LIFE = 0.28;
+/** Chiffres d'un décompte, en 3 cubes sur 5, de haut en bas. Un fond sombre passe derrière. */
+const DIGITS = ["", "010110010010111", "111001111100111", "111001111001111"].map((rows) => [...rows].flatMap((on, i) => (on === "1" ? [[(i % 3) - 1, 2 - Math.floor(i / 3)] as const] : [])));
+const DIGIT_COLORS = ["", "#ff6a55", "#ffb13d", "#ffe27a"];
+const MAX_DIGITS = 480;
 const COLORS: Record<string, string[]> = {
   "theiere-2": ["#8f3560", "#efbf46", "#fff3d2"],
   parapluie: ["#4f78c4", "#f0c850"],
@@ -91,6 +95,7 @@ const SHOTS: Record<string, string[]> = {
   encyclopedie: ["#a8483f", "#fff3d2", "#e6bf52"], marquepage: ["#59b3bf", "#ffd24d"], "mini-oreille": ["#b48fd0", "#ffd24d"], lierre: ["#7fc45a", "#3f7f46", "#ff9db0"], voilette: ["#ffd6f0", "#7ffbe6"],
   valise: ["#b5703a", "#f5f2ea"], reveil: ["#efbf46", "#e24d4b"], "mini-pied": ["#b48fd0", "#c9b8a8"], rouille: ["#8fd268", "#b8683a"], aiguilleur: ["#7ffbe6", "#ffd24d", "#e24d4b"], chef: ["#fff6df", "#c43c3a", "#ffd24d"],
   fourchette: ["#dfe5ec", "#ffd24d"], couvercle: ["#d06a3a", "#efbf46", "#ffffff"], moucherons: ["#33283a", "#ffd24d"], recolleuse: ["#fff6df", "#ffb3d1", "#6ff0e4"], "mini-gloutombre": ["#8b62ad", "#a63d5e", "#fff3d2"],
+  seconde: ["#2b3258", "#ffd24d", "#fff6df"], mirette: ["#ff7ac0", "#ffd24d", "#d8ff6a"],
   sporette: ["#c8e08a", "#e4f2b0", "#efb64a"], bernique: ["#e9e2cf", "#4f8f9c"], tam: ["#ffd24d", "#c43c5e", "#fff6df"], armoire: ["#a86c45", "#ffd24d", "#f5f2ea"],
   "mini-langue": ["#f59bb0", "#e0708a"], "mini-nez": ["#9be38a", "#d8f7cf"],
   "mini-machoire": ["#fff3d2", "#a63d5e"], "mini-oeil": ["#c98cff", "#ff6a55"], "mini-main": ["#ffd24d", "#8b62ad"],
@@ -162,6 +167,8 @@ export class View {
   private halos = new InstancedMesh(new RingGeometry(0.27, 0.38, 4, 1).rotateX(-Math.PI / 2), new MeshBasicMaterial({ side: DoubleSide }), MAX_HALOS);
   private clouds = new InstancedMesh(new CircleGeometry(1, 24).rotateX(-Math.PI / 2), new MeshBasicMaterial({ transparent: true, opacity: 0.3, depthWrite: false }), MAX_CLOUDS);
   private gnats = new InstancedMesh(new BoxGeometry(0.075, 0.075, 0.075), new MeshLambertMaterial({ emissive: "#2a2030" }), MAX_GNATS);
+  /** Les décomptes en cours, tous dessinés en un seul appel. */
+  private digits = new InstancedMesh(new BoxGeometry(1, 1, 0.01), new MeshBasicMaterial({ depthTest: false }), MAX_DIGITS);
   private links = Array.from({ length: 12 }, () => new Mesh(new RingGeometry(0.56, 0.66, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: "#7ed957", side: DoubleSide, depthTest: false })));
   private range = new Mesh(new RingGeometry(0.965, 1, 72), new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.9, side: DoubleSide, depthTest: false }));
   private marker = new Mesh(new RingGeometry(0.62, 0.74, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: "#ffd24d", side: DoubleSide, depthTest: false }));
@@ -188,7 +195,7 @@ export class View {
 
     this.scene.add(this.core);
 
-    for (const mesh of [this.bars, this.shots, this.beams, this.pips, this.arrows, this.halos, this.clouds, this.gnats]) {
+    for (const mesh of [this.bars, this.shots, this.beams, this.pips, this.arrows, this.halos, this.clouds, this.gnats, this.digits]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false;
       mesh.count = 0;
@@ -202,6 +209,8 @@ export class View {
     for (let i = 0; i < MAX_HALOS; i++) this.halos.setColorAt(i, new Color("#ffffff"));
     for (let i = 0; i < MAX_CLOUDS; i++) this.clouds.setColorAt(i, new Color("#ffffff"));
     for (let i = 0; i < MAX_GNATS; i++) this.gnats.setColorAt(i, new Color(["#33283a", "#4a5a3a", "#ffd24d"][i % 3]!));
+    for (let i = 0; i < MAX_DIGITS; i++) this.digits.setColorAt(i, new Color("#ffffff"));
+    this.digits.renderOrder = 6;
     this.bars.renderOrder = this.arrows.renderOrder = 5;
     for (const mesh of [this.range, this.marker, ...this.links]) {
       mesh.rotation.x = -Math.PI / 2;
@@ -484,6 +493,13 @@ export class View {
         const p = this.world(event.x, event.y, 0.15);
         this.effects.ring(p.x, p.y, p.z, event.radius, SHOTS[event.from]!.slice(1), 0.28);
         BLAST_STYLES[event.from]?.(this.brush, p, event.radius, SHOTS[event.from]!);
+      } else if (event.type === "decompte") {
+        const p = this.world(event.x, event.y, 0.9);
+        this.effects.burst(p.x, p.y, p.z, SHOTS.seconde!, 4, 1.2, 0.08);
+      } else if (event.type === "echeance") {
+        const p = this.world(event.x, event.y, 0.15);
+        this.effects.ring(p.x, p.y, p.z, event.radius, SHOTS.seconde!.slice(1), 0.28);
+        BLAST_STYLES.seconde!(this.brush, p, event.radius, SHOTS.seconde!);
       } else if (event.type === "pouvoir") {
         this.unleash(state, event.tower, event.kind);
       } else if (event.type === "trempee") {
@@ -513,6 +529,16 @@ export class View {
           const style = WAVE_STYLES[look];
           if (style) style(this.brush, p, radius, colors);
           else this.effects.ring(p.x, 0.05, p.z, radius, colors);
+        } else if (event.type === "attroupement") {
+          const look = this.keyOf(tower);
+          WAVE_STYLES[look === "mirette-2" ? look : "mirette"]!(this.brush, p, event.radius ?? rangeOf(this.content, state, tower), SHOTS.mirette!);
+          // Un ruban ramène chacun de sa place au groupe.
+          for (const { id, from } of event.moved) {
+            const foe = state.enemies.find((e) => e.id === id);
+            if (!foe || this.rays.length >= MAX_BEAMS) continue;
+            const at = enemyPosition(this.content, foe);
+            this.rays.push({ from: this.world(from.x, from.y, 0.1), to: this.world(at.x, at.y, 0.1), age: 0, color: look === "mirette-2" ? "#7ffbe6" : "#ff7ac0", width: 0.09 });
+          }
         } else if (event.type === "lien") {
           // De la tour au premier, puis de l'un à l'autre.
           let from = p.clone().setY(PAD_Y + 0.7);
@@ -704,6 +730,7 @@ export class View {
     const positions = new Map<number, Vector3>();
     let bar = 0;
     let halo = 0;
+    let digit = 0;
 
     for (const enemy of state.enemies) {
       const actor = this.enemies.get(enemy.id)!;
@@ -720,6 +747,7 @@ export class View {
       if (enemy.leap > 0) actor.group.position.y += Math.sin((enemy.leap / (LEAP_TIME * TICKS_PER_SECOND)) * Math.PI) * LEAP_HEIGHT;
       this.roots.get(enemy.id)?.group.position.copy(position).setY(ROAD_Y);
       bar = this.bar(enemy, position, bar);
+      if (enemy.count > 0) digit = this.digit(enemy, position, digit);
       const { special, sent, coreDamage } = this.content.enemies[enemy.type]!;
       if ((special || sent) && halo < MAX_HALOS) {
         const size = coreDamage > 1 ? 1.5 : 1;
@@ -732,6 +760,9 @@ export class View {
     this.drawGnats(previous, state, alpha);
     this.moveJuice(state, dt);
     this.moveShelves(state, dt);
+    this.digits.count = digit;
+    this.digits.instanceMatrix.needsUpdate = true;
+    this.digits.instanceColor!.needsUpdate = true;
     this.bars.count = bar;
     this.bars.instanceMatrix.needsUpdate = true;
     this.bars.instanceColor!.needsUpdate = true;
@@ -1035,6 +1066,28 @@ export class View {
     };
     put(width + 0.06, thick + 0.06, 0, "#1d2433");
     put(width * ratio, thick, (-width * (1 - ratio)) / 2, ratio > 0.5 ? "#7ee06a" : ratio > 0.25 ? "#ffd24d" : "#ff6a55");
+    return index;
+  }
+
+  /** Le chiffre d'un décompte, au-dessus de la barre de vie. Il gonfle à chaque seconde. */
+  private digit(enemy: Enemy, position: Vector3, index: number): number {
+    const value = Math.min(3, Math.ceil(enemy.count / TICKS_PER_SECOND));
+    const cells = DIGITS[value]!;
+    if (index + cells.length + 1 > MAX_DIGITS) return index;
+    const { boss, coreDamage } = this.content.enemies[enemy.type]!;
+    const pulse = 1 + 0.35 * Math.max(0, (enemy.count % TICKS_PER_SECOND) / TICKS_PER_SECOND - 0.7) / 0.3;
+    const size = (boss ? 0.13 : 0.085) * pulse;
+    const right = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+    const up = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+    const center = position.clone().setY(position.y + (boss ? 2.85 : coreDamage > 1 ? 1.65 : 1.4));
+    const put = (x: number, y: number, w: number, h: number, color: string) => {
+      const p = center.clone().addScaledVector(right, x * size).addScaledVector(up, y * size);
+      this.matrix.makeRotationFromQuaternion(this.camera.quaternion).scale(SCALE.set(w * size, h * size, 1)).setPosition(p);
+      this.digits.setMatrixAt(index, this.matrix);
+      this.digits.setColorAt(index++, TINT.set(color));
+    };
+    put(0, 0, 4.4, 6.4, "#1d2433");
+    for (const [x, y] of cells) put(x, y, 1.02, 1.02, DIGIT_COLORS[value]!);
     return index;
   }
 
