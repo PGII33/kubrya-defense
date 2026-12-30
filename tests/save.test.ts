@@ -4,7 +4,7 @@ import { decodeProfile, encodeProfile } from "../src/core/backup";
 import { chooseRelic, chooseTheme, createEndless, offerOf, relicOffer, slotSince } from "../src/core/endless";
 import { newProfile, type Profile } from "../src/core/profile";
 import { parseRun, serializeRun } from "../src/core/resume";
-import { isOver, step } from "../src/core/sim";
+import { isOver, levelCount, step } from "../src/core/sim";
 import type { Content, GameState } from "../src/core/types";
 import { decide, PLANS } from "./bot";
 
@@ -101,6 +101,18 @@ describe("reprise d'une partie infinie", () => {
     const again = parseRun(CATALOG, JSON.stringify(saved))!;
     expect(again.state.gauge).toBe(0);
     expect(again.state.towers[0]!.strikes).toBe(0);
+  });
+  it("une tour gardée à un niveau qui n'existe plus se reprend à son maximum", () => {
+    const { state } = playUntil((s) => s.wave === 7 && s.enemies.length > 3);
+    const at = (level: number) => {
+      const saved = JSON.parse(serializeRun(state)!);
+      saved.state.team.push({ id: "botte", evolved: false });
+      Object.assign(saved.state.towers[0], { type: "botte", path: 0, level });
+      return parseRun(CATALOG, JSON.stringify(saved));
+    };
+    expect(at(4)!.state.towers[0]!.level).toBe(levelCount(CATALOG.towers.botte!) - 1);
+    expect(at(1)!.state.towers[0]!.level).toBe(1);
+    expect([at(-1), at(1.5)]).toEqual([null, null]);
   });
   it("refuse une partie illisible ou incohérente", () => {
     const { state } = playUntil((s) => s.wave === 7 && s.enemies.length > 3);

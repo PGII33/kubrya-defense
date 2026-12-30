@@ -109,6 +109,8 @@ function rob(state: GameState, most: number): number {
 }
 
 export const levelsOf = (def: TowerDef, path: PathIndex): TowerLevel[] => [...def.base, ...def.paths[path]!.levels];
+/** Nombre de niveaux d'un personnage : il varie de l'un à l'autre, et ne dépend pas de la branche. */
+export const levelCount = (def: TowerDef): number => def.base.length + def.paths[0]!.levels.length;
 export const levelOf = (content: Content, tower: Tower): TowerLevel => levelsOf(defOf(content, tower), tower.path)[tower.level]!;
 export function attackOf(content: Content, tower: Tower): AttackKind {
   const def = defOf(content, tower);

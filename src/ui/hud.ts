@@ -1,4 +1,4 @@
-import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, canSend, earlyBonus, guardianOf, isDrowned, isGuardian, isOver, levelOf, levelsOf, linkedTo, modelsOf, nextIsFree, powerCost, priceOf, sellValue, defOf, isPedestal, manages, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
+import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, canSend, earlyBonus, guardianOf, isDrowned, isGuardian, isOver, levelCount, levelOf, levelsOf, linkedTo, modelsOf, nextIsFree, powerCost, priceOf, sellValue, defOf, isPedestal, manages, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
 import { CATALOG } from "../content";
 import { floodOf, turnsAt, wayOf } from "../core/route";
 import { waveIncome } from "../core/rules";
@@ -368,7 +368,7 @@ export class Hud {
     const nextLevel = choosing ? undefined : levelsOf(def, tower.path)[tower.level + 1];
     const next = new Map(nextLevel ? statsOf(helped(nextLevel), attack) : []);
     const stats = now.slice(0, 5).map(([label, value]) => `<span>${label} <b${better.has(label) ? ' class="better"' : ""}>${value}${next.has(label) && next.get(label) !== value ? ` → ${next.get(label)}` : ""}</b></span>`).join("");
-    const pips = Array.from({ length: 5 }, (_, i) => `<i class="${i <= tower.level ? "on" : ""}"></i>`).join("");
+    const pips = Array.from({ length: levelCount(def) }, (_, i) => `<i class="${i <= tower.level ? "on" : ""}"></i>`).join("");
     const targets = !mine || !["tir", "copie", "essaim"].includes(attack) ? "" : `<div class="segment" role="group" aria-label="Cible">${TARGETS.map(([mode, label]) =>
       `<button data-do="target" data-id="${tower.id}" data-target="${mode}" aria-pressed="${tower.target === mode}">${label}</button>`).join("")}</div>`;
     const upgrade = (path: PathIndex, label: string, detail: string) =>
@@ -376,7 +376,7 @@ export class Hud {
     // Un gardien ne se pose qu'une fois : il ne se revend pas.
     const sell = def.power || !mine ? "" : `<button class="btn sell" data-do="sell" data-id="${tower.id}"><b>Revendre</b><small>+${sellValue(this.content, tower)}</small></button>`;
     const head = `<div class="row"><img class="face" src="${this.faces[branched && tower.path === 1 ? `${def.id}-2` : def.id]}" alt="" />
-        <div class="grow"><h2>${branched ? branch.name : def.short}<span class="levels" role="img" aria-label="Niveau ${tower.level + 1} sur 5">${pips}</span></h2><p class="stats">${stats}</p></div>
+        <div class="grow"><h2>${branched ? branch.name : def.short}<span class="levels" role="img" aria-label="Niveau ${tower.level + 1} sur ${levelCount(def)}">${pips}</span></h2><p class="stats">${stats}</p></div>
         ${sell}<button class="btn close" data-do="close" aria-label="Fermer">✕</button></div>${this.auraHtml(tower)}`;
     if (!mine) return `${head}<p class="whose" style="--seat:${SEAT_COLORS[tower.owner]}">La tour de ${escape(this.names[tower.owner] ?? "")}</p>`;
     if (choosing)

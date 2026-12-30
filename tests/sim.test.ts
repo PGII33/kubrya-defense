@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG, contentOf } from "../src/content";
-import { applyCommands, auraOn, canPlace, createGame, earlyBonus, enemyPosition, isDrowned, modelsOf, linkedTo, powerCost, powerOf, rangeOf, step, TICKS_PER_SECOND } from "../src/core/sim";
+import { applyCommands, auraOn, canPlace, createGame, earlyBonus, enemyPosition, isDrowned, levelCount, levelOf, modelsOf, linkedTo, powerCost, powerOf, rangeOf, step, TICKS_PER_SECOND, upgradeCost } from "../src/core/sim";
 import { nearestDistance } from "../src/core/path";
 import { floodOf, pathOf, routeOf, turnsAt, wayOf } from "../src/core/route";
 import { RARITIES, waveIncome } from "../src/core/rules";
@@ -50,6 +50,23 @@ describe("construction", () => {
     const { invested } = state.towers[0]!;
     state = applyCommands(CONTENT, state, [{ type: "revendre", id }]);
     expect(state.gravats).toBe(100_000 - invested + Math.floor(invested * 0.7));
+  });
+  it("chaque personnage s'améliore jusqu'à son propre maximum, sur chaque branche, et plus rien ne se paie ensuite", () => {
+    for (const def of Object.values(CATALOG.towers)) def.paths.forEach((branch, i) => {
+      const path = i as 0 | 1;
+      const tower = (state: GameState) => state.towers[0]!;
+      const slot = def.power ? CONTENT.map.pedestal : 4;
+      let state = applyCommands(CONTENT, { ...rich(!def.power) }, [poser(slot, def.id)]);
+      for (let n = 1; n < levelCount(def); n++) {
+        expect(upgradeCost(CONTENT, tower(state), path), `${branch.name} ${n}`).not.toBeNull();
+        state = applyCommands(CONTENT, state, [{ type: "ameliorer", id: tower(state).id, path }]);
+        expect(tower(state).level).toBe(n);
+      }
+      expect(tower(state).path).toBe(path);
+      expect(levelOf(CONTENT, tower(state)).cost).toBe(branch.levels.at(-1)!.cost);
+      expect(upgradeCost(CONTENT, tower(state), path)).toBeNull();
+      expect(applyCommands(CONTENT, state, [{ type: "ameliorer", id: tower(state).id, path }])).toEqual({ ...state, events: [] });
+    });
   });
   it("la seconde branche demande un personnage évolué, et le choix est définitif", () => {
     const upgrade = (state: GameState, path: 0 | 1) => applyCommands(CONTENT, state, [{ type: "ameliorer", id: state.towers[0]!.id, path }]);
@@ -227,7 +244,7 @@ describe("nouveautés 0.3", () => {
     };
     for (const def of Object.values(CATALOG.towers)) {
       if (def.attack === "aura" || def.attack === "aucune" || def.id === "chaussette" || def.attack === "invocation" || def.power) continue;
-      for (const level of [2, 4]) {
+      for (const level of [2, levelCount(def) - 1]) {
         expect(total(def.id, level, 1, 1), `${def.id} seul`).toBeGreaterThan(total(def.id, level, 0, 1) * 1.1);
         expect(total(def.id, level, 1, 6), `${def.id} groupe`).toBeGreaterThan(total(def.id, level, 0, 6) * 1.6);
       }

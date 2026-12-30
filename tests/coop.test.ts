@@ -5,7 +5,7 @@ import { coopContent, MAX_ZONES, wavesHeld } from "../src/core/endless";
 import { Follower } from "../src/core/follow";
 import { newProfile, settleCoop } from "../src/core/profile";
 import { nextRandom } from "../src/core/rng";
-import { asSeat, contentAs, sellValue } from "../src/core/sim";
+import { asSeat, contentAs, levelCount, sellValue } from "../src/core/sim";
 import type { Command } from "../src/core/types";
 import { decide, PLANS, playCoop, playEndless, rankSlots } from "./bot";
 
@@ -173,7 +173,7 @@ describe("coop", () => {
     const { game } = record(5, 1500);
     const copy = thaw(CATALOG, freeze(game.state))!;
     expect(freeze(run(copy, 600).state)).toBe(freeze(run(game, 600).state));
-    for (const bad of ["", "{}", "null", freeze({ ...game.state, run: { seed: 1, themes: ["nulle-part"], relics: [] } }), freeze({ ...game.state, towers: [{ ...game.state.towers[0]!, type: "pirate" }] })]) expect(thaw(CATALOG, bad)).toBeNull();
+    for (const bad of ["", "{}", "null", freeze({ ...game.state, run: { seed: 1, themes: ["nulle-part"], relics: [] } }), freeze({ ...game.state, towers: [{ ...game.state.towers[0]!, type: "pirate" }] }), freeze({ ...game.state, towers: [{ ...game.state.towers[0]!, level: levelCount(CATALOG.towers[game.state.towers[0]!.type]!) }] })]) expect(thaw(CATALOG, bad)).toBeNull();
   });
 
   it("commandes en retard ou en désordre d'arrivée : tout le monde finit d'accord", () => {
