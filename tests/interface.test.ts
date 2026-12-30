@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { contentOf, CATALOG } from "../src/content";
 import { applyCommands, createGame } from "../src/core/sim";
 import { previewRange, tapCard, tapSlot } from "../src/ui/placement";
+import { choosesBranch } from "../src/ui/tower";
 
 const CONTENT = contentOf("1-4");
 const team = ["pip", "mousso", "boulon", "papi-souche"].filter((id) => CATALOG.towers[id]).map((id) => ({ id, evolved: false }));
@@ -25,5 +26,25 @@ describe("portée avant la pose", () => {
     expect(tapSlot(CONTENT, state, 4, null, "mousso")).toEqual({ selected: null, armed: null });
     expect(tapSlot(CONTENT, state, 4, 3, "mousso")).toEqual({ selected: 3, armed: null });
     expect(tapSlot(CONTENT, state, 4, CONTENT.map.pedestal!, "mousso").armed).toBeNull();
+  });
+});
+
+describe("choix de branche en partie", () => {
+  const atLevel2 = (evolved: boolean) => {
+    const members = [{ id: "pip", evolved }];
+    let state = { ...createGame(CONTENT, members, 7), gravats: 100_000 };
+    state = applyCommands(CONTENT, state, [{ type: "poser", slot: 3, tower: "pip" }]);
+    return applyCommands(CONTENT, state, [{ type: "ameliorer", id: state.towers[0]!.id, path: 0 }]);
+  };
+  it("n'est proposé que pour un personnage évolué", () => {
+    const plain = atLevel2(false);
+    const evolved = atLevel2(true);
+    expect(choosesBranch(CONTENT.towers.pip!, plain, plain.towers[0]!)).toBe(false);
+    expect(choosesBranch(CONTENT.towers.pip!, evolved, evolved.towers[0]!)).toBe(true);
+  });
+  it("sans évolution, la tour monte sur sa branche d'origine", () => {
+    const state = atLevel2(false);
+    const next = applyCommands(CONTENT, state, [{ type: "ameliorer", id: state.towers[0]!.id, path: 0 }]);
+    expect(next.towers[0]).toMatchObject({ level: 2, path: 0 });
   });
 });

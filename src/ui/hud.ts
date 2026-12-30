@@ -1,10 +1,11 @@
-import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canBranch, canLaunch, canPlace, canUsePower, canSend, earlyBonus, guardianOf, isDrowned, isGuardian, isOver, levelOf, levelsOf, linkedTo, modelsOf, nextIsFree, powerCost, priceOf, sellValue, defOf, isPedestal, manages, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
+import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canLaunch, canPlace, canUsePower, canSend, earlyBonus, guardianOf, isDrowned, isGuardian, isOver, levelOf, levelsOf, linkedTo, modelsOf, nextIsFree, powerCost, priceOf, sellValue, defOf, isPedestal, manages, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
 import { CATALOG } from "../content";
 import { floodOf, turnsAt, wayOf } from "../core/route";
 import { waveIncome } from "../core/rules";
 import { AURA, powerText, SEAT_COLORS, statsOf } from "./labels";
 import { escape } from "./room";
 import { tapCard } from "./placement";
+import { choosesBranch } from "./tower";
 import type { Command, Content, GameState, PathIndex, TargetMode, Tower, TowerLevel } from "../core/types";
 
 export interface HudActions {
@@ -191,7 +192,7 @@ export class Hud {
       const upgraded = tower && this.key.startsWith(`tour ${tower.id} ${tower.level - 1} `);
       this.key = key;
       this.sellAt = -Infinity;
-      if (upgraded && tower.level + 1 === BRANCH_LEVEL && !isGuardian(defOf(this.content, tower))) this.choiceAt = performance.now();
+      if (upgraded && choosesBranch(defOf(this.content, tower), state, tower)) this.choiceAt = performance.now();
       this.panel.innerHTML = slot === null ? this.waveHtml() : tower ? this.towerHtml(tower) : this.slotHtml(slot);
     }
     this.refresh(slot, tower);
@@ -265,9 +266,8 @@ export class Hud {
       for (const upgrade of this.panel.querySelectorAll<HTMLElement>('[data-do="upgrade"]')) {
         const path = Number(upgrade.dataset.path) as PathIndex;
         const cost = upgradeCost(content, tower, path);
-        const known = tower.level + 1 !== BRANCH_LEVEL || canBranch(state, tower.type, path, tower.owner);
-        this.disable(upgrade, !known || cost === null || state.gravats < priceOf(state, cost) || isOver(state));
-        upgrade.dataset.why = known ? "Pas assez de Gravats" : "Fais évoluer ce personnage dans le menu Tours";
+        this.disable(upgrade, cost === null || state.gravats < priceOf(state, cost) || isOver(state));
+        upgrade.dataset.why = "Pas assez de Gravats";
       }
     }
   }
@@ -375,7 +375,7 @@ export class Hud {
     const def = defOf(this.content, tower);
     const mine = manages(this.state, tower);
     const branched = tower.level >= BRANCH_LEVEL;
-    const choosing = tower.level + 1 === BRANCH_LEVEL && !def.power;
+    const choosing = choosesBranch(def, this.state, tower);
     const branch = def.paths[tower.path]!;
     const attack = attackOf(this.content, tower);
     const aura = auraOn(this.content, this.state, tower);
@@ -400,8 +400,7 @@ export class Hud {
         ${sell}<button class="btn close" data-do="close" aria-label="Fermer">✕</button></div>${this.auraHtml(tower)}`;
     if (!mine) return `${head}<p class="whose" style="--seat:${SEAT_COLORS[tower.owner]}">La tour de ${escape(this.names[tower.owner] ?? "")}</p>`;
     if (choosing)
-      return `${head}<div class="actions choose">${def.paths.map((path, i) => upgrade(i as PathIndex, `${path.name} : ${this.price(path.levels[0]!.cost)}`,
-        canBranch(this.state, tower.type, i as PathIndex, tower.owner) ? path.summary : "Évolution requise")).join("")}</div>`;
+      return `${head}<div class="actions choose">${def.paths.map((path, i) => upgrade(i as PathIndex, `${path.name} : ${this.price(path.levels[0]!.cost)}`, path.summary)).join("")}</div>`;
     return `${head}${targets}<div class="actions">${nextLevel ? upgrade(tower.path, `Améliorer : ${this.price(nextLevel.cost)}`, "") : `<button class="btn" aria-disabled="true">Niveau maximum</button>`}</div>`;
   }
 }
