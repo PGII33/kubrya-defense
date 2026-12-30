@@ -30,7 +30,7 @@ export const ROLE: Record<Role, string> = { degats: "Dégâts", controle: "Contr
 export const FACTION: Record<Faction, string> = {
   sylvemousse: "Sylvemousse", rouagiers: "Rouagiers", abyssaires: "Abyssaires", orpheons: "Orphéons", bibelots: "Bibelots", gloutombre: "Morceaux", "sans-monde": "Sans-Monde",
 };
-const SOURCE: Record<Source, string> = { depart: "Départ", histoire: "Histoire", gacha: "Gacha", epreuve: "Épreuve" };
+const SOURCE: Record<Source, string> = { depart: "Départ", histoire: "Histoire", gacha: "Gacha", epreuve: "Épreuve", evenement: "Événement" };
 export const hint = (sources: Source[]): string => sources.map((s) => SOURCE[s]).join(", ");
 export const strongAgainst = (nature: Nature): string => `${NATURE[nature]}, fort contre ${NATURE[BEATS[nature]]}`;
 
@@ -80,6 +80,9 @@ export function statsOf(level: TowerLevel, attack: AttackKind): [string, string]
     ["Copie", level.copy && pc(level.copy)],
     ["Voisines copiées", level.copies && nb(level.copies)],
     [level.cloud || level.swarm ? "Dégâts/s" : attack === "copie" ? "Dégâts seule" : "Dégâts", level.damage && nb(level.damage)],
+    ["Décompte", level.countdown && `${pc(level.countShare!)}, ${nb(level.countdown)} s`],
+    ["Éclat max", level.countMax && nb(level.countMax)],
+    ["Regroupe", level.gather && nb(level.gather)],
     ["Essaims", level.swarm && nb(level.swarm)],
     ["Morsure", level.swarmTime && `${nb(level.swarmTime)} s`],
     ["Proies de plus", level.swarmHops && nb(level.swarmHops)],
@@ -100,6 +103,8 @@ export function statsOf(level: TowerLevel, attack: AttackKind): [string, string]
     ["Cadence", attack !== "aura" && attack !== "aucune" && `${nb(level.cooldown)} s`],
     ["Portée", level.range && nb(level.range)],
     ["Cibles", level.targets && nb(level.targets)],
+    ["Rayon de l'éclat", level.countRange && nb(level.countRange)],
+    ["Décompte transmis", level.countEcho && pc(level.countEcho)],
     ["Rebonds", level.bounces && nb(level.bounces)],
     ["Explosion", level.splash && nb(level.splash)],
     ["Ralentit", level.slow && `${pc(level.slow)}`],

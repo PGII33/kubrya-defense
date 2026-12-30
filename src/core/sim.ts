@@ -45,6 +45,8 @@ const TROUPE = ["theiere", "chaussette", "botte", "chandelle"];
 const BOSS_PUSH = 1;
 /** Un boss n'est jamais figé par un pouvoir : il ralentit de cette part, avant sa résistance. */
 const BOSS_SLOW = 0.9;
+/** Un ennemi à moins de cette distance du dernier, en cases, est déjà serré : l'attroupement le laisse avancer. */
+const HUDDLED = 0.4;
 /** Au carré. Une simple multiplication donne le même résultat dans tous les navigateurs, ce que « ** » ne promet pas. */
 const sq = (n: number): number => n * n;
 const ticks = (seconds: number) => Math.round(seconds * TICKS_PER_SECOND);
@@ -220,6 +222,7 @@ export function step(content: Content, previous: GameState, commands: Command[] 
   moveSwarms(content, state);
   moveProjectiles(content, state);
   moveAllies(content, state);
+  runCountdowns(content, state);
   changePhases(content, state);
   collectDefeated(content, state);
   if (state.phase === "vague" && !state.enemies.length && !state.spawnQueue.length) {
@@ -386,6 +389,7 @@ function addEnemy(content: Content, state: GameState, type: string, hpScale: num
     hp: def.coreDamage > 1 && hasRelic(state, "dentier") ? Math.round(hp * (1 - RELIC.dentier)) : hp,
     lane: def.boss ? 0 : (random(state) - 0.5) * 0.44,
     slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0, shieldTicks: 0, revived: false, route, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0, rust: 0, rustTicks: 0, rerouted: false, leap: 0, phase: 0, eaten: false,
+    count: 0, countTime: 0, stash: 0, countShare: 0, countMax: 0, countRange: 0, countEcho: 0,
     ...bossTimers(content, { type, phase: 0 }), ...(def.jab && { stunIn: ticks(def.jab.every) }),
   });
 }
@@ -452,7 +456,7 @@ function moveEnemies(content: Content, state: GameState) {
     else enemy.rust = 0;
     if (enemy.burnTicks > 0) {
       enemy.burnTicks--;
-      enemy.hp -= enemy.burn * DT * (1 + enemy.mark) * (enemy.shieldTicks > 0 ? SHIELD : 1);
+      wound(enemy, enemy.burn * DT * (1 + enemy.mark) * (enemy.shieldTicks > 0 ? SHIELD : 1));
     } else enemy.burn = 0;
     if (leaps(content, state, enemy, end)) continue;
     if (enemy.freezeTicks > 0) {
@@ -523,9 +527,9 @@ function mendBoss(content: Content, enemy: Enemy, share: number) {
   enemy.hp = Math.min(enemy.maxHp * (1 - enemy.phase / count), enemy.hp + enemy.maxHp * share);
 }
 const isOrdinary = (content: Content, enemy: Enemy): boolean => content.enemies[enemy.type]!.coreDamage === 1;
-/** Avale un ennemi : ses Gravats restent dus, mais rien n'en ressort. */
+/** Avale un ennemi : ses Gravats restent dus, mais rien n'en ressort, pas même un décompte. */
 function swallow(content: Content, state: GameState, enemy: Enemy, by: "tour" | "boss") {
-  Object.assign(enemy, { hp: 0, eaten: true });
+  Object.assign(enemy, { hp: 0, eaten: true, count: 0 });
   const { x, y } = enemyPosition(content, enemy);
   state.events.push({ type: "avale", x, y, by });
 }
@@ -685,17 +689,78 @@ function guardOn(content: Content, state: GameState, enemy: Enemy): number {
   return best;
 }
 
+/** Tout ce qu'une tour inflige passe ici, sauf l'éclat d'un décompte. Le décompte ne garde que des points de vie vraiment perdus. */
+function wound(enemy: Enemy, dealt: number) {
+  if (enemy.count > 0) enemy.stash = Math.min(enemy.countMax, enemy.stash + Math.min(dealt, Math.max(0, enemy.hp)) * enemy.countShare);
+  enemy.hp -= dealt;
+}
+
 function hurt(content: Content, state: GameState, enemy: Enemy, damage: number, nature: Nature) {
   const def = content.enemies[enemy.type]!;
   const raw = damage * natureMultiplier(nature, def.nature) * (1 + enemy.mark) * (enemy.freezeTicks > 0 && hasRelic(state, "glacon") ? 1 + RELIC.glacon : 1);
   const dealt = Math.max(raw * ARMOR_FLOOR, raw - def.armor * (1 - enemy.rust) * enemy.maxHp) * (enemy.shieldTicks > 0 ? SHIELD : 1) * (1 - guardOn(content, state, enemy));
-  enemy.hp -= dealt;
+  wound(enemy, dealt);
   // La liane transmet une part du coup. Une part transmise ne repart pas plus loin.
   if (enemy.bondTicks > 0)
     for (const mate of state.enemies)
-      if (mate !== enemy && mate.hp > 0 && mate.bondTicks > 0 && mate.bond === enemy.bond) mate.hp -= dealt * enemy.bondShare * (mate.shieldTicks > 0 ? SHIELD : 1);
+      if (mate !== enemy && mate.hp > 0 && mate.bondTicks > 0 && mate.bond === enemy.bond) wound(mate, dealt * enemy.bondShare * (mate.shieldTicks > 0 ? SHIELD : 1));
   const { x, y } = enemyPosition(content, enemy);
   state.events.push({ type: "touche", x, y, enemy: enemy.type, gain: 0 });
+}
+
+/** Pose un décompte. Un ennemi n'en porte qu'un : le premier compte jusqu'au bout. power : bonus de dégâts de la tour, qui relève le plafond. */
+function startCount(content: Content, state: GameState, enemy: Enemy, level: TowerLevel, power: number) {
+  if (!level.countdown || enemy.count > 0 || enemy.hp <= 0) return;
+  Object.assign(enemy, { count: ticks(level.countdown), countTime: ticks(level.countdown), stash: 0, countShare: level.countShare!, countMax: level.countMax! * power, countRange: level.countRange!, countEcho: level.countEcho ?? 0 });
+  const { x, y } = enemyPosition(content, enemy);
+  state.events.push({ type: "decompte", x, y });
+}
+/**
+ * À zéro, ou si l'ennemi tombe avant, les dégâts mis de côté éclatent sur lui et ses voisins, cuirasses comprises.
+ * Un éclat ne passe ni par une liane, ni dans un autre décompte. Il peut faire tomber un voisin qui comptait aussi : on repart alors du début.
+ */
+function runCountdowns(content: Content, state: GameState) {
+  const due = state.enemies.filter((e) => e.count > 0 && --e.count === 0);
+  for (const enemy of due) burst(content, state, enemy);
+  for (let next; (next = state.enemies.find((e) => e.count > 0 && e.hp <= 0)); ) {
+    next.count = 0;
+    burst(content, state, next);
+  }
+}
+function burst(content: Content, state: GameState, source: Enemy) {
+  const { stash, countRange: radius, countEcho: echo } = source;
+  source.stash = 0;
+  if (stash <= 0) return;
+  const center = enemyPosition(content, source);
+  const touched = state.enemies.filter((e) => e.hp > 0 && distance2(center, enemyPosition(content, e)) <= sq(radius));
+  for (const enemy of touched) enemy.hp -= stash * (enemy.shieldTicks > 0 ? SHIELD : 1);
+  state.events.push({ type: "echeance", x: center.x, y: center.y, radius });
+  // Une seule génération : le décompte transmis n'en transmet pas.
+  if (echo) for (const enemy of touched)
+    if (enemy !== source) startCount(content, state, enemy, { cost: 0, range: 0, cooldown: 0, countdown: (source.countTime / TICKS_PER_SECOND) * echo, countShare: source.countShare * echo, countMax: source.countMax * echo, countRange: radius }, 1);
+}
+
+/**
+ * Attroupement : sur chaque tracé, les plus avancés reculent vers le dernier du groupe, jamais plus loin que lui.
+ * Mêmes résistances que pour un recul. Renvoie ceux qui ont bougé.
+ */
+function gather(content: Content, state: GameState, crowd: Enemy[], { gather: most, freeze = 0 }: TowerLevel): { id: number; from: { x: number; y: number } }[] {
+  const free = (e: Enemy) => e.immuneTicks === 0 && e.hp > 0 && e.leap === 0 && content.enemies[e.type]!.slowResist < 1;
+  const last = ([0, 1] as const).map((route) => Math.min(...crowd.filter((e) => e.route === route).map((e) => e.dist)));
+  const moved = [];
+  for (const enemy of crowd) {
+    if (!free(enemy)) continue;
+    const weight = 1 - content.enemies[enemy.type]!.slowResist;
+    const gap = enemy.dist - last[enemy.route]!;
+    if (gap > HUDDLED) {
+      const { x, y } = enemyPosition(content, enemy);
+      moved.push({ id: enemy.id, from: { x, y } });
+      enemy.dist = Math.max(last[enemy.route]!, enemy.dist - most! * weight);
+    } else if (!freeze) continue;
+    if (freeze) enemy.freezeTicks = Math.max(enemy.freezeTicks, ticks(freeze * weight));
+    enemy.immuneTicks = enemy.freezeTicks + ticks(IMMUNITY);
+  }
+  return moved;
 }
 
 /** Effets durables d'un coup : ralentissement, brûlure, gel et recul. */
@@ -841,6 +906,12 @@ function runTowers(content: Content, state: GameState) {
     const inRange = state.enemies.filter((e) =>
       e.hp > 0 && distance2(from, positions.get(e.id)!) <= sq(level.range * (1 + reach)) && !(def.groundOnly && isAloft(content, e)));
     if (!inRange.length) continue;
+    if (attack === "attroupement") {
+      strike();
+      for (const enemy of inRange) hurt(content, state, enemy, damage, def.nature);
+      state.events.push({ type: "attroupement", tower: tower.id, moved: gather(content, state, inRange, level), ...radius });
+      continue;
+    }
     strike();
     if (own.loot) {
       earn(state, own.loot, tower.owner);
@@ -858,6 +929,12 @@ function runTowers(content: Content, state: GameState) {
     const score = (e: Enemy) =>
       tower.target === "premier" ? e.dist : tower.target === "solide" ? e.hp : -distance2(from, positions.get(e.id)!);
     inRange.sort((a, b) => score(b) - score(a) || a.id - b.id);
+    if (level.countdown) {
+      // D'abord ceux qui n'ont pas de décompte et n'en ont pas un en route.
+      const due = new Set(state.projectiles.filter((p) => p.level.countdown).map((p) => p.targetId));
+      const taken = (e: Enemy) => Number(e.count > 0 || due.has(e.id));
+      inRange.sort((a, b) => taken(a) - taken(b));
+    }
     if (attack === "nuage") {
       const { x, y } = positions.get(inRange[0]!.id)!;
       state.clouds.push({ id: state.nextId++, x, y, radius: level.cloud!, ticks: ticks(level.cloudTime!), damage, nature: def.nature, slow: level.slow ?? 0 });
@@ -928,6 +1005,8 @@ function land(content: Content, state: GameState, shot: Projectile, target: Enem
     hurt(content, state, enemy, shot.damage * (def.flying ? shot.level.skybane ?? 1 : 1), shot.nature);
     if (def.flying && shot.level.pin) enemy.pinTicks = Math.max(enemy.pinTicks, ticks(shot.level.pin));
     afflict(def, enemy, shot.level);
+    // Une copie, une aura ou un rebond changent les dégâts : le plafond suit.
+    startCount(content, state, enemy, shot.level, shot.damage / shot.level.damage!);
   }
   if (splash) state.events.push({ type: "explosion", x: center.x, y: center.y, radius: splash, from: shot.from });
 }
@@ -970,7 +1049,7 @@ function moveClouds(content: Content, state: GameState) {
     const at = enemyPosition(content, enemy);
     for (const cloud of state.clouds) {
       if (distance2(at, cloud) > sq(cloud.radius)) continue;
-      enemy.hp -= cloud.damage * DT * natureMultiplier(cloud.nature, def.nature) * (1 + enemy.mark) * (enemy.shieldTicks > 0 ? SHIELD : 1);
+      wound(enemy, cloud.damage * DT * natureMultiplier(cloud.nature, def.nature) * (1 + enemy.mark) * (enemy.shieldTicks > 0 ? SHIELD : 1));
       if (cloud.slow) afflict(def, enemy, { cost: 0, range: 0, cooldown: 0, slow: cloud.slow, slowTime: 0.3 });
     }
   }
@@ -996,7 +1075,7 @@ function moveSwarms(content: Content, state: GameState) {
     } else [swarm.x, swarm.y] = [to.x, to.y];
     // Il ne mord qu'une fois arrivé. Trop petit pour les cuirasses : il passe au travers.
     if (gap > 0.35) return true;
-    prey.hp -= swarm.damage * DT * natureMultiplier(swarm.nature, content.enemies[prey.type]!.nature) * (1 + prey.mark) * (prey.shieldTicks > 0 ? SHIELD : 1);
+    wound(prey, swarm.damage * DT * natureMultiplier(swarm.nature, content.enemies[prey.type]!.nature) * (1 + prey.mark) * (prey.shieldTicks > 0 ? SHIELD : 1));
     return --swarm.ticks > 0 || prey.hp <= 0;
   });
 }

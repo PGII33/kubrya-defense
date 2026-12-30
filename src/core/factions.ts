@@ -38,6 +38,7 @@ export function withFactions(content: Content, team: TeamMember[]): Content {
     range: round(level.range * (1 + bonus.range)),
     cooldown: round(level.cooldown / (1 + bonus.speed), 1000),
     ...(level.damage && { damage: round(level.damage * (1 + bonus.damage), 10) }),
+    ...(level.countMax && { countMax: round(level.countMax * (1 + bonus.damage), 10) }),
     ...(level.burn && { burn: round(level.burn * (1 + bonus.damage), 10) }),
     ...(level.slowTime && { slowTime: round(level.slowTime * (1 + bonus.slowTime)) }),
   });

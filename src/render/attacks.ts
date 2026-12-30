@@ -43,6 +43,7 @@ export const SHOT_STYLES: Record<string, ShotStyle> = {
   fourchette: { size: [0.06, 0.06, 0.36], color: "#dfe5ec" }, "fourchette-2": { size: [0.08, 0.08, 0.5], color: "#ffd24d", trail: ["#fff3d2"], rate: 18 },
   couvercle: { size: [0.32, 0.08, 0.32], spin: true, lob: 0.25, trail: ["#efbf46"], rate: 10 }, "couvercle-2": { size: [0.44, 0.24, 0.44], lob: 1.3, color: "#c9d2dc", trail: ["#ffffff", "#ffd24d"], rate: 20 },
   recolleuse: { size: [0.18, 0.2, 0.18], spin: true, lob: 0.8, trail: ["#ffb3d1"], rate: 16 }, "recolleuse-2": { size: [0.26, 0.28, 0.26], spin: true, lob: 1, color: "#ffb3d1", trail: ["#ffd24d", "#6ff0e4"], rate: 26 },
+  seconde: { size: [0.07, 0.07, 0.42], color: "#2b3258", trail: ["#ffd24d"], rate: 16 }, "seconde-2": { size: [0.09, 0.09, 0.54], color: "#ffd24d", trail: ["#7ffbe6", "#5a62c4"], rate: 28 },
   scaphandre: { size: [0.34, 0.34, 0.2], spin: true, lob: 1.2, color: "#5f6b7c", trail: WATER, rate: 26 },
 };
 
@@ -68,6 +69,8 @@ const all = (...marks: Mark[]): Mark => (...args) => { for (const mark of marks)
 const again = (share: number): Mark => ({ effects }, p, radius, colors) => effects.ring(p.x, 0.25, p.z, radius * share, colors, 0.35);
 const swallow: Mark = ({ effects }, p, radius, colors) => effects.ring(p.x, 0.15, p.z, radius, colors, 0.4, true);
 
+const confetti = (colors: string[], count: number): Mark => ({ effects }, p) => effects.burst(p.x, 1.1, p.z, colors, count, 2.2, 0.1);
+
 /** Ondes. Sans entrée ici : un simple anneau. */
 export const WAVE_STYLES: Record<string, Mark> = {
   "theiere-2": all(ring, steam(["#ffffff", "#dff6fb"])),
@@ -88,6 +91,8 @@ export const WAVE_STYLES: Record<string, Mark> = {
   rouille: all(ring, steam(["#8fd268", "#b8683a"])), "rouille-2": all(ring, again(0.6), steam(["#e6ff5a", "#66786e"])),
   "mini-nez-2": all(ring, steam(["#9be38a", "#7ffbe6"])),
   "mini-gloutombre": all(swallow, ring, ({ effects }, p) => effects.burst(p.x, 0.4, p.z, ["#fff3d2", "#a63d5e", "#563873"], 12, 2.2, 0.12)),
+  // Le cercle se referme : tout le monde se serre.
+  mirette: all(swallow, confetti(["#ff7ac0", "#ffd24d", "#d8ff6a"], 10)), "mirette-2": all(swallow, again(0.5), confetti(["#ff7ac0", "#7ffbe6", "#ffd24d", "#ffffff"], 20)),
   souche: all(ring, sow("racine", 6, 0.75, 0.7, 0)), bourdon: all(ring, again(0.7), again(0.4)),
 };
 /** Explosions, en plus de l'anneau de la zone touchée. */
@@ -98,6 +103,8 @@ export const BLAST_STYLES: Record<string, Mark> = {
   "mini-main": ({ effects }, p) => effects.burst(p.x, 0.1, p.z, ["#de6a63", "#ffd24d"], 14, 2.6, 0.12),
   minuit: ({ prop }, p) => prop("horloge", p.clone().setY(-0.1), 0.9, 0, 0),
   couvercle: ({ effects }, p, radius) => { effects.ring(p.x, 0.3, p.z, radius * 0.7, ["#ffffff", "#ffd24d"], 0.4); effects.burst(p.x, 0.2, p.z, ["#c9d2dc", "#ffffff"], 12, 1.8, 0.1); },
+  // Une fusée de minuit.
+  seconde: ({ effects }, p, radius) => { effects.ring(p.x, 0.3, p.z, radius * 0.6, ["#ffffff", "#7ffbe6"], 0.35); effects.burst(p.x, 0.5, p.z, ["#ffd24d", "#ff7ac0", "#7ffbe6", "#ffffff"], 14, 2.6, 0.11); },
   recolleuse: ({ effects }, p, radius) => effects.cloud(p.x, 0.25, p.z, radius, ["#ffb3d1", "#ffd24d", "#6ff0e4"], 16, 0.8),
   encyclopedie: ({ effects }, p) => effects.burst(p.x, 0.15, p.z, ["#fff3d2", "#e0cfa2", "#2f4d78"], 16, 2, 0.12),
   grillepain: ({ effects }, p) => effects.burst(p.x, 0.2, p.z, ["#3a2a2c", ...FIRE], 18, 2.2, 0.12),

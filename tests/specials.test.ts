@@ -70,6 +70,17 @@ describe("dangers à prévoir", () => {
     expect(threat(waves, ["pip", "mousso", "boulon"], "ruee")!.answers).toEqual(["mousso"]);
     expect(threat(waves, ["boulon"], "cuirasse")!.answers).toEqual([]);
   });
+  it("Mirette ralentit une ruée et tient une foule, La Dernière Seconde frappe les groupes, volants compris", () => {
+    const pair = ["mirette", "seconde"];
+    expect(threat(waves, pair, "ruee")!.answers).toEqual(["mirette"]);
+    expect(threat(waves, pair, "volants")!.answers).toEqual(["seconde"]);
+    const all = CATALOG.levels.flatMap((l) => threatsOf(CATALOG, l.waves, team(...pair)));
+    for (const id of ["foule", "soigneurs"]) expect(all.find((t) => t.id === id)!.answers).toEqual(pair);
+    // Se serrer autour d'un meneur n'aide pas ; figer tout le monde, si.
+    expect(all.find((t) => t.id === "meneurs")!.answers).toEqual([]);
+    const evolved = CATALOG.levels.flatMap((l) => threatsOf(CATALOG, l.waves, [{ id: "mirette", evolved: true }]));
+    expect(evolved.find((t) => t.id === "meneurs")!.answers).toEqual(["mirette"]);
+  });
   it("tient compte de l'évolution", () => {
     const at = (evolved: boolean) => threatsOf(CATALOG, waves, [{ id: "pip", evolved }]).find((t) => t.id === "cuirasse")!.answers;
     expect(at(false)).toEqual([]);

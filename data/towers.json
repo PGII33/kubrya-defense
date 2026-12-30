@@ -840,6 +840,46 @@
     ]
   },
   {
+    "id": "seconde", "attack": "tir", "max": null, "groundOnly": false,
+    "tag": "Décompte", "summary": "Son coup lance un décompte de 3 s. Une part de tout ce que l'ennemi subit pendant ce temps éclate autour de lui à zéro, ou dès qu'il tombe.",
+    "base": [
+      { "cost": 105, "range": 2.4, "cooldown": 1.5, "damage": 22, "countdown": 3, "countShare": 0.4, "countMax": 60, "countRange": 1 },
+      { "cost": 90, "range": 2.5, "cooldown": 1.5, "damage": 38, "countdown": 3, "countShare": 0.4, "countMax": 105, "countRange": 1 }
+    ],
+    "paths": [
+      { "name": "Compte à rebours", "attack": "tir", "summary": "Elle met plus de dégâts de côté, et l'addition grossit.", "levels": [
+        { "cost": 145, "range": 2.65, "cooldown": 1.4, "damage": 68, "countdown": 3, "countShare": 0.5, "countMax": 190, "countRange": 1.1 },
+        { "cost": 230, "range": 2.8, "cooldown": 1.35, "damage": 110, "countdown": 3, "countShare": 0.55, "countMax": 310, "countRange": 1.15 },
+        { "cost": 355, "range": 3, "cooldown": 1.3, "damage": 170, "countdown": 3, "countShare": 0.6, "countMax": 480, "countRange": 1.2 }
+      ] },
+      { "name": "Minuit pile", "attack": "tir", "summary": "Chaque éclat lance un décompte plus court et plus faible chez les voisins touchés.", "levels": [
+        { "cost": 370, "range": 2.7, "cooldown": 1.35, "damage": 106, "countdown": 3, "countShare": 0.5, "countMax": 280, "countRange": 1.15, "countEcho": 0.5 },
+        { "cost": 585, "range": 2.85, "cooldown": 1.3, "damage": 184, "countdown": 3, "countShare": 0.55, "countMax": 480, "countRange": 1.2, "countEcho": 0.5 },
+        { "cost": 905, "range": 3.1, "cooldown": 1.2, "damage": 298, "countdown": 3, "countShare": 0.6, "countMax": 780, "countRange": 1.3, "countEcho": 0.5 }
+      ] }
+    ]
+  },
+  {
+    "id": "mirette", "attack": "attroupement", "max": 2, "groundOnly": true,
+    "tag": "Regroupe", "summary": "À chaque numéro, les ennemis au sol les plus avancés reculent vers le dernier de leur groupe. Elle blesse peu : prévois une attaque de zone.",
+    "base": [
+      { "cost": 80, "range": 2.1, "cooldown": 3.4, "damage": 15, "gather": 1.2 },
+      { "cost": 70, "range": 2.2, "cooldown": 3.3, "damage": 27, "gather": 1.4 }
+    ],
+    "paths": [
+      { "name": "Revue légère", "attack": "attroupement", "summary": "Une plus grande scène, et un public qui recule de plus loin.", "levels": [
+        { "cost": 115, "range": 2.5, "cooldown": 3.1, "damage": 47, "gather": 1.9 },
+        { "cost": 190, "range": 2.75, "cooldown": 2.9, "damage": 78, "gather": 2.4 },
+        { "cost": 295, "range": 3.05, "cooldown": 2.7, "damage": 124, "gather": 3 }
+      ] },
+      { "name": "Meneuse de revue", "attack": "attroupement", "summary": "Une fois le public serré, le final le fige sur place.", "levels": [
+        { "cost": 290, "range": 2.5, "cooldown": 3.1, "damage": 78, "gather": 2, "freeze": 0.9 },
+        { "cost": 475, "range": 2.75, "cooldown": 2.9, "damage": 134, "gather": 2.6, "freeze": 1.1 },
+        { "cost": 740, "range": 3.1, "cooldown": 2.7, "damage": 220, "gather": 3.2, "freeze": 1.3 }
+      ] }
+    ]
+  },
+  {
     "id": "souche", "attack": "onde", "max": 1, "groundOnly": true,
     "tag": "Fige la carte", "summary": "Ses racines frappent et ralentissent tout ce qui marche autour de lui.",
     "power": { "kind": "fige", "name": "Grand ronflement", "time": 4, "mark": 0.25 },

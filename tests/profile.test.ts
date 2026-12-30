@@ -114,7 +114,7 @@ describe("bannières", () => {
     for (const hour of hours) expect(starOf(bannerAt(CATALOG, hour))).not.toBe(starOf(bannerAt(CATALOG, hour + 1)));
     for (const { id } of gachaPool(CATALOG)) {
       const seen = hours.filter((hour) => ids(hour).includes(id));
-      for (let i = 1; i < seen.length; i++) expect(seen[i]! - seen[i - 1]!).toBeLessThanOrEqual(9);
+      for (let i = 1; i < seen.length; i++) expect(seen[i]! - seen[i - 1]!).toBeLessThanOrEqual(11);
     }
   });
   it("la place Runique alterne entre L'Aiguilleur et La Recolleuse, une heure sur deux", () => {

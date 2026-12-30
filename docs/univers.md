@@ -74,6 +74,11 @@ L'évolution débloque la seconde branche d'améliorations (voir `regles.md`). L
 | Boulon | Rouagiers | Poli | Robot jardinier : produit des Gravats | Canon tournesol : tire aussi |
 | Madame Minuit | Rouagiers | Gravé | Horlogère : fige un ennemi | Heure zéro : fige une zone |
 | Nilo | Abyssaires | Gravé | Gardien du phare : longue portée | Hôte des abysses : 4 lanternes |
+| La Dernière Seconde | Rouagiers | Gravé | Compte à rebours : met plus de dégâts de côté avant l'éclat | Minuit pile : l'éclat lance un décompte chez les voisins |
+| Mirette | Orphéons | Poli | Revue légère : rassemble plus large et de plus loin | Meneuse de revue : fige le public une fois serré |
+
+La Dernière Seconde est la seule que Gloutombre n'a pas avalée en croquant la fin de l'année. Elle se gagne pendant l'événement du Nouvel An.
+Mirette est une luciole de cabaret : partout où elle passe, on se bouscule au premier rang.
 
 Les **gardiens** ont une rareté comme les autres, mais pas d'évolution :
 

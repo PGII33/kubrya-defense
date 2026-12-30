@@ -35,6 +35,7 @@ const TOWER: Tower = { id: 0, owner: 0, type: "", slot: -1, level: 0, path: 0, c
 const ENEMY: Enemy = {
   id: 0, type: "", hp: 0, maxHp: 0, dist: 0, lane: 0, slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0,
   stunIn: 0, spitIn: 0, shieldIn: 0, shieldTicks: 0, tideIn: 0, revived: false, route: 0, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0, rust: 0, rustTicks: 0, rerouted: false, leapIn: 0, leap: 0, phase: 0, gulpIn: 0, eaten: false,
+  count: 0, countTime: 0, stash: 0, countShare: 0, countMax: 0, countRange: 0, countEcho: 0,
 };
 const ALLY: Ally = { id: 0, look: "orpheline", route: 0, dist: 0, hits: 0, damage: 0, nature: "vif", hit: [] };
 const TIDE: Tide = { id: 0, owner: 0, route: 0, look: "vague", loot: 0, dist: 0, foe: false, hit: [], damage: 0, nature: "vif", push: 0, stunTime: 0, reach: 0 };

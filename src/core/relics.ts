@@ -33,6 +33,7 @@ export function withRelics(content: Content, relics: RelicId[]): Content {
   if (relics.includes("loupe")) {
     const tune = (level: TowerLevel): TowerLevel => ({
       ...level, range: round(level.range * (1 + RELIC.loupe.range), 100), ...(level.damage && { damage: round(level.damage * (1 - RELIC.loupe.damage), 10) }),
+      ...(level.countMax && { countMax: round(level.countMax * (1 - RELIC.loupe.damage), 10) }),
     });
     towers = Object.fromEntries(Object.entries(towers).map(([id, def]) =>
       [id, { ...def, base: def.base.map(tune), paths: def.paths.map((path) => ({ ...path, levels: path.levels.map(tune) })) }]));

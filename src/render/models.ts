@@ -750,6 +750,40 @@ const TAM_2 = evolved(TAM, { "#2f8f86": "#4a2f83", "#1f6a66": "#33205a", "#c43c5
   // Des éclairs dans le dos.
   ...[-6, 6].flatMap((x): VoxelBox[] => [[x, x, 12, 14, -3, -3, "#ffd24d"], [x + Math.sign(x), x + Math.sign(x), 14, 17, -3, -3, "#ffd24d"], [x + 2 * Math.sign(x), x + 2 * Math.sign(x), 17, 19, -3, -3, "#fff3d2"]]),
 ]);
+/** Étincelle de feu d'artifice : un cœur blanc, une croix et quatre éclats. */
+const spark = (x: number, y: number, z: number, a: string, b: string): VoxelBox[] => [[x, x, y, y, z, z, "#ffffff"],
+  ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]): VoxelBox => [x + i!, x + i!, y + j!, y + j!, z, z, a]),
+  ...[[2, 2], [-2, 2], [2, -2], [-2, -2]].map(([i, j]): VoxelBox => [x + i!, x + i!, y + j!, y + j!, z, z, b])];
+// La Dernière Seconde : une goutte de temps dorée, une aiguille trop grande sur l'épaule et une mèche sur la tête.
+const SECONDE: VoxelBox[] = [
+  [-3, -2, 0, 1, 0, 2, "#6b4a32"], [2, 3, 0, 1, 0, 2, "#6b4a32"],
+  ...ball(0, 6, 0, 5, 4.6, 4.4, "#ffd24d"), ...ball(0, 10.4, 0, 3.4, 2.4, 3, "#ffe58a"), [-1, 1, 12, 13, -1, 1, "#ffe58a"], [0, 0, 14, 15, 0, 0, "#8a5a38"], [1, 1, 16, 16, 0, 0, "#8a5a38"],
+  [2, 2, 17, 17, 0, 0, "#ff7a3d"], [2, 2, 18, 18, 0, 0, "#fff6df"], [3, 3, 17, 17, 0, 0, "#ffd24d"], [1, 1, 18, 18, 1, 1, "#ff7a3d"],
+  [-3, -2, 6, 8, 4, 4, "#29213c"], [2, 3, 6, 8, 4, 4, "#29213c"], [-3, -3, 8, 8, 5, 5, "#ffffff"], [2, 2, 8, 8, 5, 5, "#ffffff"], [-1, 1, 4, 4, 5, 5, "#a63d5e"], [-4, -4, 5, 5, 3, 3, "#ff9b6d"], [4, 4, 5, 5, 3, 3, "#ff9b6d"],
+  // L'écharpe et la morsure de Gloutombre.
+  [-4, 4, 2, 2, -3, 4, "#c43c5e"], [-5, -4, 0, 3, 3, 4, "#c43c5e"],
+  [5, 6, 5, 6, 1, 4, "#f0b83a"], [6, 6, 1, 17, 5, 5, "#2b3258"], [5, 7, 12, 14, 5, 5, "#2b3258"], [6, 6, 18, 20, 5, 5, "#e24d6b"], [5, 7, 18, 18, 5, 5, "#e24d6b"], [5, 7, 0, 1, 4, 6, "#d9a441"],
+];
+const SECONDE_2 = evolved(SECONDE, { "#ffd24d": "#3a3f8f", "#ffe58a": "#5a62c4", "#f0b83a": "#2f3478", "#29213c": "#ffe27a", "#c43c5e": "#7ffbe6", "#2b3258": "#ffd24d", "#ff9b6d": "#8f7ae0" }, [
+  // Un cadran en auréole, douze heures, toutes à minuit.
+  ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i): VoxelBox => { const [x, y] = [[0, 10], [5, 9], [9, 5], [10, 0], [9, -5], [5, -9], [0, -10], [-5, -9], [-9, -5], [-10, 0], [-9, 5], [-5, 9]][i]!; return [x! - (i % 3 ? 0 : 1), x! + (i % 3 ? 0 : 1), 10 + y!, 10 + y! + (i % 3 ? 0 : 1), -5, -5, i % 3 ? "#efbf46" : "#ffffff"]; }),
+  [0, 0, 11, 19, -5, -5, "#7ffbe6"], ...spark(0, 22, 0, "#ffd24d", "#ff7ac0"), [-3, -3, 3, 3, 4, 4, "#ffffff"], [3, 3, 9, 9, 4, 4, "#ffffff"],
+]);
+// Mirette : une luciole de cabaret, sa traîne de lumière et deux éventails.
+const MIRETTE: VoxelBox[] = [
+  [-2, -2, 0, 3, 0, 0, "#3b2a4a"], [2, 2, 0, 3, 0, 0, "#3b2a4a"], [-2, -2, 0, 0, 1, 2, "#e24d6b"], [2, 2, 0, 0, 1, 2, "#e24d6b"],
+  ...ball(0, 5.5, -2.5, 3.6, 3.2, 4, "#d8ff6a"), ...ball(0, 5.5, -4, 2.6, 2.4, 3, "#f6ffc4"), [-3, 3, 4, 4, -4, 0, "#a8d63f"],
+  [-2, 2, 6, 9, -1, 2, "#6a3f8f"], [-3, 3, 5, 5, -1, 3, "#e24d6b"], [-1, 1, 9, 9, 2, 3, "#ffd24d"],
+  ...ball(0, 13, 0, 3.8, 3.4, 3.4, "#7a4fa8"), [-3, -2, 12, 14, 3, 4, "#fff6df"], [2, 3, 12, 14, 3, 4, "#fff6df"], [-2, -2, 12, 13, 5, 5, "#29213c"], [2, 2, 12, 13, 5, 5, "#29213c"], [-1, 1, 11, 11, 4, 4, "#e24d6b"], [-4, -4, 14, 15, 3, 3, "#29213c"], [4, 4, 14, 15, 3, 3, "#29213c"],
+  [-2, -2, 16, 18, 0, 0, "#3b2a4a"], [2, 2, 16, 18, 0, 0, "#3b2a4a"], ...ball(-3, 19.4, 0, 1.4, 1.4, 1.4, "#ffe27a"), ...ball(3, 19.4, 0, 1.4, 1.4, 1.4, "#ffe27a"),
+  ...[-1, 1].flatMap((s): VoxelBox[] => [[Math.min(s * 3, s * 5), Math.max(s * 3, s * 5), 8, 8, 1, 2, "#7a4fa8"], ...[0, 1, 2, 3, 4].map((i): VoxelBox => [s * (5 + i), s * (5 + i), 8 + (i >> 1), 14 - (i >> 1), 2, 2, i % 2 ? "#ffd24d" : "#ff7ac0"])]),
+  [-7, -3, 8, 14, -3, -3, "#d8f3ee"], [3, 7, 8, 14, -3, -3, "#d8f3ee"],
+];
+const MIRETTE_2 = evolved(MIRETTE, { "#d8ff6a": "#ff9b3d", "#f6ffc4": "#ffe58a", "#a8d63f": "#e2662f", "#6a3f8f": "#1f5a6a", "#7a4fa8": "#2b7d8a", "#d8f3ee": "#ffd9f0" }, [
+  // La grande roue de plumes de la meneuse de revue.
+  ...[[-10, 10], [-9, 15], [-6, 19], [-2, 22], [2, 22], [6, 19], [9, 15], [10, 10]].flatMap(([x, y], i): VoxelBox[] => [[x! - 1, x! + 1, y! - 3, y!, -5, -5, i % 2 ? "#ff7ac0" : "#ffd24d"], [x!, x!, y! + 1, y! + 1, -5, -5, "#ffffff"], [x!, x!, y! - 1, y! - 1, -4, -4, "#7ffbe6"]]), [-8, 8, 8, 14, -5, -5, "#c43c8a"], [-5, 5, 15, 18, -5, -5, "#c43c8a"],
+  [-2, 2, 16, 16, -1, 2, "#ffd24d"], [0, 0, 17, 18, 1, 1, "#7ffbe6"],
+]);
 const SIZES: [string, VoxelBox[], VoxelBox[], number][] = [
   ["pip", PIP, PIP_2, 0.055], ["mousso", MOUSSO, MOUSSO_2, 0.056], ["boulon", BOULON, BOULON_2, 0.052], ["theiere", THEIERE, THEIERE_2, 0.055],
   ["chaussette", CHAUSSETTE, CHAUSSETTE_2, 0.05], ["parapluie", PARAPLUIE, PARAPLUIE_2, 0.052], ["chandelle", CHANDELLE, CHANDELLE_2, 0.05],
@@ -758,7 +792,7 @@ const SIZES: [string, VoxelBox[], VoxelBox[], number][] = [
   ["sporette", SPORETTE, SPORETTE_2, 0.05], ["bernique", BERNIQUE, BERNIQUE_2, 0.054], ["tam", TAM, TAM_2, 0.05],
   ["encyclopedie", ENCYCLOPEDIE, ENCYCLOPEDIE_2, 0.05], ["marquepage", MARQUEPAGE, MARQUEPAGE_2, 0.048], ["mini-oreille", PETITE_OREILLE, PETITE_OREILLE_2, 0.054],
   ["valise", VALISE, VALISE_2, 0.05], ["reveil", REVEIL, REVEIL_2, 0.05], ["mini-pied", PETIT_PIED, PETIT_PIED_2, 0.054],
-  ["fourchette", FOURCHETTE, FOURCHETTE_2, 0.048], ["couvercle", COUVERCLE, COUVERCLE_2, 0.05], ["moucherons", MOUCHERONS, MOUCHERONS_2, 0.05], ["recolleuse", RECOLLEUSE, RECOLLEUSE_2, 0.05],
+  ["fourchette", FOURCHETTE, FOURCHETTE_2, 0.048], ["couvercle", COUVERCLE, COUVERCLE_2, 0.05], ["moucherons", MOUCHERONS, MOUCHERONS_2, 0.05], ["recolleuse", RECOLLEUSE, RECOLLEUSE_2, 0.05], ["seconde", SECONDE, SECONDE_2, 0.052], ["mirette", MIRETTE, MIRETTE_2, 0.05],
   ["rouille", ROUILLE, ROUILLE_2, 0.05], ["aiguilleur", AIGUILLEUR, AIGUILLEUR_2, 0.05],
   ["lierre", LIERRE, LIERRE_2, 0.05], ["voilette", VOILETTE, VOILETTE_2, 0.05],
   ["grillepain", GRILLEPAIN, GRILLEPAIN_2, 0.052], ["cocotte", COCOTTE, COCOTTE_2, 0.05], ["ourson", OURSON, OURSON_2, 0.05], ["boule", BOULE, BOULE_2, 0.052],
