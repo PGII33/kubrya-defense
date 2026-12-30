@@ -3,6 +3,8 @@ const behind = [...document.querySelectorAll<HTMLElement>("#app, #menu")];
 let onEscape: (() => void) | null = null;
 let opener: HTMLElement | null = null;
 
+/** Titre d'une fiche avec un × qui reste en haut pendant le défilement. Il appelle l'action « close ». */
+export const sheetHead = (title: string) => `<div class="sheet-head"><h1 id="screen-title">${title}</h1><button class="btn close" data-id="close" aria-label="Fermer">✕</button></div>`;
 /** Ouvre une fenêtre. Chaque bouton data-id appelle l'action du même nom ; Échap appelle « close » si elle existe. */
 export function openSheet(html: string, actions: Record<string, () => void>, wide = false) {
   if (box.hidden) opener = document.activeElement as HTMLElement | null;
@@ -14,7 +16,7 @@ export function openSheet(html: string, actions: Record<string, () => void>, wid
   box.hidden = false;
   box.scrollTop = scroll;
   for (const node of behind) node.inert = true;
-  box.querySelector<HTMLElement>(".btn")?.focus({ preventScroll: true });
+  (box.querySelector<HTMLElement>(".btn:not(.close)") ?? box.querySelector<HTMLElement>(".btn"))?.focus({ preventScroll: true });
 }
 export function closeSheet() {
   box.hidden = true;

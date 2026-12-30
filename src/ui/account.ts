@@ -11,7 +11,22 @@ const field = (id: string) => document.querySelector<HTMLInputElement>(`#${id}`)
 const say = (text: string) => { const box = document.querySelector("#account-status"); if (box) box.textContent = text; };
 const status = (text = "") => `<p class="note" id="account-status" role="status">${text}</p>`;
 const nameField = (value: string) => `<h2><label for="account-name">Pseudo</label></h2><input id="account-name" class="field" type="text" maxlength="${NAME_MAX}" value="${escape(value)}" autocomplete="username" autocapitalize="off" spellcheck="false" />`;
-const passField = (label: string, kind: "new" | "current") => `<h2><label for="account-pass">${label}</label></h2><input id="account-pass" class="field" type="password" maxlength="${PASSWORD_MAX}" autocomplete="${kind}-password" />`;
+const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg>';
+const passField = (label: string, kind: "new" | "current") => `<h2><label for="account-pass">${label}</label></h2><div class="pass"><input id="account-pass" class="field" type="password" maxlength="${PASSWORD_MAX}" autocomplete="${kind}-password" autocapitalize="off" autocorrect="off" spellcheck="false" /><button type="button" class="eye" data-id="eye" aria-label="Afficher le mot de passe" aria-pressed="false">${EYE}</button></div>`;
+/** Montre ou masque le mot de passe saisi. Le champ garde le focus et le curseur. */
+function toggleEye() {
+  const input = field("account-pass");
+  const eye = document.querySelector<HTMLButtonElement>(".pass .eye")!;
+  const show = input.type === "password";
+  const { selectionStart, selectionEnd } = input;
+  input.type = show ? "text" : "password";
+  eye.setAttribute("aria-pressed", String(show));
+  eye.setAttribute("aria-label", `${show ? "Masquer" : "Afficher"} le mot de passe`);
+  input.focus();
+  input.setSelectionRange(selectionStart, selectionEnd);
+}
+/** L'appui sur l'œil ne doit pas retirer le focus au champ, ni fermer le clavier du téléphone. */
+const keepFocus = () => document.querySelector(".pass .eye")!.addEventListener("pointerdown", (event) => event.preventDefault());
 
 export interface AccountActions {
   /** Crée le compte avec la progression de l'appareil. */
@@ -48,6 +63,7 @@ export function showAccount(profile: Profile, actions: AccountActions, text = ""
     ${info.secured ? `<button class="btn" data-id="logout">Se déconnecter<small>De cet appareil seulement</small></button>` : ""}
     <button class="btn go" data-id="close">Fermer</button>`, {
     close: closeSheet,
+    eye: toggleEye,
     rename: () => {
       const name = cleanName(field("account-name").value);
       if (!name) return say(WHY.pseudo);
@@ -64,6 +80,7 @@ export function showAccount(profile: Profile, actions: AccountActions, text = ""
       yes: () => void send(async () => { await actions.logout(); return null; }, closeSheet),
     }),
   });
+  keepFocus();
 }
 
 function showCreate(profile: Profile, actions: AccountActions) {
@@ -74,6 +91,7 @@ function showCreate(profile: Profile, actions: AccountActions) {
     <button class="btn go" data-id="create">Créer mon compte</button>
     <button class="btn" data-id="login">J'ai déjà un compte</button><button class="btn flat" data-id="close">Plus tard</button>`, {
     close: closeSheet,
+    eye: toggleEye,
     login: () => showLogin(profile, actions),
     create: () => {
       const name = cleanName(field("account-name").value);
@@ -83,6 +101,7 @@ function showCreate(profile: Profile, actions: AccountActions) {
       void send(() => actions.create(name, password || null), () => { actions.done(); showAccount(profile, actions, "Ton compte est prêt."); });
     },
   });
+  keepFocus();
 }
 
 function showLogin(profile: Profile, actions: AccountActions) {
@@ -92,6 +111,7 @@ function showLogin(profile: Profile, actions: AccountActions) {
     ${nameField(lost?.name ?? profile.player?.name ?? "")}${passField("Mot de passe", "current")}${status()}
     <button class="btn go" data-id="login">Se connecter</button><button class="btn flat" data-id="close">${lost ? "Plus tard" : "Retour"}</button>`, {
     close: () => (lost ? closeSheet() : showCreate(profile, actions)),
+    eye: toggleEye,
     login: () => {
       const name = cleanName(field("account-name").value);
       const password = field("account-pass").value;
@@ -99,4 +119,5 @@ function showLogin(profile: Profile, actions: AccountActions) {
       void send(() => actions.login(name, password), () => { closeSheet(); actions.done(); });
     },
   });
+  keepFocus();
 }
