@@ -37,6 +37,7 @@ import { ROOM_WHY, say } from "./ui/room";
 import { Lobby, showDoor, showDuelEnd, showWaiting } from "./ui/duel";
 import { Hud } from "./ui/hud";
 import { Menu } from "./ui/menu";
+import { fits, previewRange, tapSlot } from "./ui/placement";
 import { relicList, showChecking, showChoice, showDuelMenu, showEnd, showEndlessEnd, showEpilogue, showPause, showRelics, showSettings, showUnpaid, type Vote } from "./ui/screens";
 import { closeSheet, escapeSheet } from "./ui/sheet";
 
@@ -70,7 +71,9 @@ let profile = loadProfile();
 let match: Match | null = null;
 let selected: number | null = null;
 let hovered: number | null = null;
-let previewRange: number | null = null;
+/** Carte survolée à la souris, et carte choisie au doigt avant de la poser. */
+let hoveredCard: string | null = null;
+let armed: string | null = null;
 let paused = false;
 /** Le choix de thème s'ouvre seul une fois ; ensuite, un bouton le rouvre. */
 let offered = false;
@@ -92,7 +95,8 @@ const hud = new Hud(faces, {
   close: () => select(null),
   togglePause: () => pause(!paused),
   toggleSpeed: () => { if (match?.shared) table?.send({ t: "rythme", rate: (table.rate % RATES.length) + 1 }); else speed = (speed % MAX_SPEED) + 1; },
-  preview: (range) => { previewRange = range; },
+  preview: (card) => { hoveredCard = card; },
+  arm: (card) => { armed = card; },
   choose: () => { if (match?.shared) voting = true; else offer(); },
   mate: gift,
   resized: () => reframe(),
@@ -561,7 +565,7 @@ function openMenu(tab?: "histoire" | "tours" | "invocation") {
 
 function select(slot: number | null) {
   selected = slot;
-  previewRange = null;
+  armed = hoveredCard = null;
 }
 
 /** Inscrit une commande au journal de la partie. */
@@ -871,7 +875,9 @@ canvas.addEventListener("pointerup", (event) => {
   if (film?.rate === 0) return cut();
   if (moved > 16 || isOver(match.state)) return;
   const slot = view.pick(event.clientX, event.clientY);
-  select(slot === selected ? null : slot);
+  const tap = tapSlot(match.content, match.state, selected, slot, armed);
+  select(tap.selected);
+  armed = tap.armed;
 });
 canvas.addEventListener("pointercancel", () => { down = null; });
 canvas.addEventListener("pointermove", (event) => {
@@ -970,9 +976,11 @@ function frame(now: number) {
   const { state, previous, accumulator, content } = match;
   const shown = selected ?? hovered;
   const tower = shown === null ? undefined : state.towers.find((t) => t.slot === shown);
-  view.select(shown, tower ? rangeOf(content, state, tower) : selected === null ? 0 : previewRange ?? content.towers[state.team[0]!.id]!.base[0]!.range,
+  // Sans tour sur la dalle, la portée est celle de la carte survolée ou choisie, et d'elle seule.
+  const card = tower || shown === null ? null : [hoveredCard, armed].find((c) => c && fits(content, state, shown, c));
+  view.select(shown, tower ? rangeOf(content, state, tower) : card ? previewRange(content, state, shown!, card) : 0,
     tower ? linkedTo(content, state, tower).map((t) => t.slot) : []);
-  hud.update(state, selected, paused, match.shared ? table?.rate || 1 : speed);
+  hud.update(state, selected, paused, match.shared ? table?.rate || 1 : speed, armed);
   view.focus(film);
   view.render(previous, state, isOver(state) ? 1 : accumulator / TICK, paused ? 0 : dt * (film?.effects ?? 1), !paused);
   if (!paused && view.adapt(real)) reframe();

@@ -4,6 +4,7 @@ import { floodOf, turnsAt, wayOf } from "../core/route";
 import { waveIncome } from "../core/rules";
 import { AURA, powerText, SEAT_COLORS, statsOf } from "./labels";
 import { escape } from "./room";
+import { tapCard } from "./placement";
 import type { Command, Content, GameState, PathIndex, TargetMode, Tower, TowerLevel } from "../core/types";
 
 export interface HudActions {
@@ -11,7 +12,10 @@ export interface HudActions {
   close(): void;
   togglePause(): void;
   toggleSpeed(): void;
-  preview(range: number | null): void;
+  /** Carte survolée à la souris : la carte montre sa portée. */
+  preview(card: string | null): void;
+  /** Carte choisie au doigt, pas encore posée. */
+  arm(card: string | null): void;
   /** Mode infini : rouvre le choix du prochain thème. */
   choose(): void;
   /** Coop : un joueur de la bande du haut a été touché. */
@@ -45,6 +49,9 @@ export class Hud {
   /** Moment où « Revendre » a été touché une première fois. */
   private sellAt = -Infinity;
   private state!: GameState;
+  private armed: string | null = null;
+  /** Dernier pointeur posé sur le panneau. */
+  private pointer = "mouse";
 
   private content!: Content;
 
@@ -63,9 +70,10 @@ export class Hud {
     });
     this.panel.addEventListener("pointerover", (event) => {
       const card = (event.target as Element).closest<HTMLElement>("[data-tower]");
-      if (card && event.pointerType === "mouse") actions.preview(this.content.towers[card.dataset.tower!]!.base[0]!.range);
+      if (card && event.pointerType === "mouse") actions.preview(card.dataset.tower!);
     });
     this.panel.addEventListener("pointerleave", () => actions.preview(null));
+    this.panel.addEventListener("pointerdown", (event) => { this.pointer = event.pointerType; });
   }
 
   /** Nouvelle partie : autre carte, autres vagues. */
@@ -81,10 +89,17 @@ export class Hud {
     this.toastBox.classList.remove("on");
   }
 
-  private click(event: Event) {
+  private click(event: MouseEvent) {
     const button = (event.target as Element).closest<HTMLElement>("[data-do]");
     if (!button) return;
     const { do: action, tower, id, target } = button.dataset;
+    // Au clavier (detail 0) ou à la souris, la carte pose tout de suite.
+    if (action === "place" && tapCard(this.armed, tower!, event.detail > 0 && this.pointer !== "mouse") === "montre") {
+      this.actions.arm(tower!);
+      this.armed = tower!;
+      this.toast(button.getAttribute("aria-disabled") === "true" ? button.dataset.why! : "Touche encore la carte pour poser");
+      return;
+    }
     if (button.getAttribute("aria-disabled") === "true") {
       if (button.dataset.why) this.toast(button.dataset.why);
       return;
@@ -104,7 +119,10 @@ export class Hud {
     else if (action === "auto") {
       this.actions.send({ type: "auto", on: !this.state.auto });
       this.toast(this.state.auto ? "Vagues automatiques coupées" : "La vague suivante partira seule");
-    } else if (action === "place") this.actions.send({ type: "poser", slot: Number(button.dataset.slot), tower: tower! });
+    } else if (action === "place") {
+      this.actions.arm(null);
+      this.actions.send({ type: "poser", slot: Number(button.dataset.slot), tower: tower! });
+    }
     else if (action === "upgrade") this.actions.send({ type: "ameliorer", id: Number(id), path: Number(button.dataset.path ?? 0) as PathIndex });
     else if (action === "sell") this.actions.send({ type: "revendre", id: Number(id) });
     else if (action === "target") this.actions.send({ type: "cibler", id: Number(id), target: target as TargetMode });
@@ -143,8 +161,9 @@ export class Hud {
     setTimeout(() => core.classList.remove("hurt"), 350);
   }
 
-  update(state: GameState, slot: number | null, paused: boolean, speed: number) {
+  update(state: GameState, slot: number | null, paused: boolean, speed: number, armed: string | null) {
     this.state = state;
+    this.armed = armed;
     this.text("#core span", String(state.coreHp));
     this.text("#money span", String(state.gravats));
     this.text("#wave span", state.run || state.duel ? `Vague ${state.wave}` : `Vague ${state.wave}/${this.content.waves.length}`);
@@ -234,6 +253,7 @@ export class Hud {
     for (const card of this.panel.querySelectorAll<HTMLElement>("[data-tower]")) {
       const def = content.towers[card.dataset.tower!]!;
       this.disable(card, !canPlace(content, state, slot!, def.id));
+      card.setAttribute("aria-pressed", String(def.id === this.armed));
       const poor = state.gravats < priceOf(state, def.base[0]!.cost);
       card.dataset.why = isDrowned(content, state, slot!) ? "Dalle noyée : attends la fin de la vague" : poor ? "Pas assez de Gravats" : `${def.max} ${def.name} au maximum`;
     }
