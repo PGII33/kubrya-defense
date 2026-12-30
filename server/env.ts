@@ -8,6 +8,8 @@ export interface Env {
   SALON: DurableObjectNamespace<Salon>; TABLE: DurableObjectNamespace<Table>;
   /** FREIN : créations de compte, connexions et salons. DEBIT : le reste. */
   FREIN: RateLimit; DEBIT: RateLimit;
+  /** « 1 » ouvre les événements à toute date : environnement d'essai et serveur local seulement. Absente en production. */
+  EVENEMENTS_OUVERTS?: string;
 }
 /** Joueur qui a cette clé, ou null. */
 export async function whoIs(env: Env, key: string): Promise<{ id: string; name: string } | null> {

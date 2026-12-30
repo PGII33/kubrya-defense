@@ -14,6 +14,8 @@
     "essai": {
       "name": "kubrya-essai",
       "assets": { "directory": "dist-essai" },
+      // Accès de test aux événements, hors de leurs dates. Ne jamais mettre cette variable à la racine : la production resterait ouverte.
+      "vars": { "EVENEMENTS_OUVERTS": "1" },
       "durable_objects": { "bindings": [{ "name": "CLASSEMENT", "class_name": "Classement" }, { "name": "SALON", "class_name": "Salon" }, { "name": "TABLE", "class_name": "Table" }, { "name": "COMPTE", "class_name": "Compte" }] },
       "ratelimits": [{ "name": "FREIN", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }, { "name": "DEBIT", "namespace_id": "1004", "simple": { "limit": 90, "period": 60 } }]
     }

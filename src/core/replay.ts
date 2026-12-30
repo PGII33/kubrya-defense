@@ -11,7 +11,8 @@ import type { Catalog, Command, Content, GameState, TeamMember } from "./types";
 export interface Move { at: number; command: Command }
 /**
  * Tout ce qu'il faut pour rejouer une partie à l'identique. game : numéro du niveau, « infini » ou « defi ».
- * seed : graine de la partie, qui sert aussi à ne la payer qu'une fois. Le hasard d'un défi vient de son jour, 0 ailleurs.
+ * seed : graine de la partie, qui sert aussi à ne la payer qu'une fois.
+ * day : jour UTC d'un défi, dont vient son hasard, ou du début d'un niveau d'événement. 0 ailleurs.
  * end : dernier pas joué. version : celle du jeu, car les règles changent de l'une à l'autre.
  */
 export interface Attempt { version: string; game: string; seed: number; day: number; auto: boolean; team: TeamMember[]; moves: Move[]; end: number }
@@ -26,8 +27,8 @@ const MAX_TICKS = 6 * 60 * 60 * TICKS_PER_SECOND;
 
 /** Contenu d'un niveau, bonus de faction de l'équipe compris. */
 export function levelContent(catalog: Catalog, id: string, team: TeamMember[]): Content {
-  const { waves, map } = findLevel(catalog, id)!;
-  return withSpecials(catalog, withFactions({ towers: catalog.towers, enemies: catalog.enemies, waves, map }, team));
+  const { waves, map, mechanic } = findLevel(catalog, id)!;
+  return withSpecials(catalog, withFactions({ towers: catalog.towers, enemies: catalog.enemies, waves, map, ...(mechanic && { mechanic }) }, team));
 }
 
 export const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;

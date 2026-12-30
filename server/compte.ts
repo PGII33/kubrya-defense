@@ -3,8 +3,8 @@ import { version } from "../package.json";
 import { CATALOG } from "../src/content";
 import { mayPlay, payAttempt, scoreOf, type Paid, type Refusal } from "../src/core/account";
 import { bannerAt } from "../src/core/banner";
-import { DAY } from "../src/core/daily";
 import { ENDLESS } from "../src/core/endless";
+import { isTestAccess } from "../src/core/events";
 import { evolve, newProfile, owns, parseProfile, pull, settleCoop, settleDuel, withChoices, type EndlessReward, type Gain, type Profile } from "../src/core/profile";
 import { MAX_SPEED, replay, type Attempt, type Point } from "../src/core/replay";
 import { TICKS_PER_SECOND } from "../src/core/sim";
@@ -84,7 +84,9 @@ export class Compte extends DurableObject<Env> {
     // La première réponse s'est perdue en route : on redonne la même.
     const known = this.receipt<Receipt>(id);
     if (known) return { profile: this.view()!, receipt: known };
-    const refused = mayPlay(CATALOG, this.profile, attempt, Math.floor(Date.now() / DAY));
+    const now = Date.now();
+    const test = isTestAccess(this.env.EVENEMENTS_OUVERTS);
+    const refused = mayPlay(CATALOG, this.profile, attempt, now, test);
     if (refused) return refused;
     const saved = attempt.game === ENDLESS ? await this.ctx.storage.get<Run>("infini") : undefined;
     const run = saved?.seed === attempt.seed ? saved : null;
@@ -98,7 +100,7 @@ export class Compte extends DurableObject<Env> {
       return { profile: this.view()!, receipt: null };
     }
     const clock = this.clock + (point.state.tick / TICKS_PER_SECOND / MAX_SPEED) * 1000;
-    const result = payAttempt(CATALOG, this.profile, attempt, point);
+    const result = payAttempt(CATALOG, this.profile, attempt, point, now, test);
     if (!result || clock > Date.now() + SLACK) return "partie";
     const receipt: Receipt = { paid: result.paid, score: scoreOf(attempt, point) };
     this.clock = clock;

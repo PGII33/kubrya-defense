@@ -23,6 +23,9 @@ function harder(catalog: Catalog, level: LevelDef): LevelDef {
 }
 
 export function findLevel(catalog: Catalog, id: string): LevelDef | undefined {
+  // Un niveau d'événement n'a pas de version difficile.
+  const special = catalog.eventLevels.find((l) => l.id === id);
+  if (special) return special;
   const level = [...catalog.levels, ...catalog.trials].find((l) => l.id === baseId(id));
   return level && isHard(id) ? harder(catalog, level) : level;
 }

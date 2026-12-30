@@ -1,6 +1,7 @@
 import type { Daily } from "./daily";
 import { DUEL_PAY } from "./duel";
 import { BLOCK, wavesHeld } from "./endless";
+import type { Season } from "./events";
 import { baseId, findLevel, HARD, isHard } from "./levels";
 import { parsePlayer, type Player } from "./player";
 import { nextRandom } from "./rng";
@@ -45,6 +46,8 @@ export interface Profile {
   endless: number;
   /** Dernier défi du jour gagné, et le meilleur Noyau de ce jour-là. */
   daily: { day: number; coreHp: number } | null;
+  /** Événements gagnés, par édition (événement, tiret, année), avec le meilleur Noyau. La première victoire ne se paie qu'une fois. */
+  events: Record<string, number>;
   /** Leçons déjà suivies ou passées. */
   tutorial: Lesson[];
   /** Duels gagnés et perdus. */
@@ -68,7 +71,7 @@ export function newProfile(catalog: Catalog, seed: number): Profile {
   return {
     version: 1, rng: seed | 0, prismes: 0, colle: 0, pity: 0, runiquePity: 0,
     units: Object.fromEntries(starters.map((id) => [id, { copies: 1, evolved: false }])),
-    team: starters, guardian: null, cleared: {}, auto: false, endless: 0, daily: null, tutorial: [], duels: { won: 0, lost: 0 }, coop: 0, player: null,
+    team: starters, guardian: null, cleared: {}, auto: false, endless: 0, daily: null, events: {}, tutorial: [], duels: { won: 0, lost: 0 }, coop: 0, player: null,
   };
 }
 
@@ -115,27 +118,48 @@ function gain(catalog: Catalog, profile: Profile, id: string): Gain {
 export const defeatPrismes = (level: LevelDef, wave: number): number =>
   Math.floor((level.prismes * 0.6 * Math.max(0, wave - 1)) / level.waves.length);
 
+/** Butin d'une victoire : un tirage, et le gardien offert s'il manque. */
+function loot(catalog: Catalog, profile: Profile, level: LevelDef): Pick<Reward, "colle" | "drop" | "gift"> {
+  const roll = pickWeighted(level.drops, (d) => d.weight, random(profile)).id;
+  // Un boss vaincu rejoint l'équipe la première fois.
+  const picked = level.trophy && !(level.trophy in profile.units) ? level.trophy : roll;
+  const drop = picked === "colle" ? null : gain(catalog, profile, picked);
+  const gift = level.gift && !(level.gift in profile.units) ? level.gift : null;
+  if (gift) gain(catalog, profile, gift);
+  return { colle: drop ? 0 : DROP_COLLE, drop, gift };
+}
+/** Une partie perdue ou abandonnée. */
+function consolation(profile: Profile, level: LevelDef, state: GameState): { profile: Profile; reward: Reward } {
+  const prismes = state.phase === "defaite" ? defeatPrismes(level, state.wave) : 0;
+  profile.prismes += prismes;
+  return { profile, reward: { won: false, prismes, firstClear: false, colle: 0, drop: null, gift: null } };
+}
+
 /** Donne les récompenses d'une partie terminée. */
 export function settle(catalog: Catalog, previous: Profile, levelId: string, state: GameState): { profile: Profile; reward: Reward } {
   const profile = copy(previous);
   const level = findLevel(catalog, levelId)!;
-  if (state.phase !== "victoire") {
-    const prismes = state.phase === "defaite" ? defeatPrismes(level, state.wave) : 0;
-    profile.prismes += prismes;
-    return { profile, reward: { won: false, prismes, firstClear: false, colle: 0, drop: null, gift: null } };
-  }
+  if (state.phase !== "victoire") return consolation(profile, level, state);
   const firstClear = !(levelId in profile.cleared);
   profile.cleared[levelId] = Math.max(profile.cleared[levelId] ?? 0, state.coreHp);
   const prismes = level.prismes + (firstClear ? FIRST_CLEAR_PRISMES : 0);
-  let colle = firstClear ? 1 : 0;
-  const roll = pickWeighted(level.drops, (d) => d.weight, random(profile)).id;
-  // Un boss vaincu rejoint l'équipe la première fois.
-  const picked = level.trophy && !(level.trophy in profile.units) ? level.trophy : roll;
-  let drop: Gain | null = null;
-  if (picked === "colle") colle += DROP_COLLE;
-  else drop = gain(catalog, profile, picked);
-  const gift = level.gift && !(level.gift in profile.units) ? level.gift : null;
-  if (gift) gain(catalog, profile, gift);
+  const { drop, gift, colle: found } = loot(catalog, profile, level);
+  const colle = found + (firstClear ? 1 : 0);
+  profile.prismes += prismes;
+  profile.colle += colle;
+  return { profile, reward: { won: true, prismes, firstClear, colle, drop, gift } };
+}
+
+/** Niveau d'événement : payé comme un niveau, plus la récompense de l'événement à la première victoire de cette édition. */
+export function settleEvent(catalog: Catalog, previous: Profile, { id, event }: Season, levelId: string, state: GameState): { profile: Profile; reward: Reward } {
+  const profile = copy(previous);
+  const level = findLevel(catalog, levelId)!;
+  if (state.phase !== "victoire") return consolation(profile, level, state);
+  const firstClear = !Object.hasOwn(profile.events, id);
+  profile.events[id] = Math.max(profile.events[id] ?? 0, state.coreHp);
+  const { drop, gift, colle: found } = loot(catalog, profile, level);
+  const prismes = level.prismes + (firstClear ? event.recompense.prismes : 0);
+  const colle = found + (firstClear ? event.recompense.colle : 0);
   profile.prismes += prismes;
   profile.colle += colle;
   return { profile, reward: { won: true, prismes, firstClear, colle, drop, gift } };
@@ -278,6 +302,8 @@ export function parseProfile(catalog: Catalog, text: string | null): Profile | n
     const team = Array.isArray(raw.team) ? [...new Set(raw.team)].filter((id) => id in profile.units && !catalog.towers[id]!.power).slice(0, TEAM_SIZE) : [];
     if (team.length) profile.team = team;
     if (raw.daily && Number.isFinite(raw.daily.day)) profile.daily = { day: count(raw.daily.day), coreHp: count(raw.daily.coreHp) };
+    // Même un événement inconnu garde sa trace : l'oublier le paierait deux fois.
+    for (const [id, best] of Object.entries(Object(raw.events))) if (/^[a-z][a-z0-9-]{0,40}-\d{4}$/.test(id)) profile.events[id] = count(best);
     // Avant les gardiens, le niveau a pu être gagné sans recevoir le sien.
     for (const { id, gift } of catalog.levels) if (gift && id in profile.cleared && !(gift in profile.units)) gain(catalog, profile, gift);
     if (raw.guardian === null) profile.guardian = null;

@@ -9,6 +9,7 @@ import { DAILY, DAILY_AFTER, dailyOf, DAY } from "../core/daily";
 import { loadCoop } from "../coop";
 import { BLOCK, ENDLESS, ENDLESS_AFTER } from "../core/endless";
 import { factionsOf, FACTION_STEPS } from "../core/factions";
+import { isEventLevel, type Season } from "../core/events";
 import { baseId, findLevel, HARD, isHard, isTrial } from "../core/levels";
 import { levelsOf, powerCost } from "../core/sim";
 import { threatsOf } from "../core/threats";
@@ -17,6 +18,7 @@ import { bonusText, FACTION, hint, powerText, RARITY, ROLE, statsOf, strongAgain
 import { playEvolution, playSummon } from "./ceremony";
 import { showBackup } from "./backup";
 import { boardSlot, fillBoard } from "./board";
+import { seasonCards, seasonNote, seasonReward } from "./event";
 import { isOnline } from "../online";
 import { showAccount, type AccountActions } from "./account";
 import { escape } from "./room";
@@ -44,6 +46,8 @@ export interface MenuActions {
   change(profile: Profile): void;
   /** Recommence le tutoriel. */
   tutorial(): void;
+  /** Événements ouverts en ce moment, leurs portraits prêts. */
+  seasons(): Season[];
   /** Partie infinie à reprendre, s'il y en a une. */
   saved(): GameState | null;
   resume(): void;
@@ -78,6 +82,8 @@ export class Menu {
   private pending: { label: string; open: () => void } | null = null;
   /** Jour du défi affiché. */
   private day = today();
+  /** Événements affichés. */
+  private shown = "";
 
   constructor(private catalog: Catalog, private faces: Record<string, string>, private actions: MenuActions) {
     this.root.addEventListener("click", (event) => {
@@ -112,7 +118,7 @@ export class Menu {
     });
     setInterval(() => {
       if (this.root.hidden || this.busy) return;
-      if (this.tab === "histoire" && this.day !== today()) this.refresh();
+      if (this.tab === "histoire" && (this.day !== today() || this.shown !== this.openEvents())) this.refresh();
       if (this.tab !== "invocation") return;
       if (this.hour !== hourNow()) this.refresh();
       else this.root.querySelector(".timer b")!.textContent = timeLeft();
@@ -150,6 +156,7 @@ export class Menu {
     this.tab = tab;
     this.hour = hourNow();
     this.day = today();
+    this.shown = this.openEvents();
     const body = { histoire: () => this.story(), tours: () => this.units(), invocation: () => this.gacha() }[tab]();
     const ready = Object.keys(this.profile.units).some((id) => canEvolve(this.catalog, this.profile, id));
     this.root.innerHTML = `<header><h1>Kubrya Defense</h1><div class="purse"><span class="gem" aria-label="${this.profile.prismes} Prismes">${this.profile.prismes}</span><span class="glue" aria-label="${this.profile.colle} pots de Colle">${this.profile.colle}</span><button class="btn gear" data-go="settings" aria-label="Réglages">${GEAR}</button></div></header>
@@ -157,6 +164,7 @@ export class Menu {
       <main tabindex="-1">${this.actions.saving() ? "" : `<div class="alert" role="alert"><p><b>Ta progression ne s'enregistre pas.</b> Ton navigateur la bloque : navigation privée ou stockage plein. Copie ton code avant de fermer.</p><button class="btn" data-go="backup">Copier mon code</button></div>`}${body}</main>`;
     this.root.querySelector("main")!.scrollTop = same ? scroll : 0;
   }
+  private openEvents = () => this.actions.seasons().map((s) => s.id).join();
   private account() {
     showAccount(this.profile, { ...this.actions.account, done: () => this.refresh() });
   }
@@ -180,7 +188,7 @@ export class Menu {
 
   // Histoire
   private story(): string {
-    return `${this.accountCard()}<div class="themes">${this.dailyCard()}${this.endlessCard()}${this.coopCard()}${this.duelCard()}${this.catalog.themes.map((theme) => {
+    return `${this.accountCard()}<div class="themes">${seasonCards(this.catalog, this.faces, this.profile, this.actions.seasons())}${this.dailyCard()}${this.endlessCard()}${this.coopCard()}${this.duelCard()}${this.catalog.themes.map((theme) => {
       const levels = this.catalog.levels.filter((l) => l.theme === theme.id);
       const open = isUnlocked(this.catalog, this.profile, levels[0]!.id);
       return `<section class="theme" style="--sky:linear-gradient(${theme.sky.join(",")});--ground:${theme.card ?? theme.ground[0]};--soil:${theme.soil[0]}">
@@ -308,12 +316,15 @@ export class Menu {
       <img src="${this.faces[this.catalog.enemies[level.emblem]!.model]}" alt="" class="${open ? "" : "shadow"}" /></button></li>`;
   }
   private levelSheet(level: LevelDef) {
+    const season = this.actions.seasons().find((s) => s.event.niveaux.includes(level.id));
+    // L'événement a pu finir pendant que le joueur changeait d'équipe.
+    if (!season && isEventLevel(this.catalog, level.id)) return this.refresh();
     const base = baseId(level.id);
     const hard = isHard(level.id);
     const hardOpen = isUnlocked(this.catalog, this.profile, base + HARD);
     const foes = this.foes(level).map((id) => {
       const def = this.catalog.enemies[id]!;
-      return `<li><img src="${this.faces[def.model]}" alt="" /><div><b>${def.name}</b><span>${def.note}</span></div></li>`;
+      return `<li><img src="${this.faces[season?.event.reskins[id] ?? def.model]}" alt="" /><div><b>${def.name}</b><span>${def.note}</span></div></li>`;
     }).join("");
     const total = level.drops.reduce((sum, d) => sum + d.weight, 0);
     // Tant que le boss n'est pas capturé, il est le seul butin possible.
@@ -326,12 +337,12 @@ export class Menu {
     const guest = level.gift && !(level.gift in this.profile.units) ? this.catalog.towers[level.gift]! : null;
     const gift = guest ? `<div class="loot r-${guest.rarity}" style="margin-top:10px"><img src="${this.faces[guest.id]}" alt="" class="shadow" /><div><b>Un gardien</b><span>Il te rejoint à la première victoire.</span></div></div>` : "";
     openSheet(`<h1 id="screen-title">${level.name}</h1><p>${level.story}</p>
-      ${isTrial(level) ? `<p class="note">Une épreuve : bats le gardien, et il te rejoint.</p>` : `<div class="segment" role="group" aria-label="Difficulté"><button data-id="normal" aria-pressed="${!hard}">Normal</button><button data-id="hard" aria-pressed="${hard}" aria-disabled="${!hardOpen}">Indigeste</button></div>
+      ${season ? seasonNote(season) : isTrial(level) ? `<p class="note">Une épreuve : bats le gardien, et il te rejoint.</p>` : `<div class="segment" role="group" aria-label="Difficulté"><button data-id="normal" aria-pressed="${!hard}">Normal</button><button data-id="hard" aria-pressed="${hard}" aria-disabled="${!hardOpen}">Indigeste</button></div>
       <p class="note">${hard ? "Ennemis plus solides et élites en renfort. Plus de Gravats au départ, bien plus de Prismes et de Colle. Viens avec des personnages évolués." : hardOpen ? "Indigeste est débloqué : plus dur, mieux payé." : "Gagne ce niveau pour débloquer Indigeste."}</p>`}
       ${level.map.detour ? `<div class="power">${level.map.detour.look === "gare" ? "<h2>Tableau des départs</h2><p>Deux entrées. Avant chaque vague, le tableau annonce la voie 1, la voie 2, ou les deux à la fois. Les barrières ferment celle qui ne sert pas.</p>" : `<h2>Rayonnages coulissants</h2><p>Deux chemins. Ils changent toutes les ${level.map.detour.every} vagues, et tu le vois venir. Pose tes tours là où elles couvrent les deux.</p>`}</div>` : ""}
       ${level.map.flood ? `<div class="power"><h2>Le suc monte</h2><p>À certaines vagues, il noie des dalles jusqu'à la fin de la vague. Il affleure avant de monter, et le panneau l'annonce. Une tour noyée s'arrête, mais n'est jamais perdue.</p></div>` : ""}
       ${this.threats(level)}<h2>Ennemis</h2><ul class="foe-list">${foes}</ul>
-      <h2>Butin d'une victoire</h2><p class="note">${level.prismes} Prismes et un de ces butins.${level.id in this.profile.cleared ? "" : " Première victoire : 100 Prismes et 1 Colle de plus."}</p><ul class="drops">${drops}</ul>${gift}
+      <h2>Butin d'une victoire</h2><p class="note">${season ? seasonReward(season, level, this.profile) : `${level.prismes} Prismes et un de ces butins.${level.id in this.profile.cleared ? "" : " Première victoire : 100 Prismes et 1 Colle de plus."}`}</p><ul class="drops">${drops}</ul>${gift}
       <h2>Ton équipe</h2><div class="team-line">${membersOf(this.profile).map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
       <div class="two stick"><button class="btn" data-id="team">Changer d'équipe</button><button class="btn go" data-id="play">Jouer</button></div>
       <button class="btn flat" data-id="close">Fermer</button>`, {

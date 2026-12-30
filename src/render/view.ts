@@ -436,7 +436,8 @@ export class View {
       } else if ("enemy" in event) {
         const p = this.world(event.x, event.y, 0.2);
         const def = this.content.enemies[event.enemy]!;
-        const colors = COLORS[def.model]!;
+        // Un reskin sans couleurs à lui éclate dans celles de l'ennemi d'origine.
+        const colors = COLORS[def.model] ?? COLORS[CATALOG.enemies[def.id]!.model]!;
         if (def.flying) p.y += FLY_HEIGHT;
         if (event.type === "touche") this.effects.burst(p.x, p.y, p.z, colors, 2, 1, 0.06);
         else {
