@@ -25,7 +25,7 @@ export const CATALOG: Catalog = {
   dailyRules: dailyRules as DailyRule[],
   packs,
   trials: trials as unknown as LevelDef[],
-  events: events as SeasonDef[],
+  events: events as unknown as SeasonDef[],
   eventLevels: eventLevels as unknown as LevelDef[],
   themes: themes as ThemeDef[],
 };
