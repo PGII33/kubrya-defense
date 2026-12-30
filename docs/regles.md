@@ -3,7 +3,9 @@
 ## Partie
 - Une équipe de 5 personnages au plus. Solo, puis coop jusqu'à 4.
 - Un niveau dure de 6 à 15 vagues, soit 3 à 12 minutes. Le dernier niveau d'un thème finit par un boss.
-- Chaque ennemi vaincu donne des **Gravats**, qui servent à poser et améliorer les tours (5 niveaux).
+- Chaque ennemi vaincu donne des **Gravats**, qui servent à poser et améliorer les tours (de 4 à 6 niveaux selon le personnage, 5 le plus souvent).
+  Le nombre se lit dans `data/towers.json` et vaut pour les deux branches. Botte trouée et Fourchette tordue : 4. Coucou, Cocotte-minute et Barbe-Lierre : 6.
+  À budget total voisin, la puissance au maximum est voisine : un personnage à peu de niveaux progresse par grands bonds, un autre par petits pas ou en fin de course.
 - Gravats et améliorations disparaissent à la fin.
 - Un boss qui atteint le Noyau en croque 8 points de vie sur 20, puis repart du début.
 
@@ -31,6 +33,10 @@ Tous les ennemis de la vague changent, élites comprises, et rapportent 25 % de 
 - **Ruée** : 40 % plus rapides, 10 % moins solides.
 - **Savonneuse** : ni ralentis, ni figés, ni repoussés.
 - **Trempée** : insensibles aux brûlures, 15 % plus solides.
+
+- **Pétaradante**, réservée aux événements (`event`) : jamais tirée en mode infini, au défi du jour ni en duel. Un ennemi vaincu part en fusée et éclate 0,45 s plus tard (`src/core/fireworks.ts`).
+  Ses voisins à 1,2 case perdent 35 % de sa vie maximale à lui, à travers les cuirasses ; élites et boss, quatre fois moins. S'il en achève un autre, celui-ci part à son tour. Un ennemi avalé ne part pas.
+  Cinq fusées à la chaîne font un **bouquet** : 15 Gravats, puis 3 par fusée de plus, 45 au plus par chaîne. La vague ne finit qu'une fois la dernière fusée éclatée. Un éclat de fusée ne nourrit pas un décompte.
 
 En mode infini, une vague spéciale précède chaque boss à partir de la vague 9. Le défi du jour en a deux.
 
@@ -105,16 +111,40 @@ Sept événements reviennent chaque année (`data/evenements.json`, règles dans
 | Halloween | 25 octobre |
 | Noël | 25 décembre |
 
-- Un événement ne se montre que pendant sa fenêtre, et seulement s'il a un niveau. Aucun n'en a encore. Il est ouvert à tous, sans niveau à gagner avant.
+- Un événement ne se montre que pendant sa fenêtre, et seulement s'il a un niveau. Le Nouvel An est le premier à en avoir un. Il est ouvert à tous, sans niveau à gagner avant.
 - Ses niveaux restent hors de l'Histoire : ils n'ouvrent rien, n'ont pas d'Indigeste, et ne servent ni au défi du jour, ni au mode infini, ni aux duels.
 - Une victoire paie comme un niveau : ses Prismes et un butin. La première de l'année ajoute 150 Prismes et 1 Colle, une fois par événement. Une défaite paie comme ailleurs.
 - Avec un compte, l'heure du serveur décide. Une partie commencée avant la fin se paie encore 2 h après. Jouée hors ligne, elle doit donc arriver avant ce délai.
-- **Apparences** : un ennemi peut changer de modèle dans les niveaux de l'événement. Son nom, ses statistiques et son identifiant restent les mêmes.
+- **Apparences** : un ennemi peut changer de modèle dans les niveaux de l'événement. Ses statistiques et son identifiant restent les mêmes. Son nom aussi, sauf si `noms` en donne un autre à afficher.
 - Un événement passé garde son contenu pour l'année suivante. Seul son équilibrage peut changer.
 
 **Ajouter un événement** : le niveau va dans `data/niveaux-evenements.json`, au format de `data/levels.json`, avec un `id` à lui et un butin. Son `id` s'ajoute à `niveaux` dans `data/evenements.json`.
 `reskins` associe un ennemi à un modèle de `src/render/models.ts` : `{ "theiere": "theiere-fete" }`. Ses éclats prennent les couleurs de `COLORS` (`src/render/view.ts`), sinon celles de l'ennemi d'origine. Un boss n'en a pas.
-Un niveau peut porter `mechanic` : `{ "id": "…", … }`, transmis à la partie dans `Content.mechanic`. Aucune mécanique n'existe encore : il faut l'écrire dans `src/core/sim.ts`.
+Le décor du niveau (`theme`) va dans `data/themes-evenements.json`, hors du mode infini et du défi du jour, avec un air du même nom dans `src/score.ts`.
+`trophy` : butin assuré tant que le joueur ne l'a pas, n'importe quel personnage. Il doit aussi figurer dans `drops`, où il se tire ensuite.
+Un niveau peut porter `mechanic` : `{ "id": "…", … }`, transmis à la partie dans `Content.mechanic`. Une nouvelle mécanique s'écrit dans son propre fichier, comme `src/core/countdown.ts`, que `sim.ts` appelle.
+
+### Nouvel An : Le compte à rebours
+Sur le Cadran, une carte à part : douze dalles d'heure autour du Noyau, quatre dalles libres et le socle. Elle garde midi en haut, même sur un téléphone tenu droit (`upright`).
+- **Vagues à l'envers** : de 12 à 1, puis Minuit, avec le boss. Trois sont pétaradantes : 9, 5 et 2.
+- **L'aiguille** (`mechanic` « cadran », `src/core/countdown.ts`) montre l'heure de la vague et réveille cette dalle et ses deux voisines : +50 % de vitesse d'attaque. Comme toute vitesse, seul le meilleur bonus compte, et la production de Gravats ne change pas.
+  Entre deux vagues, elle montre déjà les dalles de la suivante. Lancer une vague en avance la fait tourner tout de suite.
+- **La Luette de Gloutombre** a avalé les douze coups. Chaque douzième de vie perdu en sonne un et avance l'aiguille d'une heure, à partir de minuit : tes dégâts choisissent donc les tours réveillées. Un gros coup sonne chaque cran, dans l'ordre.
+  Tous les trois coups, elle avale une tour réveillée, la plus chère, et l'assomme 3,5 s ; s'il n'y en a pas, la plus proche. Elle ne se capture pas.
+- **Bonnes résolutions** (`vows`, `src/core/vows.ts`), facultatives, à cocher avant de jouer : « Moins dépenser » (25 % de Gravats en moins au départ), « Me lever tôt » (3 s entre deux vagues), « Me mettre au sport » (ennemis 25 % plus rapides, boss compris).
+  Gagner avec les trois donne pour toujours la tenue « Pip de minuit ». Le choix voyage dans le journal de la partie (`Attempt.vows`) : le serveur rejoue avec, et accorde la tenue lui-même.
+- **Butin** : La Dernière Seconde, assurée à la première victoire, puis dans la table avec 18 chances sur 103.
+- Équilibre des robots, sur dix graines (victoires, puis Noyau restant) :
+
+| Équipe | Sans résolution | Avec les trois |
+|---|---|---|
+| Départ | 10, Noyau 9 à 14 | 6, Noyau 1 à 8 |
+| Complète, non évoluée | 10, Noyau 12 à 20 | 10, Noyau 3 à 6 |
+| Complète, évoluée | 10, Noyau 20 | 10, Noyau 7 à 20 |
+
+### Tenues
+Une tenue change l'apparence d'un personnage, rien d'autre. Décrites dans `data/tenues.json` (personnage, nom, modèle ; le modèle suivi de « -2 » pour la forme évoluée), possédées pour toujours (`Profile.outfits`), portées ou retirées dans sa fiche (`Profile.worn`).
+En coop et en duel, les tours gardent leur apparence normale sur la carte.
 
 **Accès de test** : `npm run dev`, `npm run serveur` et l'environnement d'essai ouvrent à toute date les événements qui ont un niveau (`VITE_EVENEMENTS_OUVERTS` pour le jeu, `EVENEMENTS_OUVERTS` pour le serveur). Jamais la production.
 
@@ -182,9 +212,63 @@ Loupiote et Maestro aident les tours dans leur cercle, jamais une autre tour de 
 - **Couvercle** : amortit de 40 % les coups reçus par ceux qui le suivent à moins de 1,8 case, 60 % pour une Cloche d'argent. Brûlures, nuages et essaims passent. Deux Couvercles ne se cumulent pas, ne protègent pas un boss, et rien s'ils sont figés.
 - **Essaim** (Moucherons) : il vole vers sa proie et la mord en continu, à travers les cuirasses. Si elle tombe, il passe à la plus proche (3 cases au plus), son temps repart et ses dégâts augmentent. Si elle tient jusqu'au bout, il se disperse.
 - **Copie** (La Recolleuse) : attaque comme la tour la plus chère de son cercle, avec sa portée, sa cadence et ses effets, à une part de ses dégâts. Le modèle peut être assommé ou noyé.
+  Le plafond d'un décompte suit cette part. Un attroupement copié garde sa distance entière ; seuls ses dégâts changent.
   Elle ne copie ni un soutien, ni un gardien, ni une autre Recolleuse, ni les Gravats volés ou produits. Sans modèle, elle jette de la Colle.
+- **Décompte** (La Dernière Seconde) : son coup marque un ennemi pour 3 s, affichées au-dessus de lui. Une part de ce qu'il perd pendant ce temps, de la main de n'importe quelle tour, est mise de côté en plus des dégâts normaux.
+  À zéro, ou dès qu'il tombe, ce montant éclate sur lui et ses voisins, volants et boss compris, à travers les cuirasses. La paupière d'un boss, elle, l'arrête presque.
+  Un seul décompte par ennemi ; elle vise d'abord ceux qui n'en ont pas. Le montant est plafonné par niveau ; un bonus de dégâts relève le plafond.
+  Un éclat ne nourrit pas un autre décompte et ne passe pas par une attache. S'il fait tomber un voisin qui comptait aussi, l'éclat de celui-ci part aussitôt. Un ennemi avalé emporte son décompte.
+  **Minuit pile** : chaque voisin touché prend à son tour un décompte réduit de moitié (1,5 s, part et plafond). Celui-là n'en transmet pas.
+- **Attroupement** (Mirette) : à chaque numéro, les ennemis au sol dans son cercle reculent vers le dernier du groupe, sans jamais le dépasser. Le dernier ne bouge pas, et personne n'avance.
+  Elle suit les règles du recul : une élite recule de 70 % de la distance, un boss de 40 %, les boules à neige et une vague savonneuse pas du tout, et chacun y résiste ensuite 2,5 s. À moins de 0,4 case du dernier, on est déjà serré.
+  Avec deux tracés, chacun a son groupe. **Meneuse de revue** : une fois serrés, tous sont figés un instant, le dernier compris.
 - **Phases** (Gloutombre) : trois, d'un tiers de sa vie chacune. Un coup trop fort s'arrête à la phase suivante. Il se protège 1,5 s en changeant, et ne se soigne jamais au-delà du morceau perdu.
 - **Avaler** : un ennemi avalé ne se relève pas et ne libère personne. Il rapporte ses Gravats.
+
+### Chiffres des dernières arrivées
+| La Dernière Seconde | Prix | Portée | Cadence | Dégâts | Mis de côté | Éclat max | Rayon |
+|---|---|---|---|---|---|---|---|
+| Niveau 1 | 105 | 2,4 | 1,5 s | 22 | 40 % | 60 | 1 |
+| Niveau 2 | 90 | 2,5 | 1,5 s | 38 | 40 % | 105 | 1 |
+| Compte à rebours 3 | 145 | 2,65 | 1,4 s | 68 | 50 % | 190 | 1,1 |
+| Compte à rebours 4 | 230 | 2,8 | 1,35 s | 110 | 55 % | 310 | 1,15 |
+| Compte à rebours 5 | 355 | 3 | 1,3 s | 170 | 60 % | 480 | 1,2 |
+| Minuit pile 3 | 370 | 2,7 | 1,35 s | 106 | 50 % | 280 | 1,15 |
+| Minuit pile 4 | 585 | 2,85 | 1,3 s | 184 | 55 % | 480 | 1,2 |
+| Minuit pile 5 | 905 | 3,1 | 1,2 s | 298 | 60 % | 780 | 1,3 |
+
+| Mirette | Prix | Portée | Cadence | Dégâts | Recul max | Fige |
+|---|---|---|---|---|---|---|
+| Niveau 1 | 80 | 2,1 | 3,4 s | 15 | 1,2 | non |
+| Niveau 2 | 70 | 2,2 | 3,3 s | 27 | 1,4 | non |
+| Revue légère 3 | 115 | 2,5 | 3,1 s | 47 | 1,9 | non |
+| Revue légère 4 | 190 | 2,75 | 2,9 s | 78 | 2,4 | non |
+| Revue légère 5 | 295 | 3,05 | 2,7 s | 124 | 3 | non |
+| Meneuse de revue 3 | 290 | 2,5 | 3,1 s | 78 | 2 | 0,9 s |
+| Meneuse de revue 4 | 475 | 2,75 | 2,9 s | 134 | 2,6 | 1,1 s |
+| Meneuse de revue 5 | 740 | 3,1 | 2,7 s | 220 | 3,2 | 1,3 s |
+
+Victoires des robots sur les 32 niveaux, en changeant un seul personnage de l'équipe. Pour La Dernière Seconde : Diva Cigale, Théière, Boulon et Petit Nez autour. Pour Mirette : Pip, Théière, Boulon et Diva Cigale.
+
+| À la place de La Dernière Seconde | Normal | Indigeste | Indigeste, évoluée |
+|---|---|---|---|
+| **La Dernière Seconde** | 32 | 23 | 29 |
+| Nilo | 32 | 17 | 22 |
+| Diva Cigale, encore | 32 | 17 | 23 |
+| Barbe-Lierre | 32 | 22 | 24 |
+| Moucherons | 32 | 28 | 28 |
+| Personne | 11 | 3 | 3 |
+
+| À la place de Mirette | Normal | Indigeste | Indigeste, évoluée |
+|---|---|---|---|
+| **Mirette** | 28 | 14 | 17 |
+| Mousso | 28 | 13 | 18 |
+| Tam Scarabée | 29 | 17 | 21 |
+| Madame Minuit | 23 | 8 | 13 |
+| Personne | 29 | 10 | 9 |
+
+Dans une équipe où Pip fait déjà l'essentiel, La Dernière Seconde n'apporte rien de plus : 16 et 20 victoires en Indigeste avec elle, 18 et 21 sans.
+Seule, La Dernière Seconde ne gagne que 7 niveaux sur 32 : elle a besoin des coups des autres.
 
 ## Bonus de faction
 Calculés sur l'équipe avant la partie (`src/core/factions.ts`). Un Sans-Monde compte dans toute faction déjà présente.
@@ -259,8 +343,9 @@ Une vague de l'Histoire rapporte 70 points au plus : à partir de Poli, il en fa
 ## Personnages
 - Rôle : dégâts, contrôle, soutien ou économie.
 - Nature : Vif bat Dense, Dense bat Creux, Creux bat Vif (+25 % de dégâts).
-- Un personnage manquant apparaît en ombre, avec un indice : Histoire, Gacha ou les deux. Ceux de la bannière se montrent en entier.
+- Un personnage manquant apparaît en ombre, avec un indice : Histoire, Gacha, Épreuve ou Événement. Ceux de la bannière se montrent en entier.
 - Pip, Mousso et Boulon sont donnés au départ.
+- **Événement** : La Dernière Seconde ne se gagne que dans le niveau du Nouvel An, jamais au gacha. Les équipes prêtées des duels peuvent la contenir.
 - Après un gel ou un recul, un ennemi y résiste 2,5 s. Un coup sur un Bocal est amorti, pas les brûlures.
 - Deux soigneurs ennemis ne se cumulent pas.
 - Grille-pain : insensible aux brûlures. Cocotte-minute : accélère sous la moitié de sa vie. Ourson : se relève une fois. Boule à neige : ni ralentie, ni figée, ni repoussée.

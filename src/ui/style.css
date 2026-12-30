@@ -547,12 +547,14 @@ button.keeper:hover { filter: brightness(1.1); }
 .btn.account { width: 100%; margin-bottom: 14px; }
 
 /* Compte à rebours, bonnes résolutions et tenues */
-#tolls { position: absolute; right: 6px; top: 52px; margin: 0; padding: 5px 10px 7px; border-radius: 6px; background: var(--panel); font: 15px/1.2 var(--title); text-align: right; }
+#tolls { position: absolute; left: 6px; top: 52px; margin: 0; padding: 5px 10px 7px; border-radius: 6px; background: var(--panel); font: 15px/1.2 var(--title); }
 #tolls[hidden] { display: none; }
 #tolls b { font-size: 21px; font-weight: 400; color: var(--gold); font-variant-numeric: tabular-nums; }
-#tolls span { display: grid; grid-template-columns: repeat(6, 11px); justify-content: end; gap: 3px; margin-top: 4px; }
+#tolls span { display: grid; grid-template-columns: repeat(6, 11px); gap: 3px; margin-top: 4px; }
 #tolls i { height: 8px; border-radius: 2px; background: var(--ink); }
 #tolls i.on { background: var(--gold); }
+@media (orientation: landscape) and (max-height: 500px) { #tolls { top: 4px; } #tolls span { display: none; } }
+@media (max-width: 400px) { #panel .warn { line-height: 1.25; } }
 .chip.clock { padding-left: 8px; }
 .vows { display: grid; gap: 6px; margin-bottom: 12px; }
 .vows button { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 6px; background: var(--raised); text-align: left; }

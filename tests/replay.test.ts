@@ -50,6 +50,18 @@ describe("partie rejouée", () => {
     expect(again.state).toEqual(whole.state);
     expect(scoreOf(attempt, again)!.value).toBe(wavesHeld(state));
   }, 120_000);
+  it("avec La Dernière Seconde et Mirette aussi, même reprise en plein décompte", () => {
+    const plan: Plan = { order: ["seconde", "mirette", "boulon", "seconde", "pip", "seconde"], towers: 9 };
+    const story = record("1-3", plan, 11);
+    expect(replay(CATALOG, sent(story.attempt)).state).toEqual(story.state);
+    // On quitte la partie infinie au moment où un ennemi compte.
+    let pauseAt = 3000;
+    while (!record(ENDLESS, plan, 77, { until: pauseAt }).state.enemies.some((e) => e.count > 0 && e.stash > 0)) pauseAt += 25;
+    const { attempt, state } = record(ENDLESS, plan, 77, { until: pauseAt + 3000, pauseAt });
+    expect(attempt.moves.some((m) => m.command.type === "reprise")).toBe(true);
+    const whole = replay(CATALOG, sent(attempt));
+    expect(whole.state).toEqual({ ...state, events: whole.state.events });
+  }, 120_000);
   it("ne compte pas le temps passé avant la première vague", () => {
     const { attempt } = daily(DAYS.find((day) => daily(day).state.phase === "victoire")!);
     const later = { ...attempt, moves: attempt.moves.map((m) => ({ ...m, at: m.at + 900 })), end: attempt.end + 900 };

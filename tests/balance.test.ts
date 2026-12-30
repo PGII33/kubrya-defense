@@ -15,7 +15,7 @@ it.each(EARLY)("niveau %s : gagnable avec l'équipe de départ", (id) => {
 it("chaque niveau d'événement est gagnable avec l'équipe de départ", () => {
   for (const { id } of CATALOG.eventLevels) expect(play(id, PLANS.depart).phase, id).toBe("victoire");
 }, 120_000);
-it("le compte à rebours : les trois résolutions se tiennent avec une équipe évoluée, pas avec celle de départ", () => {
+it("le compte à rebours : les trois résolutions se tiennent avec une équipe évoluée, pas à tous les coups avec celle de départ", () => {
   const vows = CATALOG.eventLevels.find((l) => l.id === "compte-a-rebours")!.vows!.list.map((v) => v.id);
   const wins = (plan: Parameters<typeof play>[1]) => [1, 2, 3].filter((seed) => play("compte-a-rebours", plan, seed, vows).phase === "victoire").length;
   expect(wins(evolved)).toBe(3);
@@ -53,6 +53,21 @@ it("chaque gardien aide, sans rendre l'Indigeste facile à lui seul", () => {
     const without = LEVELS.filter((id) => play(`${id}+`, PLANS.complete).phase === "victoire").length;
     expect(won, guardian).toBeGreaterThanOrEqual(without);
     expect(won, guardian).toBeLessThan(LEVELS.length);
+  }
+}, 300_000);
+it("La Dernière Seconde et Mirette aident une équipe ordinaire, sans suffire à elles seules ni rendre l'Indigeste facile", () => {
+  const plans = {
+    seconde: ["cigale", "seconde", "boulon", "theiere", "mini-nez", "boulon", "cigale", "seconde", "theiere", "mini-nez", "seconde"],
+    mirette: ["pip", "theiere", "boulon", "mirette", "theiere", "boulon", "cigale", "theiere", "mirette", "cigale", "theiere"],
+  };
+  const won = (order: string[], hard = "", path: 0 | 1 = 0) => LEVELS.filter((id) => play(id + hard, { order, towers: 11, path }).phase === "victoire").length;
+  for (const [id, order] of Object.entries(plans)) {
+    const without = order.filter((o) => o !== id);
+    expect(won(order), id).toBeGreaterThan(LEVELS.length * 0.8);
+    // Mieux que la même équipe sans elle, évoluée ou non.
+    for (const path of [0, 1] as const) expect(won(order, "+", path), id).toBeGreaterThan(won(without, "+", path));
+    expect(won(order, "+", 1), id).toBeLessThan(LEVELS.length);
+    expect(won([id]), id).toBeLessThan(LEVELS.length / 2);
   }
 }, 300_000);
 it("les thèmes 6 à 8 demandent une équipe plus riche que celle du départ", () => {

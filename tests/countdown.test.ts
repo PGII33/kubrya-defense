@@ -161,6 +161,36 @@ describe("la Luette", () => {
   });
 });
 
+describe("La Dernière Seconde sur le Cadran", () => {
+  it("décomptes, fusées et coups de cloche s'enchaînent sans tourner en rond", () => {
+    const content = still(CONTENT);
+    // Tous comptent déjà, et chaque éclat transmet son décompte.
+    const counting = { count: 45, countTime: 90, stash: 60, countShare: 0.6, countMax: 780, countRange: 1.3, countEcho: 0.5 };
+    let state: GameState = { ...during(4, content), nextId: 1000, enemies: [
+      ...Array.from({ length: 24 }, (_, i) => foe(content, "theiere~petarade", 2 + i * 0.4, { id: i + 1, hp: 80, maxHp: 100, ...counting, count: 20 + i * 3 })),
+      foe(content, "luette", 6, { id: 500, hp: 400, maxHp: 400, ...counting }),
+    ] };
+    const events: GameEvent[] = [];
+    for (let i = 0; i < 600; i++) { state = step(content, state); events.push(...state.events); }
+    const fallen = of(events, "vaincu").filter((e) => e.enemy !== "luette").length;
+    expect(fallen).toBeGreaterThan(10);
+    // Une fusée par ennemi vaincu, jamais deux.
+    expect(of(events, "fusee")).toHaveLength(fallen);
+    expect([state.rockets.length, state.chains.length, state.enemies.filter((e) => e.count > 0).length]).toEqual([0, 0, 0]);
+    const tolls = of(events, "coup").map((e) => e.toll);
+    expect(tolls.length).toBeGreaterThan(2);
+    expect(tolls).toEqual(tolls.map((_, i) => i + 1));
+  });
+  it("une partie entière avec elle, évoluée ou non, se rejoue à l'identique", () => {
+    for (const path of [0, 1] as const) {
+      const plan = { order: ["pip", "seconde", "boulon", "seconde", "theiere", "seconde", "pip"], towers: 11, path };
+      const { attempt, state } = record(ID, plan, 7, { vows: path ? VOWS : [] });
+      expect(state.phase).toBe("victoire");
+      expect(replay(CATALOG, parseAttempt(CATALOG, JSON.parse(JSON.stringify(attempt)))!).state).toEqual(state);
+    }
+  }, 60_000);
+});
+
 describe("bonnes résolutions", () => {
   it("chacune complique la partie, sans toucher au catalogue", () => {
     const before = JSON.stringify(CATALOG);
@@ -247,10 +277,14 @@ describe("butin et apparences", () => {
     }
     expect([...later].sort()).toEqual(["bocal", "colle"]);
   });
+  it("La Dernière Seconde est assurée à la première victoire", () => {
+    const { reward } = settleEvent(CATALOG, newProfile(CATALOG, 1), seasonOf(EVENT, 2030), ID, { ...during(13), phase: "victoire" });
+    expect(reward.drop).toEqual({ id: "seconde", isNew: true, refund: 0 });
+  });
   it("les reskins ne changent que le modèle et le nom", () => {
     const shown = dress(CONTENT, EVENT.reskins, EVENT.noms);
     expect(Object.keys(EVENT.noms!).sort()).toEqual(Object.keys(EVENT.reskins).sort());
     for (const [key, def] of Object.entries(CONTENT.enemies)) expect(shown.enemies[key]).toEqual({ ...def, model: EVENT.reskins[def.id] ?? def.model, name: EVENT.noms![def.id] ?? def.name });
-    expect(shown.enemies["theiere~petarade"]).toMatchObject({ id: "theiere", name: "Théière pétillante", model: "theiere-an" });
+    expect(shown.enemies["theiere~petarade"]).toMatchObject({ id: "theiere", name: "Théière pétillante", model: "an-theiere" });
   });
 });

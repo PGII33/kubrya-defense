@@ -1,4 +1,4 @@
-import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canLaunch, canPlace, canUsePower, canSend, earlyBonus, guardianOf, isDrowned, isGuardian, isOver, levelOf, levelsOf, linkedTo, modelsOf, nextIsFree, powerCost, priceOf, sellValue, defOf, isPedestal, manages, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
+import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canLaunch, canPlace, canUsePower, canSend, earlyBonus, guardianOf, isDrowned, isGuardian, isOver, levelCount, levelOf, levelsOf, linkedTo, modelsOf, nextIsFree, powerCost, priceOf, sellValue, defOf, isPedestal, manages, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
 import { CATALOG } from "../content";
 import { clockHaste, clockOf, litSlots, tollsOf, waveName, waveTitle } from "../core/countdown";
 import { floodOf, turnsAt, wayOf } from "../core/route";
@@ -355,8 +355,8 @@ export class Hud {
   private clock(slot: number): string {
     const { content, state } = this;
     if (!litSlots(content, state).includes(slot)) return "";
-    const pace = `+${Math.round(clockOf(content)!.haste * 100)} % de vitesse`;
-    return clockHaste(content, state, slot) ? `Réveillée : ${pace}` : `Réveillée au prochain départ : ${pace}`;
+    const pace = `+${Math.round(clockOf(content)!.haste * 100)}\u00a0%`;
+    return clockHaste(content, state, slot) ? `Réveillée : vitesse ${pace}` : `Bientôt réveillée : vitesse ${pace}`;
   }
   /** Ce que le suc réserve à une dalle, ou rien. */
   private juice(slot: number): string {
@@ -438,14 +438,14 @@ export class Hud {
     const aura = { ...given, haste: Math.max(given.haste, clockHaste(this.content, this.state, tower.slot)) };
     /** Valeurs réelles, bonus reçus compris. */
     const helped = (level: TowerLevel): TowerLevel => ({
-      ...level, range: level.range * (1 + aura.reach), cooldown: level.cooldown / (1 + aura.haste), ...(level.damage && { damage: level.damage * (1 + aura.boost) }),
+      ...level, range: level.range * (1 + aura.reach), cooldown: level.cooldown / (1 + aura.haste), ...(level.damage && { damage: level.damage * (1 + aura.boost) }), ...(level.countMax && { countMax: level.countMax * (1 + aura.boost) }),
     });
-    const better = new Set([aura.boost && "Dégâts", aura.boost && "Dégâts/s", aura.haste && "Cadence", aura.reach && "Portée"]);
+    const better = new Set([aura.boost && "Dégâts", aura.boost && "Dégâts/s", aura.boost && "Éclat max", aura.haste && "Cadence", aura.reach && "Portée"]);
     const now = statsOf(helped(levelOf(this.content, tower)), attack);
     const nextLevel = choosing ? undefined : levelsOf(def, tower.path)[tower.level + 1];
     const next = new Map(nextLevel ? statsOf(helped(nextLevel), attack) : []);
     const stats = now.slice(0, 5).map(([label, value]) => `<span>${label} <b${better.has(label) ? ' class="better"' : ""}>${value}${next.has(label) && next.get(label) !== value ? ` → ${next.get(label)}` : ""}</b></span>`).join("");
-    const pips = Array.from({ length: 5 }, (_, i) => `<i class="${i <= tower.level ? "on" : ""}"></i>`).join("");
+    const pips = Array.from({ length: levelCount(def) }, (_, i) => `<i class="${i <= tower.level ? "on" : ""}"></i>`).join("");
     const targets = !mine || !["tir", "copie", "essaim"].includes(attack) ? "" : `<div class="segment" role="group" aria-label="Cible">${TARGETS.map(([mode, label]) =>
       `<button data-do="target" data-id="${tower.id}" data-target="${mode}" aria-pressed="${tower.target === mode}">${label}</button>`).join("")}</div>`;
     const upgrade = (path: PathIndex, label: string, detail: string) =>
@@ -453,7 +453,7 @@ export class Hud {
     // Un gardien ne se pose qu'une fois : il ne se revend pas.
     const sell = def.power || !mine ? "" : `<button class="btn sell" data-do="sell" data-id="${tower.id}" title="Revendre (Suppr)" aria-keyshortcuts="Delete"><b>Revendre</b><small>+${sellValue(this.content, tower)}</small></button>`;
     const head = `<div class="row"><img class="face" src="${this.faces[branched && tower.path === 1 ? `${def.id}-2` : def.id]}" alt="" />
-        <div class="grow"><h2>${title}<span class="levels" role="img" aria-label="Niveau ${tower.level + 1} sur 5">${pips}</span></h2><p class="stats">${stats}</p></div>
+        <div class="grow"><h2>${title}<span class="levels" role="img" aria-label="Niveau ${tower.level + 1} sur ${levelCount(def)}">${pips}</span></h2><p class="stats">${stats}</p></div>
         ${sell}<button class="btn close" data-do="close" aria-label="Fermer" title="Fermer (Échap)" aria-keyshortcuts="Escape">✕</button></div>${this.auraHtml(tower)}`;
     if (!mine) return `${head}<p class="whose" style="--seat:${SEAT_COLORS[tower.owner]}">La tour de ${escape(this.names[tower.owner] ?? "")}</p>`;
     if (choosing)

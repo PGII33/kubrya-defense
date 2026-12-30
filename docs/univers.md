@@ -74,6 +74,11 @@ L'évolution débloque la seconde branche d'améliorations (voir `regles.md`). L
 | Boulon | Rouagiers | Poli | Robot jardinier : produit des Gravats | Canon tournesol : tire aussi |
 | Madame Minuit | Rouagiers | Gravé | Horlogère : fige un ennemi | Heure zéro : fige une zone |
 | Nilo | Abyssaires | Gravé | Gardien du phare : longue portée | Hôte des abysses : 4 lanternes |
+| La Dernière Seconde | Rouagiers | Gravé | Compte à rebours : met plus de dégâts de côté avant l'éclat | Minuit pile : l'éclat lance un décompte chez les voisins |
+| Mirette | Orphéons | Poli | Revue légère : rassemble plus large et de plus loin | Meneuse de revue : fige le public une fois serré |
+
+La Dernière Seconde est la seule que Gloutombre n'a pas avalée en croquant la fin de l'année. Elle se gagne pendant l'événement du Nouvel An.
+Mirette est une luciole de cabaret : partout où elle passe, on se bouscule au premier rang.
 
 Les **gardiens** ont une rareté comme les autres, mais pas d'évolution :
 
@@ -102,3 +107,38 @@ Les rangs affichés sur les planches de `references/` datent d'avant cette éche
 | 8. Le Ventre de Gloutombre | Fourchettes qui assomment, Couvercles qui protègent, Grand trident, Cloche d'argent | Gloutombre, en trois phases : la faim (mord, lèche, vole), le rhume (paupière, éternuement), la colère (silence, saut) |
 
 Chaque boss est un morceau de Gloutombre. Le boss final est Gloutombre lui-même : il perd ses mains, puis son nez.
+
+## Le Nouvel An : Le compte à rebours
+
+Gloutombre a avalé les dernières secondes de l'année. Minuit ne peut plus sonner, l'horloge du monde s'est arrêtée, et le mousseux tiédit.
+Sur **le Cadran**, les Rebâtisseurs remontent le temps heure par heure jusqu'à **la Luette de Gloutombre**, une cloche de chair qui a gobé les douze coups. Il faut la frapper pour qu'elle les rende, un par un.
+La Dernière Seconde s'échappe au passage. Les plus résolus en repartent avec un haut-de-forme : **Pip de minuit**.
+
+## Apparences des événements
+
+Chaque apparence remplace le modèle d'un ennemi pendant son événement. Les statistiques et l'identifiant de l'ennemi ne changent pas.
+
+| Événement | Ennemi | Apparence |
+|---|---|---|
+| Nouvel An | Théière maudite | Théière pétillante |
+| Nouvel An | Chaussette perdue | Sans-gêne |
+| Nouvel An | Parapluie rageur | Parapluie d'artifice |
+| Nouvel An | Réveil | Minuit moins une |
+| Noël | Ourson recousu | Ourson mal emballé |
+| Noël | Boule à neige | Boule vexée |
+| Noël | Bocal | Renne d'aquarium |
+| Chandeleur | Grille-pain furieux | Crêpière contrariée |
+| Chandeleur | Cocotte-minute | Cocotte qui saute |
+| Chandeleur | Théière maudite | Théière au sirop |
+| Saint-Valentin | Chandelle | Chandelle transie |
+| Saint-Valentin | Ourson recousu | Ourson au gros cœur |
+| Saint-Valentin | Bocal | Bocal en couple |
+| Pâques | Théière maudite | Théière poussin |
+| Pâques | Chaussette perdue | Chaussette de garenne |
+| Pâques | Botte trouée | Nid botté |
+| Été | Bocal | Bocal en vacances |
+| Été | Botte trouée | Botte palmée |
+| Été | Parapluie rageur | Parasol rageur |
+| Halloween | Chandelle | Chandelle citrouille |
+| Halloween | Parapluie rageur | Chauve-pluie |
+| Halloween | Encyclopédie | Grimoire affamé |

@@ -3,5 +3,5 @@
   { "id": "ruee", "name": "Ruée", "text": "Ils courent bien plus vite. Ralentis-les, fige-les ou repousse-les.", "color": "#ff7a66", "speed": 1.4, "hp": 0.9 },
   { "id": "savon", "name": "Vague savonneuse", "text": "Rien ne les ralentit, ne les fige ni ne les repousse. Il faut frapper.", "color": "#8fe3ff", "slowResist": 1 },
   { "id": "trempee", "name": "Vague trempée", "text": "Les brûlures ne prennent pas, et l'eau les rend plus lourds à vaincre.", "color": "#5f8bff", "hp": 1.15, "fireproof": true },
-  { "id": "petarade", "name": "Vague pétaradante", "text": "Vaincus, ils partent en fusée et blessent leurs voisins. Cinq à la chaîne : un bouquet de Gravats !", "color": "#ff7ac0", "event": true, "burst": { "share": 0.35, "radius": 1.2, "fuse": 0.45, "elite": 0.25 } }
+  { "id": "petarade", "name": "Vague pétaradante", "text": "Vaincus, ils éclatent sur leurs voisins. Cinq à la chaîne : bouquet de Gravats !", "color": "#ff7ac0", "event": true, "burst": { "share": 0.35, "radius": 1.2, "fuse": 0.45, "elite": 0.25 } }
 ]

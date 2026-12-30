@@ -12,17 +12,17 @@ const HEAVY = 60;
 
 type Test = (tower: TowerDef, level: TowerLevel, attack: TowerDef["attack"]) => unknown;
 const hits: Test = (_, level) => level.damage;
-const area: Test = (_, level, attack) => level.damage && (attack === "onde" || attack === "nuage" || attack === "lien" || attack === "essaim" || level.splash || (level.targets ?? 1) > 1 || level.bounces || level.hits);
+const area: Test = (_, level, attack) => level.damage && (attack === "onde" || attack === "attroupement" || attack === "nuage" || attack === "lien" || attack === "essaim" || level.countRange || level.splash || (level.targets ?? 1) > 1 || level.bounces || level.hits);
 const heavy: Test = (_, level, attack) => level.burn || level.rust || attack === "nuage" || attack === "essaim" || (level.damage ?? 0) * (level.beatPower ?? 1) * (1 + (level.grip ?? 0) * (level.gripMax ?? 0)) >= HEAVY;
 const cold: Test = (tower, level) => hits(tower, level, tower.attack) && !level.burn;
-const hold: Test = (_, level) => level.slow || level.freeze || level.push || level.reroute;
+const hold: Test = (_, level) => level.slow || level.freeze || level.push || level.reroute || level.gather;
 /** Au niveau 3, cette portée frappe une Fourchette avant qu'elle ne pique. */
 const FAR = 2.4;
 const steady: Test = (tower, level) => tower.role === "degats" && level.damage;
 const ANSWERS: Record<ThreatId, Test> = {
   volants: (tower, level, attack) => level.damage && !tower.groundOnly && attack !== "invocation",
   blindes: heavy, cuirasse: heavy, ignifuges: cold, trempee: cold, froids: steady, savon: steady, soigneurs: area, foule: area, petarade: area,
-  ruee: hold, meneurs: hold,
+  ruee: hold, meneurs: (_, level) => level.slow || level.freeze || level.push || level.reroute,
   piquants: (_, level) => (level.damage && level.range >= FAR) || level.wake,
   couvercles: (tower, level, attack) => heavy(tower, level, attack) || area(tower, level, attack),
 };

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG } from "../src/content";
+import { gachaPool } from "../src/core/banner";
+import { hint } from "../src/ui/labels";
 import { ALL_UNITS, browse, type CollectionView } from "../src/core/collection";
 import { COPIES_TO_EVOLVE, EVOLVE_COLLE, evolutionState, newProfile, type Profile } from "../src/core/profile";
 import { RARITIES } from "../src/core/rules";
@@ -31,6 +33,12 @@ describe("menu Tours : tri et filtres", () => {
     expect(ids({ source: "depart" })).toContain("pip");
     expect(ids({ source: "histoire" })).toContain("pip");
     expect(ids({ source: "gacha" })).toEqual(towers.filter((t) => t.sources.includes("gacha")).map((t) => t.id));
+  });
+  it("isole ce qui se gagne dans un événement, sans le mettre au gacha", () => {
+    expect(ids({ source: "evenement" })).toEqual(["seconde"]);
+    expect(hint(CATALOG.towers.seconde!.sources)).toBe("Événement");
+    expect(gachaPool(CATALOG).map((t) => t.id)).not.toContain("seconde");
+    expect(gachaPool(CATALOG).map((t) => t.id)).toContain("mirette");
   });
   it("sépare évoluée, peut évoluer et pas encore, les non possédés compris", () => {
     expect(ids({ evolution: "evoluee" })).toEqual(["theiere"]);

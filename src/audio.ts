@@ -108,6 +108,11 @@ export const SOUNDS = {
   fin: { gap: 300, play: (k: Kit) => { boom(k, 2); FANFARE.runique(k); tune(k, [3, 7, 10, 15, 19, 22, 27], 0.16, 0.9, 0.12, "triangle", 0.8); sparkle(k, 1.2, 16); } },
   battement: { gap: 30, play: (k: Kit) => k.tone({ type: "sine", from: 130, to: 60, time: 0.14, gain: 0.28 }) },
   evolution: { gap: 100, play: (k: Kit) => { boom(k, 1.7); FANFARE.runique(k); } },
+  // La Dernière Seconde et Mirette
+  "tir-seconde": { gap: 65, minor: true, play: (k: Kit) => { k.tone({ type: "square", from: 2100, to: 1700, time: 0.025, gain: 0.05 }); k.noise({ filter: "highpass", from: 3000, time: 0.07, gain: 0.06, at: 0.02 }); } },
+  decompte: { gap: 140, minor: true, play: (k: Kit) => { for (const [at, from] of [[0, 1300], [0.13, 980]] as const) k.tone({ type: "square", from, time: 0.035, gain: 0.06, at }); } },
+  echeance: { gap: 130, minor: true, play: (k: Kit) => { for (const [note, gain] of [[10, 0.15], [17, 0.07], [26, 0.04]] as const) k.tone({ type: "sine", from: NOTE(note), time: 0.55, gain }); k.noise({ filter: "lowpass", from: 1100, to: 200, time: 0.16, gain: 0.18 }); } },
+  attroupement: { gap: 220, minor: true, play: (k: Kit) => { tune(k, [-2, 3, 7], 0.07, 0.16, 0.06, "sawtooth"); k.noise({ filter: "highpass", from: 4200, time: 0.12, gain: 0.07, at: 0.14 }); } },
   ...wrap("tir", SHOTS, 65, true),
   ...wrap("rang", FANFARE, 30, false),
 } as Record<string, Sound>;
@@ -221,7 +226,7 @@ export function playEvents(content: Content, state: GameState, events: GameEvent
     } else if (event.type === "vague") sfx("vague");
     else if (event.type === "tir") {
       const tower = state.towers.find((t) => t.id === event.tower);
-      if (tower) sfx(`tir-${content.towers[tower.type]!.faction}`);
+      if (tower) sfx(`tir-${tower.type}` in SOUNDS ? `tir-${tower.type}` : `tir-${content.towers[tower.type]!.faction}`);
     } else if (event.type === "pouvoir") sfx(`pouvoir-${event.kind}`);
     else if (event.type === "maree") sfx(event.look === "train" ? "train" : "maree");
     else sfx(event.type);

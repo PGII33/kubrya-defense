@@ -4,8 +4,8 @@
     "name": "Le compte à rebours",
     "story": "Gloutombre a avalé les dernières secondes de l'année. Minuit ne peut plus sonner, et le mousseux tiédit. Va les lui faire recracher.",
     "prismes": 120,
-    "trophy": "reveil",
-    "drops": [ { "id": "reveil", "weight": 30 }, { "id": "theiere", "weight": 25 }, { "id": "chaussette", "weight": 25 }, { "id": "colle", "weight": 20 } ],
+    "trophy": "seconde",
+    "drops": [ { "id": "seconde", "weight": 18 }, { "id": "reveil", "weight": 25 }, { "id": "theiere", "weight": 20 }, { "id": "chaussette", "weight": 20 }, { "id": "colle", "weight": 20 } ],
     "emblem": "luette",
     "mechanic": { "id": "cadran", "hours": [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 ], "haste": 0.5 },
     "vows": {

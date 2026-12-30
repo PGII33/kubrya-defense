@@ -108,3 +108,18 @@ Petit Gloutombre est le premier Primordial, gagné en jouant. Le gacha reste san
 - Les robots gagnent chaque niveau et chaque épreuve sans gardien, avec au moins deux équipes différentes, dont une sans Boulon et une sans gacha. À partir du thème 6, l'équipe de départ n'a plus à suffire.
 - Les sauvegardes existantes restent lisibles.
 - Essai réel sur téléphone et PC.
+
+## Événements saisonniers
+
+Contenu validé par Micky. Chacun a un niveau, trois apparences d'ennemis et une mécanique à lui. Ils se construisent dans l'ordre du calendrier, le Nouvel An d'abord.
+Les chiffres se règlent en construisant ; les règles définitives passent dans `regles.md`.
+
+| Événement | Niveau et carte | Mécanique |
+|---|---|---|
+| Nouvel An | Le compte à rebours, sur le Cadran | L'aiguille réveille trois dalles par vague, les ennemis partent en fusées, la Luette sonne minuit. Trois bonnes résolutions facultatives |
+| Chandeleur | La pâte qui monte, Cuisines du volcan | **La poêle** : une partie du chemin. Un bouton fait sauter les ennemis en arrière : trop tôt, tout près ; à point, très loin ; trop tard, ils accélèrent |
+| Saint-Valentin | Le bal des Bibelots, Bibliothèque | **Les âmes sœurs** : les ennemis vont par deux. Si l'un tombe seul, l'autre devient furieux et accélère. Vaincus presque ensemble, ils rapportent un bonus |
+| Pâques | La chasse aux œufs, Île mal mâchée | **Les coquilles** : chaque monstre arrive caché dans un œuf, qui cède après un nombre de coups, quelle que soit leur force |
+| Été | La plage de Gloutombre, Mer sans fond | **Le château de sable** : posé sur le chemin avant chaque vague. Les ennemis au sol s'arrêtent pour le piétiner. S'il tient, il grandit |
+| Halloween | La nuit des Encyclopédies, Grenier des orages | **Le noir** : les tours ne visent que ce qui est éclairé. Elles éclairent peu, les Chandelles ennemies bien mieux |
+| Noël | Le marché gelé, Foire gelée | **Les paquets** : des cadeaux tombent sur des dalles entre les vagues. Poser une tour dessus en ouvre un : amélioration, Gravats, ou une chaussette qui s'enfuit |

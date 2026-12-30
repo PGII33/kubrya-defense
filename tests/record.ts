@@ -7,7 +7,7 @@ import { applyCommands, createGame, isOver, step } from "../src/core/sim";
 import type { Command, Content, GameState, TeamMember } from "../src/core/types";
 import { decide, rankSlots, type Plan } from "./bot";
 
-const teamOf = (plan: Plan): TeamMember[] => [...[...new Set(plan.order)].map((id) => ({ id, evolved: false })), ...(plan.guardian ? [{ id: plan.guardian, evolved: false }] : [])];
+const teamOf = (plan: Plan): TeamMember[] => [...[...new Set(plan.order)].map((id) => ({ id, evolved: plan.path === 1 })), ...(plan.guardian ? [{ id: plan.guardian, evolved: false }] : [])];
 /** Joue comme le fait l'interface : chaque commande est notée, puis appliquée entre deux pas. until : pas où le joueur s'arrête. */
 export function record(game: string, plan: Plan, seed: number, { auto = false, day = 0, until = Infinity, pauseAt = -1, vows = [] as string[] } = {}) {
   const team = teamOf(plan);
