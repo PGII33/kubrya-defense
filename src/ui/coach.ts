@@ -1,4 +1,5 @@
-import { earlyBonus, isPedestal, upgradeCost } from "../core/sim";
+import { BRANCH_LEVEL, canBranch, earlyBonus, isPedestal, upgradeCost } from "../core/sim";
+import { natureMultiplier, WAVE_INCOME } from "../core/rules";
 import { LESSONS, type Lesson, type Profile } from "../core/profile";
 import type { Content, GameState } from "../core/types";
 
@@ -7,13 +8,15 @@ export interface Scene { game: { content: Content; state: GameState; selected: n
 type Game = NonNullable<Scene["game"]>;
 /** Élément de l'interface, dalle, ou bout du chemin. */
 type Target = string | number | "entree" | "noyau";
-interface Step {
+export interface Step {
   /** Attend ce moment avant de s'afficher. */
   when?(scene: Scene): boolean;
   text(scene: Scene): string;
   target?(scene: Scene): Target | null;
   /** Étape à faire. Sans elle, l'étape se lit : la partie s'arrête et un bouton « Suivant » apparaît. */
   done?(scene: Scene): boolean;
+  /** Étape sans objet pour ce joueur : sautée. */
+  skip?(scene: Scene): boolean;
 }
 
 const read = (text: string, target?: Target, when?: (game: Game) => boolean): Step =>
@@ -21,11 +24,20 @@ const read = (text: string, target?: Target, when?: (game: Game) => boolean): St
 const act = (step: (game: Game) => [text: string, target: Target], done: (game: Game) => boolean, when?: (game: Game) => boolean): Step => ({
   text: ({ game }) => step(game!)[0], target: ({ game }) => step(game!)[1], done: ({ game }) => done(game!), ...(when && { when: ({ game }) => !!game && when(game) }),
 });
+/** Étape sur un personnage de départ : sautée s'il n'est pas dans l'équipe. Montre sa carte, ou une dalle libre pour la faire apparaître. */
+const starter = (id: string, text: (game: Game) => string): Step => ({
+  text: ({ game }) => text(game!),
+  target: ({ game }) => (game!.selected === null || selectedTower(game!) ? freeSlot(game!) : `#panel [data-tower="${id}"]`),
+  skip: ({ game }) => !!game && !inTeam(game, id),
+});
 const openTab = (tab: string, text: string): Step => ({ text: () => text, target: () => `#menu nav [data-arg="${tab}"]`, done: (scene) => scene.tab === tab });
 
 /** Première dalle libre dans l'ordre conseillé pour le niveau 1-1. */
 const freeSlot = ({ state, content }: Game) =>
   [3, 5, 4, ...content.map.slots.keys()].find((slot) => !isPedestal(content.map, slot) && !state.towers.some((t) => t.slot === slot)) ?? 0;
+const inTeam = ({ state }: Game, id: string) => state.team.some((m) => m.id === id);
+/** Un gardien n'a pas de branche à choisir. */
+const hasEvolved = ({ state, content }: Game) => state.team.some((m) => m.evolved && !content.towers[m.id]!.power);
 const cheapest = ({ state, content }: Game) => Math.min(...state.team.map((m) => content.towers[m.id]!.base[0]!.cost));
 const hasGuardian = ({ state, content }: Game) => state.towers.some((t) => isPedestal(content.map, t.slot));
 const onSocle = ({ selected, content }: Game) => selected !== null && isPedestal(content.map, selected);
@@ -36,42 +48,60 @@ const place = (first: string) => (game: Game): [string, Target] => {
   if (selectedTower(game)) return ["Cette dalle est prise. Touche celle qui brille.", freeSlot(game)];
   const id = game.state.team.find((m) => m.id === "pip")?.id ?? game.state.team[0]!.id;
   const def = game.content.towers[id]!;
-  return [`Choisis ${def.short}. Son prix, ${def.base[0]!.cost} Gravats, est écrit sur sa carte.`, `#panel [data-tower="${id}"]`];
+  const about = id === "pip" ? " : il tire sur un ennemi à la fois" : "";
+  return [`Choisis ${def.short}${about}. Son prix, ${def.base[0]!.cost} Gravats, est écrit sur sa carte.`, `#panel [data-tower="${id}"]`];
 };
 
-const STEPS: Record<Lesson, Step[]> = {
+export const STEPS: Record<Lesson, Step[]> = {
   debut: [
     { text: () => "Bienvenue, Rebâtisseur ! Gloutombre a croqué le monde. On va le recoller. Touche le premier niveau.", target: () => '#menu [data-arg="1-1"]', done: () => false },
   ],
   "1-1": [
-    read("Voici le Noyau, le dernier morceau intact du monde. S'il tombe à zéro, la partie est perdue.", "noyau"),
+    read("Voici le Noyau, le dernier morceau intact du monde.", "noyau"),
+    { text: ({ game }) => `Le Noyau a ${game!.content.map.coreHp} points de vie. Chaque ennemi qui l'atteint en croque. À zéro, c'est perdu.`, target: () => "#core" },
     read("Les sbires de Gloutombre entrent par ici et suivent le chemin jusqu'au Noyau.", "entree"),
-    act(place("À toi de les arrêter. Touche la dalle qui brille."), ({ state }) => state.towers.length > 0),
+    read("Voici tes Gravats. Ils servent à poser et améliorer des tours, et disparaissent à la fin de la partie.", "#money"),
+    { text: () => `Tu en gagnes en battant des ennemis, en lançant des vagues (dès la 2e : ${WAVE_INCOME.base}, plus ${WAVE_INCOME.step} par numéro de vague) et grâce à certaines tours, comme Boulon.`, target: () => "#money" },
+    act(place("Une tour, c'est un personnage sur une dalle : il frappe les ennemis à sa portée. Touche celle qui brille."), ({ state }) => state.towers.length > 0),
     act((game) => (selectedTower(game) ? ["Bien ! Il te reste de quoi poser une autre tour. Touche la dalle qui brille.", freeSlot(game)] : place("Pose une deuxième tour sur la dalle qui brille.")(game)),
       (game) => game.state.towers.length > 1 || game.state.gravats < cheapest(game) || game.state.wave > 0),
     act(({ state, selected }) => (selected === null ? ["Tout est prêt. Lance la première vague !", "#panel [data-do=launch]"]
       : state.towers.some((t) => t.slot === selected) ? ["Voici les caractéristiques de ta tour. Ferme ce panneau.", "#panel [data-do=close]"] : ["Touche encore la dalle pour refermer ce panneau.", selected]), ({ state }) => state.wave > 0),
-    act(() => ["Tes tours tirent toutes seules. Chaque ennemi vaincu rapporte des Gravats.", "#money"], ({ state }) => state.kills >= 3 || state.phase !== "vague"),
+    act(() => ["Tes tours tirent toutes seules. Regarde tes Gravats grimper !", "#money"], ({ state }) => state.kills >= 3 || state.phase !== "vague"),
     act((game) => (selectedTower(game)?.level === 0 ? ["Améliore-la : plus de dégâts, plus de portée.", "#panel [data-do=upgrade]"] : ["Tu as assez de Gravats pour améliorer une tour. Touche-la.", upgradable(game)?.slot ?? game.state.towers[0]!.slot]),
       ({ state }) => state.towers.some((t) => t.level > 0), (game) => !!upgradable(game) || game.state.towers.some((t) => t.level > 0)),
-    { ...read("La vague suivante part toute seule après 12 secondes.", "#panel .launch", ({ state, selected }) => selected === null && state.phase === "preparation" && state.wave > 0),
-      text: ({ game }) => `La vague suivante part au bout de 12 secondes. La lancer plus tôt rapporte des Gravats : ${earlyBonus(game!.content, game!.state)} en ce moment. « Auto » la lance pour toi.` },
+    { ...read("", "#panel .launch", ({ state, selected }) => selected === null && state.phase === "preparation" && state.wave > 0),
+      text: ({ game }) => `La vague suivante part au bout de ${game!.content.map.prepTime} secondes. La lancer plus tôt rapporte des Gravats : ${earlyBonus(game!.content, game!.state)} en ce moment. « Auto » la lance pour toi.` },
     read("Trop lent ? Touche ici pour accélérer, jusqu'à x4. À côté, la pause. À toi de jouer : pose et améliore d'autres tours avec tes Gravats !", "#top [data-do=speed]"),
   ],
   "1-2": [
-    read("Des chaussettes : rapides et nombreuses. Mousso ralentit tout ce qui marche autour de lui. Pose-le près d'un virage."),
-    read("Boulon ne se bat pas : il fait pousser des Gravats pendant les vagues. Posé dès le début, il te rend bien plus qu'il ne coûte."),
-    read("Chaque personnage a une nature. Vif bat Dense, Dense bat Creux, Creux bat Vif : 25 % de dégâts en plus. Elle est écrite sur sa fiche, dans le menu Tours."),
+    {
+      ...act((game) => ["Des chaussettes : rapides et nombreuses ! Touche la dalle qui brille.", freeSlot(game)],
+        (game) => (game.selected !== null && !selectedTower(game) && !onSocle(game)) || game.state.wave > 0),
+      skip: ({ game }) => !!game && !inTeam(game, "mousso") && !inTeam(game, "boulon"),
+    },
+    starter("mousso", () => "Mousso frappe et ralentit tout ce qui marche autour de lui. Pas ce qui vole. Pose-le près d'un virage."),
+    starter("boulon", ({ content }) => {
+      const { income, incomeEvery } = content.towers.boulon!.base[0]!;
+      return `Boulon ne frappe pas. Il fait pousser des Gravats : ${income} toutes les ${incomeEvery} s pendant les vagues. Plus tôt il est posé, plus il récolte.`;
+    }),
+    read(`Chaque personnage a une nature. Vif bat Dense, Dense bat Creux, Creux bat Vif : ${Math.round((natureMultiplier("vif", "dense") - 1) * 100)} % de dégâts en plus. Elle est écrite sur sa fiche, dans le menu Tours.`),
   ],
   "1-3": [
-    read("Une élite arrive à la fin : très solide, et elle croque 4 points de Noyau. Garde des Gravats pour améliorer tes meilleures tours."),
-    read("Au niveau 3, une tour choisit sa branche pour toute la partie. La seconde, plus forte et plus chère, demande d'avoir fait évoluer le personnage.", "#panel .choose", (game) => selectedTower(game)?.level === 1),
+    { text: ({ game }) => `Des élites arrivent à la fin : très solides, et chacune croque ${game!.content.enemies.ebouillanteuse!.coreDamage} points de Noyau. Garde des Gravats pour améliorer tes meilleures tours.` },
+    {
+      ...read("Au niveau 3, cette tour choisit sa branche pour toute la partie. La seconde est plus forte, mais plus chère.", "#panel .choose", (game) => {
+        const tower = selectedTower(game);
+        return !!tower && tower.level === BRANCH_LEVEL - 1 && canBranch(game.state, tower.type, 1, tower.owner);
+      }),
+      skip: ({ game }) => !!game && !hasEvolved(game),
+    },
     read("Tu peux choisir sa cible : l'ennemi le plus avancé, le plus solide ou le plus proche.", "#panel .segment", (game) => selectedTower(game)?.level === 2 && !!document.querySelector("#panel .segment")),
   ],
   "1-4": [
-    read("Un boss ferme chaque thème. La Mâchoire mord les tours proches, qui s'arrêtent 4 secondes : ne mets pas tout au même endroit."),
-    read("Si elle atteint le Noyau, elle en croque 8 points et repart du début. Tu peux donc encore gagner."),
-    read("Une tour mal placée ? « Revendre » rend 70 % de ce que tu as dépensé. Bonne chance !"),
+    { text: ({ game }) => `Un boss ferme chaque thème. La Mâchoire mord les tours proches, qui s'arrêtent ${game!.content.enemies.machoire!.boss!.stunTime} secondes : ne mets pas tout au même endroit.` },
+    { text: ({ game }) => `Si elle atteint le Noyau, elle en croque ${game!.content.enemies.machoire!.coreDamage} points et repart du début. Tu peux donc encore gagner.` },
+    { text: ({ game }) => `Une tour mal placée ? « Revendre » rend ${Math.round(game!.content.map.sellRatio * 100)} % de ce que tu as dépensé. Bonne chance !` },
   ],
   menu: [
     read("Tu as gagné des Prismes et de la Colle. Même une défaite rapporte quelques Prismes.", "#menu .purse"),
@@ -151,7 +181,7 @@ export class Coach {
   /** À appeler à chaque image. Renvoie vrai si la partie doit attendre que le joueur ait lu. */
   update(scene: Scene): boolean {
     let current = this.lesson && STEPS[this.lesson][this.step];
-    while (current?.done && (!current.when || current.when(scene)) && current.done(scene)) {
+    while (current && (current.skip?.(scene) || (current.done && (!current.when || current.when(scene)) && current.done(scene)))) {
       this.next();
       current = this.lesson && STEPS[this.lesson][this.step];
     }
