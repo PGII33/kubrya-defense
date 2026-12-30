@@ -1,7 +1,7 @@
 import { BLOCK, wavesOf } from "./endless";
 import { withFactions } from "./factions";
 import { nextRandom } from "./rng";
-import { withSpecials } from "./specials";
+import { usualSpecials, withSpecials } from "./specials";
 import { createGame, TICKS_PER_SECOND } from "./sim";
 import type { Catalog, Content, EnemyDef, GameState, LevelDef, PackDef, TeamMember, ThemeDef } from "./types";
 
@@ -48,7 +48,7 @@ export const sentId = (pack: PackDef): string => `${pack.enemy}~envoi`;
 export function createDuel(catalog: Catalog, { seed }: DuelSetup, team: TeamMember[]): { content: Content; state: GameState; theme: string } {
   const { level, themes } = duelPlace(catalog, seed);
   const waves = themes.flatMap((theme, i) => wavesOf(catalog, theme, themes[i - 1], i).map((wave, j) =>
-    (i && j === BLOCK - 2 ? { ...wave, special: catalog.specials[Math.floor(roll(seed, 50 + i) * catalog.specials.length)]!.id } : wave)));
+    (i && j === BLOCK - 2 ? { ...wave, special: usualSpecials(catalog)[Math.floor(roll(seed, 50 + i) * usualSpecials(catalog).length)]!.id } : wave)));
   const enemies = { ...catalog.enemies, ...Object.fromEntries(catalog.packs.map((p) => [sentId(p), sentVersion(catalog.enemies[p.enemy]!)])) };
   const content: Content = {
     ...withSpecials(catalog, withFactions({ towers: catalog.towers, enemies, waves, map: { ...level.map, coreHp: 20, startGravats: 220 } }, team)),

@@ -241,6 +241,28 @@ const TUNES: Record<string, Tune> = {
       if (bar.random() < 0.35) bar.add("bubble", 2 + Math.floor(bar.random() * 4), 0, 3, 1.2);
     },
   },
+  /**
+   * Le Cadran : une fanfare de réveillon. Une cloche par mesure sonne les douze coups, et le tic-tac passe à l'envers :
+   * il tombe à contretemps et enfle au lieu de s'éteindre.
+   */
+  cadran: {
+    bpm: 126, root: -11, scale: MAJOR, beat: 8, voice: "triangle",
+    sections: {
+      A: { chords: [0, 3, 4, 0], lead: "7-6-5-4- 5-5-3--- 6-5-4-1- 2-4-7-.." },
+      B: { chords: [5, 3, 0, 4], lead: "9-9-7-5- 5-7-8--- 7-7-4-2- 6-8-6-.." },
+      C: { chords: [3, 4, 5, 0], lead: "3-5-7-5- 4-6-8-6- 5-7-9--- 9-7-4---" },
+    },
+    form: "A= Ao B= Ar C= Bo As Cd Bt", turns: "ordt",
+    bass: ["0...4.0.", "0.4.0.4.", "0..04.7."], arp: ["7.4.2.0.", "74207420", ".7.4.2.4", "7..4..2."],
+    drums: ["g.h.c.h.", "g.hgc.h.", "g.h.c.cc"],
+    touch(bar) {
+      const stroke = (bar.phrase % 3) * 4 + bar.index;
+      bar.add("bell", 0, bar.chord + 7, 5, 1.7);
+      for (const at of [1, 3, 5, 7]) bar.add("tick", at, at % 4 === 1 ? 14 : 18, 1, 0.45 + at * 0.13);
+      // Au douzième coup, tout le monde trinque.
+      if (stroke === 11 && !bar.boss) [14, 16, 18, 21].forEach((degree, i) => bar.add("bell", 4 + i, bar.chord + degree, 2, 0.9));
+    },
+  },
   /** Le monde recollé : un hymne en tierces, puis les huit mondes repassent un par un, une mesure chacun, en majeur. */
   fin: {
     bpm: 100, root: -9, scale: MAJOR, beat: 8, voice: "triangle",

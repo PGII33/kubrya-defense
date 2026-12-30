@@ -10,7 +10,7 @@ export type Mood = 0 | 1 | 2;
 /** Timbre de la mélodie. detune : second tuyau, légèrement faux. */
 const VOICES: Record<string, { type: OscillatorType; detune?: number }> = {
   menu: { type: "triangle" }, ile: { type: "triangle" }, grenier: { type: "square" }, mer: { type: "sine" }, volcan: { type: "sawtooth" },
-  foire: { type: "square", detune: 1.009 }, bibliotheque: { type: "sine" }, gare: { type: "square" }, ventre: { type: "sawtooth" }, fin: { type: "triangle" },
+  foire: { type: "square", detune: 1.009 }, bibliotheque: { type: "sine" }, gare: { type: "square" }, ventre: { type: "sawtooth" }, cadran: { type: "triangle", detune: 1.005 }, fin: { type: "triangle" },
 };
 
 /** Joue une note. at : attente avant qu'elle ne sonne, en secondes. */

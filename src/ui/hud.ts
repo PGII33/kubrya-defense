@@ -1,5 +1,6 @@
 import { attackOf, AURAS, auraOn, BRANCH_LEVEL, canLaunch, canPlace, canUsePower, canSend, earlyBonus, guardianOf, isDrowned, isGuardian, isOver, levelOf, levelsOf, linkedTo, modelsOf, nextIsFree, powerCost, priceOf, sellValue, defOf, isPedestal, manages, TICKS_PER_SECOND, upgradeCost } from "../core/sim";
 import { CATALOG } from "../content";
+import { clockHaste, clockOf, litSlots, tollsOf, waveName, waveTitle } from "../core/countdown";
 import { floodOf, turnsAt, wayOf } from "../core/route";
 import { waveIncome } from "../core/rules";
 import { AURA, powerText, SEAT_COLORS, statsOf } from "./labels";
@@ -37,6 +38,7 @@ export class Hud {
   private panel = document.querySelector<HTMLElement>("#panel")!;
   private relics = document.querySelector<HTMLElement>("#relics")!;
   private power = document.querySelector<HTMLElement>("#power")!;
+  private tollBox = document.querySelector<HTMLElement>("#tolls")!;
   private rivalBox = document.querySelector<HTMLElement>("#rival")!;
   private matesBox = document.querySelector<HTMLElement>("#mates")!;
   /** Coop : pseudos, dans l'ordre des places. */
@@ -85,6 +87,7 @@ export class Hud {
     this.key = "";
     this.power.hidden = true;
     this.rivalBox.hidden = !content.duel;
+    this.tollBox.hidden = true;
     this.matesBox.hidden = !content.seats;
     this.matesBox.parentElement!.classList.toggle("shared", !!content.seats);
     this.top.querySelector<HTMLElement>('[data-do="speed"]')!.hidden = !!content.duel;
@@ -179,7 +182,7 @@ export class Hud {
     this.armed = armed;
     this.text("#core span", String(state.coreHp));
     this.text("#money span", String(state.gravats));
-    this.text("#wave span", state.run || state.duel ? `Vague ${state.wave}` : `Vague ${state.wave}/${this.content.waves.length}`);
+    this.text("#wave span", state.run || state.duel ? `Vague ${state.wave}` : clockOf(this.content) ? (state.wave ? waveTitle(this.content, state.wave) : "Bientôt…") : `Vague ${state.wave}/${this.content.waves.length}`);
     const pause = this.top.querySelector('[data-do="pause"]')!;
     if (pause.getAttribute("aria-label") !== (paused ? "Reprendre" : "Pause")) {
       pause.setAttribute("aria-label", paused ? "Reprendre" : "Pause");
@@ -194,10 +197,11 @@ export class Hud {
     rate.setAttribute("aria-pressed", String(speed > 1));
 
     this.gauge();
+    this.tolls();
     const relics = state.run?.relics ?? [];
     if (this.relics.childElementCount !== relics.length) this.relics.innerHTML = relics.map((id) => `<img src="${this.faces[`relique-${id}`]}" alt="" />`).join("");
     const tower = slot === null ? undefined : state.towers.find((t) => t.slot === slot);
-    const key = slot === null ? `vague ${state.wave} ${state.phase === "choix"}` : tower ? `tour ${tower.id} ${tower.level} ${manages(state, tower)} ${tower.target} ${this.auraKey(tower)} ${this.juice(slot!)}` : `slot ${slot} ${this.juice(slot)}`;
+    const key = slot === null ? `vague ${state.wave} ${state.phase === "choix"}` : tower ? `tour ${tower.id} ${tower.level} ${manages(state, tower)} ${tower.target} ${this.auraKey(tower)} ${this.juice(slot!)} ${this.clock(slot!)}` : `slot ${slot} ${this.juice(slot)} ${this.clock(slot)}`;
     if (key !== this.key || nextIsFree(state) !== this.free) {
       this.free = nextIsFree(state);
       // Seulement si l'on vient d'améliorer cette tour, pas si on l'ouvre.
@@ -208,6 +212,15 @@ export class Hud {
       this.panel.innerHTML = slot === null ? this.waveHtml() : tower ? this.towerHtml(tower) : this.slotHtml(slot);
     }
     this.refresh(slot, tower);
+  }
+
+  /** Coups déjà sonnés par la cloche. */
+  private tolls() {
+    const bell = tollsOf(this.content, this.state);
+    if (this.tollBox.hidden === !!bell) this.tollBox.hidden = !bell;
+    if (!bell || this.tollBox.dataset.rung === String(bell.rung)) return;
+    this.tollBox.dataset.rung = String(bell.rung);
+    this.tollBox.innerHTML = `<b>${bell.rung}</b> / ${bell.count} coups<span aria-hidden="true">${Array.from({ length: bell.count }, (_, i) => `<i class="${i < bell.rung ? "on" : ""}"></i>`).join("")}</span>`;
   }
 
   /** Bouton du pouvoir, toujours visible une fois le gardien posé. */
@@ -300,6 +313,7 @@ export class Hud {
     if (this.state.duel) return this.raidHtml();
     if (this.state.phase === "choix") return `<div><h2>Le chemin s'arrête là</h2><p>À toi de choisir la suite.</p></div><button class="btn go wide" data-do="choose">Choisir la suite</button>`;
     if (!next && this.state.run) return `<h2>Le boss du thème</h2><p>Repousse cette vague pour choisir la suite du chemin.</p>`;
+    if (!next && clockOf(this.content)) return `<h2>Minuit</h2><p>Chaque douzième de vie perdu fait sonner la Luette et avance l'aiguille : tes dégâts choisissent les tours réveillées.</p>`;
     if (!next) return `<h2>Dernière vague</h2><p>Personne ne passe. Personne.</p>`;
     const counts = new Map<string, number>();
     for (const group of next.groups) counts.set(group.enemy, (counts.get(group.enemy) ?? 0) + group.count);
@@ -309,7 +323,7 @@ export class Hud {
     }).join("");
     const income = waveIncome(this.state.wave + 1);
     const special = CATALOG.specials.find((s) => s.id === next.special);
-    return `<div><h2>Vague ${this.state.wave + 1}${special ? ` <b class="special" style="--c:${special.color}">${special.name}</b>` : ""}${income ? ` <small>+${income} Gravats</small>` : ""}</h2>${this.wayHtml()}${special ? `<p class="warn">${special.text}</p>` : ""}<div class="foes${special || this.content.map.detour || this.content.map.flood ? " tight" : ""}">${foes}</div></div>
+    return `<div><h2>${waveTitle(this.content, this.state.wave + 1)}${special ? ` <b class="special" style="--c:${special.color}">${special.name}</b>` : ""}${income ? ` <small>+${income} Gravats</small>` : ""}</h2>${this.wayHtml()}${special ? `<p class="warn">${special.text}</p>` : ""}<div class="foes${special || this.content.map.detour || this.content.map.flood || clockOf(this.content) ? " tight" : ""}">${foes}</div></div>
       <div class="launch"><button class="btn go" data-do="launch" title="Lancer la vague (Espace)" aria-keyshortcuts="Space">Lancer la vague<small></small></button>
       <button class="btn auto" data-do="auto" aria-pressed="false" aria-label="Vagues automatiques">Auto<i></i></button></div>`;
   }
@@ -326,10 +340,23 @@ export class Hud {
   private wayHtml(): string {
     const { map } = this.content;
     const wave = this.state.wave + 1;
+    const clock = clockOf(this.content);
+    if (clock && wave === this.content.waves.length) return '<p class="warn turn">Chaque coup sonné avance l\'aiguille : à toi de choisir l\'heure.</p>';
+    if (clock) {
+      const hour = Number(waveName(this.content, wave));
+      return `<p class="warn turn">L'aiguille réveillera ${[hour - 1 || 12, hour].join("\u00a0h, ")}\u00a0h et ${(hour % 12) + 1}\u00a0h.</p>`;
+    }
     if (map.detour?.look === "gare") return `<p class="warn turn">Départ annoncé : ${["voie 1", "voie 2", "les deux voies à la fois !"][wayOf(map, wave)]}</p>`;
     const wet = floodOf(map, wave).length;
     if (map.flood) return `<p class="warn turn">${wet ? `Le suc monte : ${wet} dalles noyées !` : "Le suc reste en bas."}</p>`;
     return turnsAt(map, wave) ? '<p class="warn turn">Les rayonnages bougent : autre chemin !</p>' : "";
+  }
+  /** Ce que l'aiguille fait à une dalle, ou rien. */
+  private clock(slot: number): string {
+    const { content, state } = this;
+    if (!litSlots(content, state).includes(slot)) return "";
+    const pace = `+${Math.round(clockOf(content)!.haste * 100)} % de vitesse`;
+    return clockHaste(content, state, slot) ? `Réveillée : ${pace}` : `Réveillée au prochain départ : ${pace}`;
   }
   /** Ce que le suc réserve à une dalle, ou rien. */
   private juice(slot: number): string {
@@ -352,7 +379,8 @@ export class Hud {
       return `<button class="card guardian r-${def.rarity}" data-do="place" data-slot="${slot}" data-tower="${def.id}" title="Poser le gardien (6)" aria-keyshortcuts="6"><img src="${this.faces[def.id]}" alt="" /><b>${def.name}</b><span>${def.power!.name} : ${powerText(def)}</span><em class="price">${this.price(def.base[0]!.cost)}</em></button>`;
     }
     const juice = this.juice(slot);
-    return `${juice ? `<p class="warn juice">${juice}</p>` : ""}<div class="cards" style="--n:${team.length}">${team.map(({ id, evolved }) => {
+    const clock = this.clock(slot);
+    return `${juice ? `<p class="warn juice">${juice}</p>` : clock ? `<p class="warn turn">${clock}</p>` : ""}<div class="cards" style="--n:${team.length}">${team.map(({ id, evolved }) => {
       const def = this.content.towers[id]!;
       return `<button class="card" data-do="place" data-slot="${slot}" data-tower="${id}" title="${def.summary} (${this.keyOf(id)})" aria-keyshortcuts="${this.keyOf(id)}">
         <img src="${this.faces[evolved ? `${id}-2` : id]}" alt="" /><b>${def.short}</b><span>${def.tag}</span><em class="price">${this.price(def.base[0]!.cost)}</em>
@@ -389,6 +417,11 @@ export class Hud {
       const models = modelsOf(content, state, tower);
       chips.unshift(models.length ? `<span class="chip">Copie ${models.map((t) => this.faceOf(t.id)).join("")}</span>` : '<span class="chip off">Personne à copier : pose une tour qui attaque dans son cercle</span>');
     }
+    const clock = this.clock(tower.slot);
+    if (clock) {
+      const asleep = attack === "aucune" ? "L'aiguille : sans effet sur les Gravats" : aura.haste >= clockOf(content)!.haste ? "L'aiguille : déjà mieux" : "";
+      chips.unshift(`<span class="chip clock${asleep ? " off" : " haste"}">${asleep || clock}</span>`);
+    }
     if (wet) chips.unshift(wet);
     if (attack !== "aucune") for (const { kind, tower: id } of aura.ignored) chips.push(`<span class="chip off">${this.faceOf(id)}${AURA[kind]} : déjà mieux</span>`);
     return chips.length ? `<p class="auras">${chips.join("")}</p>` : "";
@@ -401,7 +434,8 @@ export class Hud {
     const title = towerTitle(def, tower);
     const choosing = choosesBranch(def, this.state, tower);
     const attack = attackOf(this.content, tower);
-    const aura = auraOn(this.content, this.state, tower);
+    const given = auraOn(this.content, this.state, tower);
+    const aura = { ...given, haste: Math.max(given.haste, clockHaste(this.content, this.state, tower.slot)) };
     /** Valeurs réelles, bonus reçus compris. */
     const helped = (level: TowerLevel): TowerLevel => ({
       ...level, range: level.range * (1 + aura.reach), cooldown: level.cooldown / (1 + aura.haste), ...(level.damage && { damage: level.damage * (1 + aura.boost) }),

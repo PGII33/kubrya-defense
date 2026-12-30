@@ -18,7 +18,7 @@ const advance = (state: GameState, seconds: number) => {
 const poser = (slot: number, tower: string): Command => ({ type: "poser", slot, tower });
 const enemy = (id: number, type: string, dist: number, hp = 1000): Enemy => ({
   id, type, dist, hp, maxHp: 1000, lane: 0, slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0,
-  stunIn: 60, spitIn: 9999, shieldIn: 9999, shieldTicks: 0, tideIn: 9999, revived: false, route: 0, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0, rust: 0, rustTicks: 0, rerouted: false, leapIn: 9999, leap: 0, phase: 0, gulpIn: 9999, eaten: false,
+  stunIn: 60, spitIn: 9999, shieldIn: 9999, shieldTicks: 0, tideIn: 9999, revived: false, route: 0, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0, rust: 0, rustTicks: 0, rerouted: false, leapIn: 9999, leap: 0, phase: 0, gulpIn: 9999, eaten: false, chain: 0,
 });
 /** Une vague en cours avec ces ennemis, et une tour au niveau et sur la branche voulus à la dalle 2, près du début du chemin. */
 const duel = (type: string, level: number, path: 0 | 1, enemies: Enemy[]): GameState => {

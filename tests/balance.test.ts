@@ -15,6 +15,12 @@ it.each(EARLY)("niveau %s : gagnable avec l'équipe de départ", (id) => {
 it("chaque niveau d'événement est gagnable avec l'équipe de départ", () => {
   for (const { id } of CATALOG.eventLevels) expect(play(id, PLANS.depart).phase, id).toBe("victoire");
 }, 120_000);
+it("le compte à rebours : les trois résolutions se tiennent avec une équipe évoluée, pas avec celle de départ", () => {
+  const vows = CATALOG.eventLevels.find((l) => l.id === "compte-a-rebours")!.vows!.list.map((v) => v.id);
+  const wins = (plan: Parameters<typeof play>[1]) => [1, 2, 3].filter((seed) => play("compte-a-rebours", plan, seed, vows).phase === "victoire").length;
+  expect(wins(evolved)).toBe(3);
+  expect(wins(PLANS.depart)).toBeLessThan(3);
+}, 120_000);
 it.each(LEVELS)("niveau %s en Indigeste : gagnable avec une équipe évoluée", (id) => {
   expect(play(`${id}+`, evolved).phase).toBe("victoire");
 }, 60_000);

@@ -118,6 +118,8 @@ export interface BossDef {
   drain?: number;
   /** Marée ou train lancé depuis l'entrée : assomme les tours au bord du chemin. */
   tide?: { every: number; stunTime: number; reach: number; look?: TideLook };
+  /** Cloche : sa vie se partage en « count » coups. Tous les « every » coups, elle avale une tour et l'assomme (src/core/countdown.ts). */
+  toll?: { count: number; every: number; stunTime: number };
   /** Saut en avant, en cases : à l'atterrissage, il assomme les tours proches. */
   jump?: { every: number; cells: number; reach: number; stunTime: number };
   /** Avale les ennemis ordinaires proches ; chacun lui rend cette part de ses points de vie. */
@@ -159,12 +161,18 @@ export interface EnemyDef {
   sent?: true;
   /** Variante d'une vague spéciale. */
   special?: SpecialId;
+  /** Vaincu, il part en fusée (src/core/fireworks.ts). */
+  burst?: Burst;
 }
-export type SpecialId = "cuirasse" | "ruee" | "savon" | "trempee";
+/** Une fusée éclate après « fuse » secondes et enlève à ses voisins « share » de la vie maximale de celui qui l'a lancée. elite : part que subissent élites et boss. */
+export interface Burst { share: number; radius: number; fuse: number; elite: number }
+export type SpecialId = "cuirasse" | "ruee" | "savon" | "trempee" | "petarade";
 /** Vague spéciale : ce qui change chez ses ennemis, sauf les boss. hp et speed multiplient. */
 export interface SpecialWave {
   id: SpecialId; name: string; text: string; color: string;
-  hp?: number; speed?: number; armor?: number; slowResist?: number; fireproof?: boolean;
+  hp?: number; speed?: number; armor?: number; slowResist?: number; fireproof?: boolean; burst?: Burst;
+  /** Réservée aux niveaux d'événement : jamais tirée au sort ailleurs. */
+  event?: boolean;
 }
 export interface WaveDef {
   hp: number;
@@ -173,6 +181,8 @@ export interface WaveDef {
 }
 export interface MapDef {
   width: number; height: number;
+  /** Garde le nord en haut, même en portrait : un cadran couché ne se lit pas. */
+  upright?: boolean;
   coreHp: number; startGravats: number; prepTime: number; earlyBonusPerSecond: number; sellRatio: number;
   path: [number, number][];
   /**
@@ -203,12 +213,18 @@ export interface LevelDef {
   gift?: string;
   /** Épreuve : niveau à gagner pour l'ouvrir. */
   after?: string;
-  /** Niveau d'événement : mécanique qui lui est propre, transmise à la partie. Aucune n'existe encore. */
+  /** Niveau d'événement : mécanique qui lui est propre, transmise à la partie. */
   mechanic?: Mechanic;
+  /** Résolutions au choix avant de jouer, et la tenue gagnée en les tenant toutes. */
+  vows?: { list: VowDef[]; outfit: string };
   map: MapDef; waves: WaveDef[];
 }
 /** id : nom de la mécanique, que la simulation reconnaît. Le reste : ses réglages. */
 export interface Mechanic { id: string; [setting: string]: unknown }
+/** Handicap choisi avant la partie. gravats et speed multiplient ceux du départ et la vitesse des ennemis ; prep remplace le temps entre deux vagues, en secondes. */
+export interface VowDef { id: string; name: string; text: string; gravats?: number; prep?: number; speed?: number }
+/** Tenue d'un personnage : une apparence, sans autre effet. model : modèle affiché, suivi de « -2 » pour sa forme évoluée. */
+export interface OutfitDef { id: string; unit: string; name: string; text: string; model: string }
 /** Événement saisonnier, qui revient chaque année. */
 export interface SeasonDef {
   /** Le même d'une année à l'autre : il sert à ne payer qu'une fois. */
@@ -221,6 +237,8 @@ export interface SeasonDef {
   niveaux: string[];
   /** Ennemi → modèle affiché à sa place, dans ces niveaux. L'apparence seulement. */
   reskins: Record<string, string>;
+  /** Ennemi → nom affiché à sa place, dans ces niveaux. */
+  noms?: Record<string, string>;
   /** Première victoire de l'année, en plus des gains du niveau. */
   recompense: { prismes: number; colle: number };
 }
@@ -229,10 +247,12 @@ export interface ThemeDef {
   sky: string[]; ground: string[]; road: string[]; soil: string[]; slot: string[];
   /** Couleur des lignes du menu, si le sol est trop clair pour du texte blanc. */
   card?: string;
-  decor: "foret" | "grenier" | "recif" | "cuisine" | "foire" | "rayons" | "gare" | "ventre"; sun: string; light: number;
+  decor: "foret" | "grenier" | "recif" | "cuisine" | "foire" | "rayons" | "gare" | "ventre" | "cadran"; sun: string; light: number;
   /** Ce que ce thème apporte au mode infini. */
   endless: { monsters: [string, string]; elites: [string, string]; boss: string };
 }
+/** Décor d'un niveau. Celui d'un événement ne sert ni au mode infini, ni au défi du jour. */
+export type Scenery = Omit<ThemeDef, "endless">;
 /** Tout ce que contient le jeu. */
 export interface Catalog {
   towers: Record<string, TowerDef>;
@@ -243,6 +263,8 @@ export interface Catalog {
   events: SeasonDef[];
   /** Niveaux d'événement : hors de l'Histoire, du défi du jour, du mode infini et des duels. */
   eventLevels: LevelDef[];
+  eventThemes: Scenery[];
+  outfits: OutfitDef[];
   relics: RelicDef[];
   specials: SpecialWave[];
   dailyRules: DailyRule[];
@@ -310,13 +332,17 @@ export interface Enemy {
   rerouted: boolean;
   /** Pas avant le prochain saut, puis pas restants en l'air. */
   leapIn: number; leap: number;
-  /** Phase en cours, comptée depuis 0. */
+  /** Phase en cours, comptée depuis 0. Pour une cloche, coups déjà sonnés. */
   phase: number;
   /** Pas avant qu'un boss n'avale ses voisins. */
   gulpIn: number;
   /** Avalé : il ne se relève pas et ne libère personne. */
   eaten: boolean;
+  /** Chaîne de fusées qui l'a vaincu, 0 sinon. */
+  chain: number;
 }
+/** Ennemi vaincu qui s'envole et va éclater là où il est tombé. */
+export interface Rocket { id: number; chain: number; x: number; y: number; ticks: number; power: number; burst: Burst }
 export interface Projectile {
   id: number; from: string; x: number; y: number; targetId: number;
   damage: number; nature: Nature; level: TowerLevel; bounces: number; hit: number[];
@@ -346,6 +372,12 @@ export type GameEvent =
   | { type: "pique"; tower: number }
   /** Un boss change de phase. */
   | { type: "phase"; boss: string; phase: number; x: number; y: number }
+  /** Un ennemi part en fusée, éclate, puis une longue chaîne finit en bouquet. links : fusées de la chaîne. */
+  | { type: "fusee"; x: number; y: number; time: number }
+  | { type: "petard"; x: number; y: number; radius: number }
+  | { type: "bouquet"; x: number; y: number; links: number; gain: number }
+  /** La cloche sonne. toll : numéro du coup. gulp : elle avale au passage. */
+  | { type: "coup"; x: number; y: number; toll: number; gulp: boolean }
   /** Un ennemi est avalé ; by : par une tour ou par un boss. */
   | { type: "avale"; x: number; y: number; by: "tour" | "boss" }
   /** Une liane attache ces ennemis. */
@@ -410,6 +442,8 @@ export interface GameState {
   /** Poses et améliorations, pour le Carnet de fidélité. */
   purchases: number;
   towers: Tower[]; enemies: Enemy[]; projectiles: Projectile[]; allies: Ally[]; tides: Tide[]; clouds: Cloud[]; swarms: Swarm[];
+  /** Fusées en l'air, et longueur de chaque chaîne qui en a encore une. */
+  rockets: Rocket[]; chains: { id: number; links: number }[];
   /** Charge du pouvoir du gardien, de 0 au coût de son pouvoir. */
   gauge: number;
   /** Temps restant où toutes les tours attaquent plus vite, et de combien. */

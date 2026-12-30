@@ -1,6 +1,8 @@
 import enemies from "../data/enemies.json";
 import levels from "../data/levels.json";
 import themes from "../data/themes.json";
+import eventThemes from "../data/themes-evenements.json";
+import outfits from "../data/tenues.json";
 import packs from "../data/duel.json";
 import dailyRules from "../data/regles-defi.json";
 import events from "../data/evenements.json";
@@ -11,7 +13,7 @@ import specials from "../data/vagues-speciales.json";
 import towers from "../data/towers.json";
 import units from "../data/units.json";
 import { levelContent } from "./core/replay";
-import type { Catalog, Content, DailyRule, EnemyDef, LevelDef, RelicDef, SeasonDef, SpecialWave, TeamMember, ThemeDef, TowerDef } from "./core/types";
+import type { Catalog, Content, DailyRule, EnemyDef, LevelDef, OutfitDef, RelicDef, Scenery, SeasonDef, SpecialWave, TeamMember, ThemeDef, TowerDef } from "./core/types";
 
 const byId = <T extends { id: string }>(list: T[]) => Object.fromEntries(list.map((item) => [item.id, item]));
 
@@ -27,8 +29,10 @@ export const CATALOG: Catalog = {
   trials: trials as unknown as LevelDef[],
   events: events as SeasonDef[],
   eventLevels: eventLevels as unknown as LevelDef[],
+  eventThemes: eventThemes as Scenery[],
+  outfits: outfits as OutfitDef[],
   themes: themes as ThemeDef[],
 };
 
-/** Contenu d'une partie, bonus de faction de l'équipe compris. */
-export const contentOf = (levelId: string, team: TeamMember[] = []): Content => levelContent(CATALOG, levelId, team);
+/** Contenu d'une partie, bonus de faction de l'équipe et résolutions compris. */
+export const contentOf = (levelId: string, team: TeamMember[] = [], vows: string[] = []): Content => levelContent(CATALOG, levelId, team, vows);

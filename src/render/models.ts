@@ -1,3 +1,4 @@
+import { newYear } from "./skins";
 import { ball, bakeModel, type VoxelBox, type VoxelModel } from "./voxel";
 
 // Les modèles regardent vers +z.
@@ -787,6 +788,7 @@ export const MODELS: Record<string, VoxelModel> = {
   "gloutombre-paupiere": bakeModel(GLOUTOMBRE_PAUPIERE, 0.064),
   "mini-gloutombre": bakeModel(PETIT_GLOUTOMBRE, 0.05),
   "grand-gloutombre": bakeModel(PETIT_GLOUTOMBRE, 0.078),
+  ...newYear(evolved, { PIP, THEIERE, CHAUSSETTE, PARAPLUIE, REVEIL }),
   suc: bakeModel(SUC, 0.125),
   chef: bakeModel(CHEF, 0.048),
   "grand-chef": bakeModel(CHEF, 0.074),
@@ -807,4 +809,4 @@ export const MODELS: Record<string, VoxelModel> = {
   noyau: bakeModel(NOYAU, 0.07),
 };
 /** Modèles faits de plusieurs morceaux animés. */
-export const PARTS: Record<string, string[]> = { machoire: ["machoire-bas", "machoire-haut"], oeil: ["oeil-globe", "oeil-paupiere"], gloutombre: ["gloutombre-corps", "gloutombre-mains", "gloutombre-nez", "gloutombre-paupiere"] };
+export const PARTS: Record<string, string[]> = { machoire: ["machoire-bas", "machoire-haut"], oeil: ["oeil-globe", "oeil-paupiere"], luette: ["luette-portique", "luette-cloche"], gloutombre: ["gloutombre-corps", "gloutombre-mains", "gloutombre-nez", "gloutombre-paupiere"] };

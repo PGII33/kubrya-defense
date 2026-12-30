@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import themes from "../data/themes.json";
+import eventThemes from "../data/themes-evenements.json";
 import { compose, TUNE_IDS, type Bar, type Note } from "../src/score";
 
 const MELODY = ["lead", "answer"];
@@ -26,8 +27,8 @@ const SEEDS = Array.from({ length: 12 }, (_, i) => i * 7919);
 
 describe("musique", () => {
   it("a un air par monde, un pour le menu et un pour la fin", () => {
-    expect([...TUNE_IDS].sort()).toEqual([...themes.map((t) => t.id), "menu", "fin"].sort());
-    expect(TUNE_IDS).toHaveLength(10);
+    expect([...TUNE_IDS].sort()).toEqual([...themes, ...eventThemes].map((t) => t.id).concat("menu", "fin").sort());
+    expect(TUNE_IDS).toHaveLength(11);
   });
   it("redonne la même musique avec la même graine, une autre avec une autre", () => {
     expect(listen("mer", 5)).toEqual(listen("mer", 5));

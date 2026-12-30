@@ -133,7 +133,7 @@ class Online {
   rename = (name: string) => this.queue(() => this.simple("nom", { name }));
   protect = (password: string) => this.queue(() => this.simple("mot-de-passe", { password }));
 
-  /** L'équipe, le gardien, l'auto ou les leçons ont changé. */
+  /** L'équipe, le gardien, une tenue, l'auto ou les leçons ont changé. */
   choose() {
     if (!this.session) return;
     this.session.dirty = true;
@@ -144,9 +144,9 @@ class Online {
   private async sendChoices(): Promise<Refusal | null> {
     const { session } = this;
     if (!session?.dirty) return null;
-    const { team, guardian, auto, tutorial } = this.local();
+    const { team, guardian, auto, tutorial, worn } = this.local();
     session.dirty = false;
-    const refused = await this.simple("choix", { choices: { team, guardian, auto, tutorial } });
+    const refused = await this.simple("choix", { choices: { team, guardian, auto, tutorial, worn } });
     if (refused) {
       session.dirty = true;
       this.save();

@@ -62,9 +62,9 @@ export function decide(content: Content, state: GameState, plan: Plan, slots = r
 const teamOf = (plan: Plan) => [
   ...[...new Set(plan.order)].map((id) => ({ id, evolved: plan.path === 1 })), ...(plan.guardian ? [{ id: plan.guardian, evolved: false }] : []),
 ];
-export function play(levelId: string, plan: Plan, seed = 1): GameState {
+export function play(levelId: string, plan: Plan, seed = 1, vows: string[] = []): GameState {
   const team = teamOf(plan);
-  const content = contentOf(levelId, team);
+  const content = contentOf(levelId, team, vows);
   const slots = rankSlots(content);
   let state = createGame(content, team, seed);
   for (let i = 0; i < 30 * 60 * 30 && !isOver(state); i++) state = step(content, state, decide(content, state, plan, slots));

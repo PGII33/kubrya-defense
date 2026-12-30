@@ -2,7 +2,7 @@ import { withFactions } from "./factions";
 import { pathLength, pointAt } from "./path";
 import { relicPool, withRelics } from "./relics";
 import { nextRandom } from "./rng";
-import { withSpecials } from "./specials";
+import { usualSpecials, withSpecials } from "./specials";
 import { createGame, mend } from "./sim";
 import type { Catalog, Content, EndlessRun, GameState, MapDef, RelicDef, TeamMember, ThemeDef, WaveDef } from "./types";
 
@@ -132,7 +132,7 @@ export function wavesOf(catalog: Catalog, theme: ThemeDef, before: ThemeDef | un
   });
 }
 
-const specialOf = (catalog: Catalog, seed: number, block: number) => catalog.specials[Math.floor(roll(seed, 600 + block) * catalog.specials.length)]!.id;
+const specialOf = (catalog: Catalog, seed: number, block: number) => usualSpecials(catalog)[Math.floor(roll(seed, 600 + block) * usualSpecials(catalog).length)]!.id;
 
 function wavesFor(catalog: Catalog, run: EndlessRun): WaveDef[] {
   const themes = run.themes.map((id) => catalog.themes.find((t) => t.id === id)!);

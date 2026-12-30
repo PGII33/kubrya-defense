@@ -35,7 +35,7 @@ export function mayPlay(catalog: Catalog, profile: Profile, { game, day, team }:
 }
 
 /** Donne les récompenses d'une partie rejouée. Renvoie null si elle n'est pas finie : seul le mode infini s'arrête quand on veut. now et test : comme pour mayPlay. */
-export function payAttempt(catalog: Catalog, profile: Profile, { game, day }: Attempt, { state }: Point, now: number, test = false): { profile: Profile; paid: Paid } | null {
+export function payAttempt(catalog: Catalog, profile: Profile, { game, day, vows }: Attempt, { state }: Point, now: number, test = false): { profile: Profile; paid: Paid } | null {
   if (game === ENDLESS) {
     const { profile: next, reward } = settleEndless(catalog, profile, state);
     return { profile: next, paid: { kind: "infini", reward } };
@@ -44,7 +44,7 @@ export function payAttempt(catalog: Catalog, profile: Profile, { game, day }: At
   if (isEventLevel(catalog, game)) {
     const season = payingSeason(catalog, game, day, now, test);
     if (!season) return null;
-    const { profile: next, reward } = settleEvent(catalog, profile, season, game, state);
+    const { profile: next, reward } = settleEvent(catalog, profile, season, game, state, vows);
     return { profile: next, paid: { kind: "partie", reward } };
   }
   const { profile: next, reward } = game === DAILY ? settleDaily(profile, dailyOf(catalog, day), state) : settle(catalog, profile, game, state);

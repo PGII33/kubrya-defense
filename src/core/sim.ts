@@ -1,3 +1,5 @@
+import { clockHaste, ringTolls } from "./countdown";
+import { fly, ignite, settleChains } from "./fireworks";
 import { nearestDistance, pathLength, pointAt } from "./path";
 import { RELIC } from "./relics";
 import { nextRandom } from "./rng";
@@ -54,7 +56,7 @@ export function createGame(content: Content, team: TeamMember[], seed: number, a
     auto, run: null, coop: null, duel: null,
     tick: 0, rng: seed | 0, phase: "preparation", team, wave: 0, prepTicks: -1,
     gravats: content.map.startGravats, coreHp: content.map.coreHp, kills: 0, nextId: 1, purchases: 0,
-    towers: [], enemies: [], projectiles: [], allies: [], tides: [], clouds: [], swarms: [], gauge: 0, frenzyTicks: 0, frenzy: 0, spawnQueue: [], events: [],
+    towers: [], enemies: [], projectiles: [], allies: [], tides: [], clouds: [], swarms: [], rockets: [], chains: [], gauge: 0, frenzyTicks: 0, frenzy: 0, spawnQueue: [], events: [],
   };
 }
 
@@ -220,9 +222,11 @@ export function step(content: Content, previous: GameState, commands: Command[] 
   moveSwarms(content, state);
   moveProjectiles(content, state);
   moveAllies(content, state);
+  fly(content, state);
   changePhases(content, state);
+  ringTolls(content, state);
   collectDefeated(content, state);
-  if (state.phase === "vague" && !state.enemies.length && !state.spawnQueue.length) {
+  if (state.phase === "vague" && !state.enemies.length && !state.spawnQueue.length && !state.rockets.length) {
     state.projectiles = [];
     state.allies = [];
     state.tides = [];
@@ -252,6 +256,8 @@ function copy(state: GameState): GameState {
     tides: state.tides.map((t) => ({ ...t, hit: [...t.hit] })),
     clouds: state.clouds.map((c) => ({ ...c })),
     swarms: state.swarms.map((s) => ({ ...s })),
+    rockets: state.rockets.map((r) => ({ ...r })),
+    chains: state.chains.map((c) => ({ ...c })),
     spawnQueue: [...state.spawnQueue],
     events: [],
   };
@@ -385,7 +391,7 @@ function addEnemy(content: Content, state: GameState, type: string, hpScale: num
     id: state.nextId++, type, maxHp: hp, dist,
     hp: def.coreDamage > 1 && hasRelic(state, "dentier") ? Math.round(hp * (1 - RELIC.dentier)) : hp,
     lane: def.boss ? 0 : (random(state) - 0.5) * 0.44,
-    slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0, shieldTicks: 0, revived: false, route, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0, rust: 0, rustTicks: 0, rerouted: false, leap: 0, phase: 0, eaten: false,
+    slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0, shieldTicks: 0, revived: false, route, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0, rust: 0, rustTicks: 0, rerouted: false, leap: 0, phase: 0, eaten: false, chain: 0,
     ...bossTimers(content, { type, phase: 0 }), ...(def.jab && { stunIn: ticks(def.jab.every) }),
   });
 }
@@ -815,7 +821,8 @@ function runTowers(content: Content, state: GameState) {
     if (attack === "aucune" || attack === "aura") continue;
     const { haste, boost, reach } = auraOn(content, state, tower);
     if (tower.cooldown > 0) {
-      tower.cooldown -= (1 + haste) * (1 + state.frenzy);
+      // L'aiguille est un bonus de vitesse comme un autre : le meilleur compte.
+      tower.cooldown -= (1 + Math.max(haste, clockHaste(content, state, tower.slot))) * (1 + state.frenzy);
       continue;
     }
     const from = slotPoint(content, tower);
@@ -1036,7 +1043,7 @@ function collectDefeated(content: Content, state: GameState) {
   for (const enemy of state.enemies) {
     const { revive } = content.enemies[enemy.type]!;
     if (enemy.hp > 0 || !revive || enemy.revived || enemy.eaten) continue;
-    Object.assign(enemy, { revived: true, hp: Math.round(enemy.maxHp * revive), burn: 0, burnTicks: 0, freezeTicks: ticks(REVIVE_TIME) });
+    Object.assign(enemy, { revived: true, chain: 0, hp: Math.round(enemy.maxHp * revive), burn: 0, burnTicks: 0, freezeTicks: ticks(REVIVE_TIME) });
     const { x, y } = enemyPosition(content, enemy);
     state.events.push({ type: "releve", x, y });
   }
@@ -1049,6 +1056,8 @@ function collectDefeated(content: Content, state: GameState) {
         enemy.burnTicks = Math.max(enemy.burnTicks, ticks(RELIC.allumettes.time));
       }
   const fallen = state.enemies.filter((enemy) => enemy.hp <= 0);
+  for (const gain of ignite(content, state, fallen)) earn(state, gain);
+  settleChains(state);
   state.enemies = state.enemies.filter((enemy) => {
     if (enemy.hp > 0) return true;
     const gain = content.enemies[enemy.type]!.reward;

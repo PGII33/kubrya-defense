@@ -9,13 +9,13 @@ import { decide, rankSlots, type Plan } from "./bot";
 
 const teamOf = (plan: Plan): TeamMember[] => [...[...new Set(plan.order)].map((id) => ({ id, evolved: false })), ...(plan.guardian ? [{ id: plan.guardian, evolved: false }] : [])];
 /** Joue comme le fait l'interface : chaque commande est notée, puis appliquée entre deux pas. until : pas où le joueur s'arrête. */
-export function record(game: string, plan: Plan, seed: number, { auto = false, day = 0, until = Infinity, pauseAt = -1 } = {}) {
+export function record(game: string, plan: Plan, seed: number, { auto = false, day = 0, until = Infinity, pauseAt = -1, vows = [] as string[] } = {}) {
   const team = teamOf(plan);
-  const attempt: Attempt = { version: "1.0.0", game, seed, day, auto, team, moves: [], end: 0 };
+  const attempt: Attempt = { version: "1.0.0", game, seed, day, auto, team, moves: [], end: 0, ...(vows.length && { vows }) };
   let content: Content, state: GameState;
   if (game === ENDLESS) ({ content, state } = createEndless(CATALOG, team, seed, auto));
   else {
-    content = game === DAILY ? dailyContent(CATALOG, dailyOf(CATALOG, day), team) : levelContent(CATALOG, game, team);
+    content = game === DAILY ? dailyContent(CATALOG, dailyOf(CATALOG, day), team) : levelContent(CATALOG, game, team, vows);
     state = createGame(content, team, game === DAILY ? day : seed, auto);
   }
   let slots = rankSlots(content);

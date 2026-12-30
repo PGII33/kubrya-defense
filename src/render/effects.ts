@@ -41,6 +41,22 @@ export class Effects {
     }
   }
 
+  /** Feu d'artifice : une boule d'étincelles qui retombent lentement. */
+  bloom(x: number, y: number, z: number, colors: string[], count: number, force: number, size = 0.12, life = 0.9) {
+    for (let i = 0; i < count; i++) {
+      const up = 1 - (2 * (i + 0.5)) / count;
+      const flat = Math.sqrt(1 - up * up);
+      const angle = i * 2.4;
+      const speed = force * (0.85 + Math.random() * 0.3);
+      const time = life * (0.7 + Math.random() * 0.3);
+      this.add(colors[i % colors.length]!, { x, y, z, vx: Math.cos(angle) * flat * speed, vy: up * speed, vz: Math.sin(angle) * flat * speed, life: time, max: time, size, gravity: 1.6 });
+    }
+  }
+  /** Fusée : quelques cubes qui montent à la même hauteur, l'un derrière l'autre. */
+  rocket(x: number, y: number, z: number, height: number, time: number, colors: string[]) {
+    colors.forEach((color, i) => this.add(color, { x, y: y - i * 0.13, z, vx: 0, vz: 0, vy: height / time, life: time, max: time * 0.5, size: 0.15 - i * 0.03, gravity: 0 }));
+  }
+
   /** Anneau de spores qui s'étend jusqu'à la portée réelle de l'onde. */
   ring(x: number, y: number, z: number, radius: number, colors: string[], life = 0.45, inward = false) {
     const count = Math.round(12 + radius * 4);

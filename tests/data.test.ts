@@ -67,7 +67,8 @@ describe("données", () => {
     }
     for (const wave of level.waves) for (const group of wave.groups) expect(CATALOG.enemies[group.enemy]).toBeDefined();
     for (const drop of level.drops) expect(drop.id === "colle" || CATALOG.towers[drop.id]?.sources.includes(level.after ? "epreuve" : "histoire"), drop.id).toBe(true);
-    expect(CATALOG.themes.some((t) => t.id === level.theme)).toBe(true);
+    expect((CATALOG.eventLevels.includes(level) ? CATALOG.eventThemes : CATALOG.themes).some((t) => t.id === level.theme)).toBe(true);
+    if (level.trophy) expect(level.drops.some((d) => d.id === level.trophy), "le butin assuré rejoint ensuite la table").toBe(true);
   });
   it("un reskin remplace un ennemi ordinaire par un modèle dessiné", () => {
     for (const { id, reskins } of CATALOG.events) for (const [enemy, model] of Object.entries(reskins)) {
@@ -76,6 +77,15 @@ describe("données", () => {
       expect(CATALOG.enemies[enemy]!.boss, enemy).toBeFalsy();
       expect(MODELS[model] && !PARTS[model], `${id} : ${model}`).toBeTruthy();
     }
+  });
+  it("une tenue habille un personnage, forme évoluée comprise", () => {
+    for (const { unit, model } of CATALOG.outfits) expect(CATALOG.towers[unit] && MODELS[model] && MODELS[`${model}-2`], model).toBeTruthy();
+    for (const { vows } of CATALOG.eventLevels) if (vows) expect(CATALOG.outfits.some((o) => o.id === vows.outfit)).toBe(true);
+  });
+  it("les vagues spéciales d'événement restent hors de l'Histoire", () => {
+    const reserved = CATALOG.specials.filter((s) => s.event).map((s) => s.id);
+    expect(reserved).toEqual(["petarade"]);
+    for (const level of [...CATALOG.levels, ...CATALOG.trials]) for (const wave of level.waves) expect(reserved).not.toContain(wave.special);
   });
   it("l'élite d'un monstre est l'évolution du personnage capturable", () => {
     for (const enemy of Object.values(CATALOG.enemies)) {

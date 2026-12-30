@@ -3,6 +3,7 @@ import { chooseRelic, chooseTheme, createEndless, ENDLESS, endlessContent } from
 import { withFactions } from "./factions";
 import { findLevel } from "./levels";
 import { TEAM_SIZE } from "./profile";
+import { parseVows, withVows } from "./vows";
 import { applyCommands, createGame, isOver, step, TICKS_PER_SECOND } from "./sim";
 import { withSpecials } from "./specials";
 import type { Catalog, Command, Content, GameState, TeamMember } from "./types";
@@ -13,9 +14,10 @@ export interface Move { at: number; command: Command }
  * Tout ce qu'il faut pour rejouer une partie à l'identique. game : numéro du niveau, « infini » ou « defi ».
  * seed : graine de la partie, qui sert aussi à ne la payer qu'une fois.
  * day : jour UTC d'un défi, dont vient son hasard, ou du début d'un niveau d'événement. 0 ailleurs.
+ * vows : bonnes résolutions choisies, seulement si le niveau en propose et que le joueur en a pris.
  * end : dernier pas joué. version : celle du jeu, car les règles changent de l'une à l'autre.
  */
-export interface Attempt { version: string; game: string; seed: number; day: number; auto: boolean; team: TeamMember[]; moves: Move[]; end: number }
+export interface Attempt { version: string; game: string; seed: number; day: number; auto: boolean; team: TeamMember[]; moves: Move[]; end: number; vows?: string[] }
 /** Une partie rejouée jusqu'ici. next : première commande à venir. start : pas où la première vague est partie ; se préparer avant ne coûte rien. */
 export interface Point { state: GameState; next: number; start: number }
 
@@ -25,10 +27,11 @@ export const MAX_SPEED = 4;
 /** Au-delà de six heures de jeu, on ne rejoue plus rien. */
 const MAX_TICKS = 6 * 60 * 60 * TICKS_PER_SECOND;
 
-/** Contenu d'un niveau, bonus de faction de l'équipe compris. */
-export function levelContent(catalog: Catalog, id: string, team: TeamMember[]): Content {
-  const { waves, map, mechanic } = findLevel(catalog, id)!;
-  return withSpecials(catalog, withFactions({ towers: catalog.towers, enemies: catalog.enemies, waves, map, ...(mechanic && { mechanic }) }, team));
+/** Contenu d'un niveau, bonus de faction de l'équipe et résolutions compris. */
+export function levelContent(catalog: Catalog, id: string, team: TeamMember[], vows: string[] = []): Content {
+  const level = findLevel(catalog, id)!;
+  const { waves, map, mechanic } = level;
+  return withSpecials(catalog, withFactions(withVows({ towers: catalog.towers, enemies: catalog.enemies, waves, map, ...(mechanic && { mechanic }) }, level, vows), team));
 }
 
 export const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
@@ -82,17 +85,18 @@ export function parseMoves(catalog: Catalog, raw: unknown): Move[] | null {
 /** Relit une partie envoyée par un joueur, sans lui faire confiance. Renvoie null si elle est impossible. */
 export function parseAttempt(catalog: Catalog, raw: unknown): Attempt | null {
   if (typeof raw !== "object" || !raw) return null;
-  const { version, game, seed, day, auto, team: members, moves: list, end } = raw as Record<string, unknown>;
+  const { version, game, seed, day, auto, team: members, moves: list, end, vows: chosen } = raw as Record<string, unknown>;
   if (typeof version !== "string" || typeof game !== "string" || !isCount(seed) || !isCount(end) || !isCount(day) || typeof auto !== "boolean") return null;
   if (game !== ENDLESS && game !== DAILY && !findLevel(catalog, game)) return null;
   const team = parseTeam(catalog, members);
   const moves = parseMoves(catalog, list);
-  return team && moves && { version, game, seed, day, auto, team, moves, end };
+  const vows = parseVows(findLevel(catalog, game), chosen);
+  return team && moves && vows && { version, game, seed, day, auto, team, moves, end, ...(vows.length && { vows }) };
 }
 
-function open(catalog: Catalog, { game, seed, day, auto, team }: Attempt): { content: Content; state: GameState } {
+function open(catalog: Catalog, { game, seed, day, auto, team, vows }: Attempt): { content: Content; state: GameState } {
   if (game === ENDLESS) return createEndless(catalog, team, seed, auto);
-  const content = game === DAILY ? dailyContent(catalog, dailyOf(catalog, day), team) : levelContent(catalog, game, team);
+  const content = game === DAILY ? dailyContent(catalog, dailyOf(catalog, day), team) : levelContent(catalog, game, team, vows);
   return { content, state: createGame(content, team, game === DAILY ? day : seed, auto) };
 }
 

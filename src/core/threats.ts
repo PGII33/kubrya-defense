@@ -21,7 +21,7 @@ const FAR = 2.4;
 const steady: Test = (tower, level) => tower.role === "degats" && level.damage;
 const ANSWERS: Record<ThreatId, Test> = {
   volants: (tower, level, attack) => level.damage && !tower.groundOnly && attack !== "invocation",
-  blindes: heavy, cuirasse: heavy, ignifuges: cold, trempee: cold, froids: steady, savon: steady, soigneurs: area, foule: area,
+  blindes: heavy, cuirasse: heavy, ignifuges: cold, trempee: cold, froids: steady, savon: steady, soigneurs: area, foule: area, petarade: area,
   ruee: hold, meneurs: hold,
   piquants: (_, level) => (level.damage && level.range >= FAR) || level.wake,
   couvercles: (tower, level, attack) => heavy(tower, level, attack) || area(tower, level, attack),

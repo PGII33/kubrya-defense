@@ -1,5 +1,8 @@
 [
-  { "id": "nouvel-an", "nom": "Nouvel An", "debut": "01-01", "duree": 7, "niveaux": [], "reskins": {}, "recompense": { "prismes": 150, "colle": 1 } },
+  { "id": "nouvel-an", "nom": "Nouvel An", "debut": "01-01", "duree": 7, "niveaux": ["compte-a-rebours"],
+    "reskins": { "theiere": "theiere-an", "chaussette": "chaussette-an", "parapluie": "parapluie-an", "reveil": "reveil-an" },
+    "noms": { "theiere": "Théière pétillante", "chaussette": "Sans-gêne", "parapluie": "Parapluie d'artifice", "reveil": "Minuit moins une" },
+    "recompense": { "prismes": 150, "colle": 1 } },
   { "id": "chandeleur", "nom": "Chandeleur", "debut": "02-02", "duree": 7, "niveaux": [], "reskins": {}, "recompense": { "prismes": 150, "colle": 1 } },
   { "id": "saint-valentin", "nom": "Saint-Valentin", "debut": "02-14", "duree": 7, "niveaux": [], "reskins": {}, "recompense": { "prismes": 150, "colle": 1 } },
   { "id": "paques", "nom": "Pâques", "debut": "paques", "duree": 7, "niveaux": [], "reskins": {}, "recompense": { "prismes": 150, "colle": 1 } },

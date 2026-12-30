@@ -1,7 +1,7 @@
 import { wavesOf } from "./endless";
 import { FACTION_BONUS, withFactions, type BonusFaction } from "./factions";
 import { nextRandom } from "./rng";
-import { withSpecials } from "./specials";
+import { usualSpecials, withSpecials } from "./specials";
 import type { Catalog, Content, DailyRuleId, EnemyDef, LevelDef, TeamMember, TowerDef, TowerLevel, WaveDef } from "./types";
 
 /** Identifiant du mode, à la place d'un numéro de niveau. */
@@ -30,7 +30,7 @@ export function dailyOf(catalog: Catalog, day: number): Daily {
   const rule = rules[((day % rules.length) * shift) % rules.length]!;
   const faction = pick(Object.keys(FACTION_BONUS) as BonusFaction[]);
   // Une vague spéciale dans chaque moitié, jamais avec un boss.
-  const special = [pick(catalog.specials).id, pick(catalog.specials).id];
+  const special = [pick(usualSpecials(catalog)).id, pick(usualSpecials(catalog)).id];
   return {
     day, rule, faction: rule === "vedette" ? faction : null,
     level: {

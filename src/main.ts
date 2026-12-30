@@ -9,8 +9,10 @@ import { DUEL } from "./core/duel";
 import { BLOCK, chooseRelic, chooseTheme, createEndless, ENDLESS, relicOffer } from "./core/endless";
 import { evolve, isUnlocked, LESSONS, membersOf, newProfile, pull, settle, settleDaily, settleEndless, settleEvent, teamOf, type EndlessReward, type Profile, type Reward } from "./core/profile";
 import { isEventLevel } from "./core/events";
+import { clockOf, waveTitle } from "./core/countdown";
 import { floodOf, turnsAt } from "./core/route";
 import { baseId, findLevel, isHard, isTrial, nextLevelId } from "./core/levels";
+import { BOUQUET } from "./core/fireworks";
 import { applyCommands, asSeat, canLaunch, contentAs, createGame, guardianOf, isGuardian, isOver, linkedTo, nextIsFree, rangeOf, seatOf, step, TICKS_PER_SECOND } from "./core/sim";
 import type { Paid, Played, Refusal } from "./core/account";
 import { bannerAt } from "./core/banner";
@@ -50,7 +52,16 @@ const app = document.querySelector<HTMLElement>("#app")!;
 const stage = document.querySelector<HTMLElement>("#stage")!;
 const floats = document.querySelector<HTMLElement>("#floats")!;
 const view = new View(canvas);
-const faces = view.portraits([...Object.keys(CATALOG.towers), ...Object.keys(CATALOG.towers).filter((id) => !CATALOG.towers[id]!.power).map((id) => `${id}-2`), ...Object.values(CATALOG.enemies).filter((e) => e.boss).map((e) => e.model), "noyau", ...CATALOG.relics.map((r) => `relique-${r.id}`)]);
+const faces = view.portraits([...Object.keys(CATALOG.towers), ...Object.keys(CATALOG.towers).filter((id) => !CATALOG.towers[id]!.power).map((id) => `${id}-2`), ...Object.values(CATALOG.enemies).filter((e) => e.boss).map((e) => e.model), "noyau", ...CATALOG.relics.map((r) => `relique-${r.id}`), ...CATALOG.outfits.flatMap((o) => [o.model, `${o.model}-2`])]);
+/** Portraits d'origine des personnages qui ont une tenue. */
+const bare = Object.fromEntries(CATALOG.outfits.flatMap(({ unit }) => [unit, `${unit}-2`]).map((id) => [id, faces[id]!]));
+/** Modèle porté par chaque personnage habillé. */
+const outfitsOf = ({ worn }: Profile): Record<string, string> => Object.fromEntries(Object.entries(worn).map(([unit, id]) => [unit, CATALOG.outfits.find((o) => o.id === id)!.model]));
+/** Les menus et la partie montrent la tenue du moment. */
+function dressFaces() {
+  Object.assign(faces, bare);
+  for (const [unit, model] of Object.entries(outfitsOf(profile))) Object.assign(faces, { [unit]: faces[model]!, [`${unit}-2`]: faces[`${model}-2`]! });
+}
 
 /** Tout ce qui n'existe que pendant une partie. */
 interface Match {
@@ -60,8 +71,8 @@ interface Match {
   seed?: number;
   /** Défi en cours : celui du jour où la partie a commencé. */
   daily?: Daily;
-  /** Niveau d'événement : jour UTC où la partie a commencé, et apparences des ennemis. */
-  event?: { day: number; reskins: Record<string, string> };
+  /** Niveau d'événement : jour UTC où la partie a commencé, apparences et noms des ennemis, résolutions prises. */
+  event?: { day: number; reskins: Record<string, string>; noms?: Record<string, string>; vows: string[] };
   /** Tout ce que le joueur fait, pour que le serveur rejoue la partie. */
   log: Journal | null;
   duel?: DuelRun;
@@ -74,6 +85,7 @@ interface Match {
   showResult: (() => void) | null;
 }
 let profile = loadProfile();
+dressFaces();
 let match: Match | null = null;
 let selected: number | null = null;
 let hovered: number | null = null;
@@ -185,6 +197,7 @@ async function identify(name: string): Promise<Player | null> {
 /** La progression vient du serveur. */
 function adopt(next: Profile) {
   profile = next;
+  dressFaces();
   saveProfile(next);
   if (match) menu.sync(next);
   else menu.adopt(next);
@@ -201,6 +214,7 @@ const coach = new Coach({
 function remember(next: Profile) {
   const before = isSaving();
   profile = next;
+  dressFaces();
   saveProfile(next);
   online.choose();
   // Dans les menus, un bandeau le dit et le reste.
@@ -209,9 +223,9 @@ function remember(next: Profile) {
 
 const newLog = (): Journal => ({ version: __VERSION__, auto: profile.auto, moves: [], owner: online.info?.name ?? null });
 
-const themeOf = (id: string) => CATALOG.themes.find((t) => t.id === id)!;
+const themeOf = (id: string) => [...CATALOG.themes, ...CATALOG.eventThemes].find((t) => t.id === id)!;
 
-function play(id: string) {
+function play(id: string, vows: string[] = []) {
   const team = teamOf(profile);
   if (id === ENDLESS) {
     const { content, state } = createEndless(CATALOG, team, newSeed(), profile.auto);
@@ -226,13 +240,13 @@ function play(id: string) {
     return;
   }
   const level = findLevel(CATALOG, id)!;
-  const content = contentOf(id, team);
+  const content = contentOf(id, team, vows);
   const seed = newSeed();
   if (isEventLevel(CATALOG, id)) {
     const season = seasonsNow().find((s) => s.event.niveaux.includes(id));
     // Fini entre-temps, par exemple devant le bouton « Rejouer ».
     if (!season) return openMenu("histoire");
-    const event = { day: Math.floor(Date.now() / DAY), reskins: season.event.reskins };
+    const event = { day: Math.floor(Date.now() / DAY), reskins: season.event.reskins, noms: season.event.noms, vows };
     start({ id, seed, event, log: newLog(), content, state: createGame(content, team, seed, profile.auto) }, [level.theme], `${season.event.nom} : ${level.name}`);
     return;
   }
@@ -261,8 +275,8 @@ function keep() {
   if (match?.id === ENDLESS && !match.showResult) saveRun(match.state, match.log);
 }
 /** Tout ce qu'il faut au serveur pour rejouer cette partie. */
-const attemptOf = (game: string, state: GameState, { version, auto, moves }: Journal, seed: number, day = 0): Attempt =>
-  ({ version, game, seed: seed >>> 0, day, auto, team: state.team, moves: [...moves], end: state.tick });
+const attemptOf = (game: string, state: GameState, { version, auto, moves }: Journal, seed: number, day = 0, vows: string[] = []): Attempt =>
+  ({ version, game, seed: seed >>> 0, day, auto, team: state.team, moves: [...moves], end: state.tick, ...(vows.length && { vows }) });
 
 /** La scène de fin est à l'écran : elle a sa propre musique. */
 let closing = false;
@@ -278,12 +292,12 @@ async function ending(after: () => void) {
   });
 }
 
-/** Affiche la carte. Le dernier thème donne le ciel et la lumière. */
-function show(real: Content, themes: string[], reskins?: Record<string, string>) {
-  const content = dress(real, reskins);
+/** Affiche la carte. Le dernier thème donne le ciel et la lumière. outfits : tenues portées, seul seulement. */
+function show(real: Content, themes: string[], { reskins, noms }: Partial<NonNullable<Match["event"]>> = {}, outfits: Record<string, string> = {}) {
+  const content = dress(real, reskins, noms);
   const theme = themeOf(themes.at(-1)!);
   document.body.style.setProperty("--sky", `linear-gradient(${theme.sky.join(",")})`);
-  view.load(content, theme, [...new Set(themes)].map(themeOf));
+  view.load(content, theme, [...new Set(themes)].map(themeOf), outfits);
   hud.load(content);
   select(null);
 }
@@ -562,7 +576,7 @@ function frameTable(game: Match, dt: number) {
 function start(game: Pick<Match, "id" | "seed" | "daily" | "event" | "log" | "duel" | "shared" | "content" | "state">, themes: string[], title: string) {
   cut();
   match = { ...game, theme: themes.at(-1)!, previous: game.state, accumulator: 0, endDelay: 0, showResult: null };
-  show(game.content, themes, game.event?.reskins);
+  show(game.content, themes, game.event, game.duel || game.shared ? {} : outfitsOf(profile));
   // Lancer un niveau termine l'accueil ; quitter les menus n'interrompt pas leur leçon, elle reprendra.
   if (!profile.tutorial.includes("debut")) remember({ ...profile, tutorial: [...profile.tutorial, "debut"] });
   // Le premier gardien s'explique sur la carte, sauf si le niveau a déjà sa propre leçon.
@@ -663,6 +677,14 @@ function react({ state, content }: Match, all: GameEvent[]) {
       else showBoss(name, text, 2);
       shoot({ x: event.x, y: event.y, zoom: 0.6, rate: 0.12, left: 2, effects: 0.5 });
     } else if (event.type === "avale" && event.by === "boss") hud.toast("Il avale un monstre et se soigne !", 1800);
+    else if (event.type === "coup") {
+      float(event.x, event.y, `Dong ! ${event.toll}`);
+      if (event.toll === 12) hud.toast("Douze coups ! Bonne année !", 3200);
+      else if (event.gulp) hud.toast("Gloups ! Elle avale une tour.", 1800);
+    } else if (event.type === "bouquet") {
+      if (event.gain) float(event.x, event.y, `+${event.gain}`);
+      if (event.links === BOUQUET.from) hud.toast(`Bouquet ! Cinq fusées à la chaîne : +${event.gain} Gravats`, 1800);
+    }
     else if (event.type === "vol") {
       float(event.x, event.y, `-${event.gain}`, "lost");
       hud.toast("On te fait les poches !");
@@ -700,7 +722,7 @@ function react({ state, content }: Match, all: GameEvent[]) {
       if (floodOf(content.map, event.wave).length) sfx("suc");
       const gain = event.bonus + event.income;
       const special = CATALOG.specials.find((s) => s.id === content.waves[event.wave - 1]!.special);
-      hud.toast(`${special ? `${special.name} !` : `Vague ${event.wave}`}${gain ? ` (+${gain} Gravats)` : ""}`, special ? 2400 : 1600);
+      hud.toast(`${special ? `${special.name} !` : `${waveTitle(content, event.wave)}${clockOf(content) && event.wave === content.waves.length ? " !" : ""}`}${gain ? ` (+${gain} Gravats)` : ""}`, special ? 2400 : 1600);
     }
   }
 }
@@ -740,7 +762,7 @@ function pause(value: boolean) {
   else {
     const settings = () => showSettings(() => pause(true));
     if (id === ENDLESS) showPause(() => pause(false), null, stop, settings, state.wave ? () => openMenu("histoire") : null, relicList(CATALOG, match.state, faces));
-    else showPause(() => pause(false), () => play(id), () => openMenu("histoire"), settings);
+    else showPause(() => pause(false), () => play(id, match?.event?.vows), () => openMenu("histoire"), settings);
   }
 }
 
@@ -749,7 +771,7 @@ function go(next: { content: Content; state: GameState } | null | undefined, id:
   if (!match || !next) return false;
   note({ type: "voter", id });
   Object.assign(match, { content: next.content, state: next.state, previous: next.state, accumulator: 0, theme: next.state.run!.themes.at(-1)! });
-  show(next.content, next.state.run!.themes);
+  show(next.content, next.state.run!.themes, {}, outfitsOf(profile));
   reframe();
   keep();
   return true;
@@ -845,7 +867,7 @@ function settleRun(state: GameState, log: Journal | null): () => void {
 function finish(game: Match) {
   const { id, state } = game;
   const menu = () => openMenu("histoire");
-  const restart = () => play(id);
+  const restart = () => play(id, game.event?.vows);
   if (id === ENDLESS) {
     game.showResult = settleRun(state, game.log);
     return;
@@ -873,12 +895,12 @@ function finish(game: Match) {
     return;
   }
   if (game.event) {
-    const { day } = game.event;
+    const { day, vows } = game.event;
     const level = findLevel(CATALOG, id)!;
     const title = won ? "Noyau sauvé !" : "Croqué !";
     const bill = (reward: Reward) => showEnd(CATALOG, level, state, reward, reward.drop ? profile.units[reward.drop.id]!.copies : 0, faces, { restart, menu, next: null });
     if (online.info) {
-      game.showResult = award(attemptOf(id, state, game.log!, game.seed!, day), null, title, restart, () => null, (played) => bill(rewardOf(played)));
+      game.showResult = award(attemptOf(id, state, game.log!, game.seed!, day, vows), null, title, restart, () => null, (played) => bill(rewardOf(played)));
       return;
     }
     const season = payingNow(id, day);
@@ -886,7 +908,7 @@ function finish(game: Match) {
       game.showResult = () => showUnpaid(title, WHY.evenement, false, { restart, menu, next: null });
       return;
     }
-    const { profile: after, reward } = settleEvent(CATALOG, profile, season, id, state);
+    const { profile: after, reward } = settleEvent(CATALOG, profile, season, id, state, vows);
     remember(after);
     game.showResult = () => bill(reward);
     return;

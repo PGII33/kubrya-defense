@@ -6,6 +6,7 @@ import { baseId, findLevel, HARD, isHard } from "./levels";
 import { parsePlayer, type Player } from "./player";
 import { nextRandom } from "./rng";
 import { activeRates, pickWeighted, RARITIES, type Rarity } from "./rules";
+import { keepsAll } from "./vows";
 import type { Catalog, GameState, LevelDef, TeamMember, TowerDef } from "./types";
 
 /** Leçons du tutoriel : l'accueil, les quatre niveaux du premier thème, les menus, puis le premier gardien. */
@@ -48,6 +49,9 @@ export interface Profile {
   daily: { day: number; coreHp: number } | null;
   /** Événements gagnés, par édition (événement, tiret, année), avec le meilleur Noyau. La première victoire ne se paie qu'une fois. */
   events: Record<string, number>;
+  /** Tenues gagnées, par personnage, et celle que chacun porte. */
+  outfits: Record<string, string[]>;
+  worn: Record<string, string>;
   /** Leçons déjà suivies ou passées. */
   tutorial: Lesson[];
   /** Duels gagnés et perdus. */
@@ -64,6 +68,8 @@ export interface Reward {
   drop: Gain | null;
   /** Gardien offert par le niveau, en plus du butin. */
   gift: string | null;
+  /** Tenue gagnée, ou null. */
+  outfit: string | null;
 }
 
 export function newProfile(catalog: Catalog, seed: number): Profile {
@@ -71,7 +77,7 @@ export function newProfile(catalog: Catalog, seed: number): Profile {
   return {
     version: 1, rng: seed | 0, prismes: 0, colle: 0, pity: 0, runiquePity: 0,
     units: Object.fromEntries(starters.map((id) => [id, { copies: 1, evolved: false }])),
-    team: starters, guardian: null, cleared: {}, auto: false, endless: 0, daily: null, events: {}, tutorial: [], duels: { won: 0, lost: 0 }, coop: 0, player: null,
+    team: starters, guardian: null, cleared: {}, auto: false, endless: 0, daily: null, events: {}, outfits: {}, worn: {}, tutorial: [], duels: { won: 0, lost: 0 }, coop: 0, player: null,
   };
 }
 
@@ -132,7 +138,7 @@ function loot(catalog: Catalog, profile: Profile, level: LevelDef): Pick<Reward,
 function consolation(profile: Profile, level: LevelDef, state: GameState): { profile: Profile; reward: Reward } {
   const prismes = state.phase === "defaite" ? defeatPrismes(level, state.wave) : 0;
   profile.prismes += prismes;
-  return { profile, reward: { won: false, prismes, firstClear: false, colle: 0, drop: null, gift: null } };
+  return { profile, reward: { won: false, prismes, firstClear: false, colle: 0, drop: null, gift: null, outfit: null } };
 }
 
 /** Donne les récompenses d'une partie terminée. */
@@ -147,11 +153,11 @@ export function settle(catalog: Catalog, previous: Profile, levelId: string, sta
   const colle = found + (firstClear ? 1 : 0);
   profile.prismes += prismes;
   profile.colle += colle;
-  return { profile, reward: { won: true, prismes, firstClear, colle, drop, gift } };
+  return { profile, reward: { won: true, prismes, firstClear, colle, drop, gift, outfit: null } };
 }
 
-/** Niveau d'événement : payé comme un niveau, plus la récompense de l'événement à la première victoire de cette édition. */
-export function settleEvent(catalog: Catalog, previous: Profile, { id, event }: Season, levelId: string, state: GameState): { profile: Profile; reward: Reward } {
+/** Niveau d'événement : payé comme un niveau, plus la récompense de l'événement à la première victoire de cette édition. vows : résolutions tenues pendant la partie. */
+export function settleEvent(catalog: Catalog, previous: Profile, { id, event }: Season, levelId: string, state: GameState, vows: string[] = []): { profile: Profile; reward: Reward } {
   const profile = copy(previous);
   const level = findLevel(catalog, levelId)!;
   if (state.phase !== "victoire") return consolation(profile, level, state);
@@ -162,7 +168,23 @@ export function settleEvent(catalog: Catalog, previous: Profile, { id, event }: 
   const colle = found + (firstClear ? event.recompense.colle : 0);
   profile.prismes += prismes;
   profile.colle += colle;
-  return { profile, reward: { won: true, prismes, firstClear, colle, drop, gift } };
+  const outfit = keepsAll(level, vows) && dress(catalog, profile, level.vows!.outfit) ? level.vows!.outfit : null;
+  return { profile, reward: { won: true, prismes, firstClear, colle, drop, gift, outfit } };
+}
+
+/** Ajoute une tenue à la garde-robe de son personnage. Renvoie faux s'il l'a déjà. */
+function dress(catalog: Catalog, profile: Profile, id: string): boolean {
+  const { unit } = catalog.outfits.find((o) => o.id === id)!;
+  const owned = profile.outfits[unit] ?? [];
+  if (owned.includes(id)) return false;
+  profile.outfits[unit] = [...owned, id];
+  return true;
+}
+/** Met une tenue gagnée, ou la retire si le personnage la porte déjà. */
+export function toggleOutfit(previous: Profile, unit: string, id: string): Profile {
+  if (!previous.outfits[unit]?.includes(id)) return previous;
+  const { [unit]: now, ...others } = previous.worn;
+  return { ...previous, worn: now === id ? others : { ...others, [unit]: id } };
 }
 
 /** Première victoire du jour ; les suivantes ne rapportent que les Prismes du niveau. */
@@ -177,7 +199,7 @@ export function settleDaily(previous: Profile, { day, level }: Daily, state: Gam
   else if (won && previous.daily?.day === day) profile.daily = { day, coreHp: Math.max(previous.daily.coreHp, state.coreHp) };
   profile.prismes += prismes;
   profile.colle += colle;
-  return { profile, reward: { won, prismes, firstClear, colle, drop: null, gift: null } };
+  return { profile, reward: { won, prismes, firstClear, colle, drop: null, gift: null, outfit: null } };
 }
 
 /** Fin d'un duel. won vaut null pour une égalité, payée comme une défaite. */
@@ -280,11 +302,11 @@ export function toggleTeam(catalog: Catalog, previous: Profile, id: string): Pro
   return id in previous.units && team.length < TEAM_SIZE ? { ...previous, team: [...team, id] } : previous;
 }
 
-/** Reprend les choix du joueur, qui ne rapportent rien : équipe, gardien, vagues automatiques et leçons. */
+/** Reprend les choix du joueur, qui ne rapportent rien : équipe, gardien, tenues portées, vagues automatiques et leçons. */
 export function withChoices(catalog: Catalog, profile: Profile, raw: unknown): Profile {
-  const { team, guardian, auto, tutorial } = Object(raw) as Partial<Profile>;
-  const next = parseProfile(catalog, JSON.stringify({ ...profile, team, guardian: guardian ?? null, auto, tutorial: tutorial ?? [] }));
-  return next ? { ...profile, team: next.team, guardian: next.guardian, auto: next.auto, tutorial: next.tutorial } : profile;
+  const { team, guardian, auto, tutorial, worn = profile.worn } = Object(raw) as Partial<Profile>;
+  const next = parseProfile(catalog, JSON.stringify({ ...profile, team, guardian: guardian ?? null, auto, tutorial: tutorial ?? [], worn }));
+  return next ? { ...profile, team: next.team, guardian: next.guardian, auto: next.auto, tutorial: next.tutorial, worn: next.worn } : profile;
 }
 /** Le joueur a bien ces personnages, avec ces évolutions. */
 export const owns = ({ units }: Profile, team: TeamMember[]): boolean => team.every((m) => Object.hasOwn(units, m.id) && (!m.evolved || units[m.id]!.evolved));
@@ -308,6 +330,13 @@ export function parseProfile(catalog: Catalog, text: string | null): Profile | n
     if (raw.daily && Number.isFinite(raw.daily.day)) profile.daily = { day: count(raw.daily.day), coreHp: count(raw.daily.coreHp) };
     // Même un événement inconnu garde sa trace : l'oublier le paierait deux fois.
     for (const [id, best] of Object.entries(Object(raw.events))) if (/^[a-z][a-z0-9-]{0,40}-\d{4}$/.test(id)) profile.events[id] = count(best);
+    // Une tenue portée doit d'abord avoir été gagnée.
+    for (const { id, unit } of catalog.outfits) {
+      const owned: unknown = Object(raw.outfits)[unit];
+      if (!Array.isArray(owned) || !owned.includes(id)) continue;
+      (profile.outfits[unit] ??= []).push(id);
+      if (Object(raw.worn)[unit] === id) profile.worn[unit] = id;
+    }
     // Avant les gardiens, le niveau a pu être gagné sans recevoir le sien.
     for (const { id, gift } of catalog.levels) if (gift && id in profile.cleared && !(gift in profile.units)) gain(catalog, profile, gift);
     if (raw.guardian === null) profile.guardian = null;

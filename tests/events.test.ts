@@ -21,10 +21,11 @@ const at = (text: string) => Date.parse(`${text}Z`);
 const dayOf = (now: number) => Math.floor(now / DAY);
 const event = (id: string) => CATALOG.events.find((e) => e.id === id)!;
 
-// Rien n'est encore livré : le mécanisme se prouve avec un niveau et un événement fabriqués.
+// Le mécanisme se prouve avec un niveau et un événement fabriqués.
 const LEVEL: LevelDef = { ...CATALOG.levels[0]!, id: "essai-fete", name: "Essai", prismes: 60, drops: [{ id: "colle", weight: 1 }], mechanic: { id: "essai", force: 3 } };
 const FETE: SeasonDef = { id: "fete", nom: "Fête", debut: "12-28", duree: 7, niveaux: [LEVEL.id], reskins: { theiere: "ourson" }, recompense: { prismes: 150, colle: 1 } };
-const FAKE: Catalog = { ...CATALOG, events: [...CATALOG.events, FETE], eventLevels: [LEVEL] };
+// Les vrais niveaux sont mis de côté.
+const FAKE: Catalog = { ...CATALOG, events: [...CATALOG.events.map((e) => ({ ...e, niveaux: [] })), FETE], eventLevels: [LEVEL] };
 const START = at("2030-12-28T00:00:00"), END = at("2031-01-04T00:00:00");
 
 describe("calendrier des événements", () => {

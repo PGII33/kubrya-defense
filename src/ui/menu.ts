@@ -1,5 +1,5 @@
 import {
-  canEvolve, COPIES_TO_EVOLVE, DAILY_PAY, ENDLESS_PAY, EVOLVE_COLLE, evolutionState, gachaRates, RUNIQUE_PITY, isUnlocked, membersOf, PITY, PULL_COST, TEAM_SIZE, teamOf, toggleTeam, type Gain, type Profile,
+  canEvolve, COPIES_TO_EVOLVE, DAILY_PAY, ENDLESS_PAY, EVOLVE_COLLE, evolutionState, gachaRates, RUNIQUE_PITY, isUnlocked, membersOf, PITY, PULL_COST, TEAM_SIZE, teamOf, toggleOutfit, toggleTeam, type Gain, type Profile,
 } from "../core/profile";
 import { online } from "../account";
 import { install, installMode } from "../app";
@@ -9,6 +9,7 @@ import { ALL_UNITS, browse, type CollectionView } from "../core/collection";
 import { DAILY, DAILY_AFTER, dailyOf, DAY } from "../core/daily";
 import { loadCoop } from "../coop";
 import { BLOCK, ENDLESS, ENDLESS_AFTER } from "../core/endless";
+import { clockOf, waveName } from "../core/countdown";
 import { factionsOf, FACTION_STEPS } from "../core/factions";
 import { isEventLevel, type Season } from "../core/events";
 import { baseId, findLevel, HARD, isHard, isTrial } from "../core/levels";
@@ -19,7 +20,7 @@ import { bonusText, FACTION, hint, powerText, RARITY, ROLE, statsOf, strongAgain
 import { playEvolution, playSummon } from "./ceremony";
 import { showBackup } from "./backup";
 import { boardSlot, fillBoard } from "./board";
-import { seasonCards, seasonNote, seasonReward } from "./event";
+import { seasonCards, seasonNote, seasonReward, vowsHtml } from "./event";
 import { isOnline } from "../online";
 import { showAccount, type AccountActions } from "./account";
 import { escape } from "./room";
@@ -50,7 +51,8 @@ const dayLeft = () => {
 const GEAR = '<svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M9 1h4v3h2V3h3v3h-1v2h4v5h-4v2h1v3h-3v-1h-2v4H9v-4H7v1H4v-3h1v-2H1V8h4V6H4V3h3v1h2zM8 8v6h6V8z"/></svg>';
 
 export interface MenuActions {
-  play(levelId: string): void;
+  /** vows : bonnes résolutions cochées. */
+  play(levelId: string, vows?: string[]): void;
   change(profile: Profile): void;
   /** Recommence le tutoriel. */
   tutorial(): void;
@@ -94,6 +96,8 @@ export class Menu {
   private day = today();
   /** Événements affichés. */
   private shown = "";
+  /** Résolutions cochées, gardées tant que le jeu est ouvert. */
+  private vows: string[] = [];
 
   constructor(private catalog: Catalog, private faces: Record<string, string>, private actions: MenuActions) {
     this.root.addEventListener("click", (event) => {
@@ -316,7 +320,7 @@ export class Menu {
     const rows = list.map(({ id, waves, answers }) => {
       const special = this.catalog.specials.find((s) => s.id === id);
       const [name, text] = special ? [special.name, special.text] : THREAT[id as keyof typeof THREAT];
-      const when = waves.length === level.waves.length ? "À chaque vague" : waves.length > 4 ? `Dès la vague ${waves[0]}` : `Vague${waves.length > 1 ? "s" : ""} ${waves.join(", ")}`;
+      const when = waves.length === level.waves.length ? "À chaque vague" : waves.length > 4 ? `Dès la vague ${waveName(level, waves[0]!)}` : `Vague${waves.length > 1 ? "s" : ""} ${waves.map((n) => waveName(level, n)).join(", ")}`;
       return `<li${special ? ` class="special" style="--c:${special.color}"` : ""}><div><b>${name}</b><small>${when}</small></div><span>${text}</span>
         <p>${answers.length ? `${answers.map((unit) => `<img src="${this.face(unit)}" alt="${this.catalog.towers[unit]!.short}" />`).join("")}<em>${answers.length > 1 ? "savent" : "sait"} y répondre</em>` : "<strong>Personne dans ton équipe n'est fait pour ça.</strong>"}</p></li>`;
     }).join("");
@@ -344,7 +348,7 @@ export class Menu {
     const hardOpen = isUnlocked(this.catalog, this.profile, base + HARD);
     const foes = this.foes(level).map((id) => {
       const def = this.catalog.enemies[id]!;
-      return `<li><img src="${this.faces[season?.event.reskins[id] ?? def.model]}" alt="" /><div><b>${def.name}</b><span>${def.note}</span></div></li>`;
+      return `<li><img src="${this.faces[season?.event.reskins[id] ?? def.model]}" alt="" /><div><b>${season?.event.noms?.[id] ?? def.name}</b><span>${def.note}</span></div></li>`;
     }).join("");
     const total = level.drops.reduce((sum, d) => sum + d.weight, 0);
     // Tant que le boss n'est pas capturé, il est le seul butin possible.
@@ -361,11 +365,17 @@ export class Menu {
       <p class="note">${hard ? "Ennemis plus solides et élites en renfort. Plus de Gravats au départ, bien plus de Prismes et de Colle. Viens avec des personnages évolués." : hardOpen ? "Indigeste est débloqué : plus dur, mieux payé." : "Gagne ce niveau pour débloquer Indigeste."}</p>`}
       ${level.map.detour ? `<div class="power">${level.map.detour.look === "gare" ? "<h2>Tableau des départs</h2><p>Deux entrées. Avant chaque vague, le tableau annonce la voie 1, la voie 2, ou les deux à la fois. Les barrières ferment celle qui ne sert pas.</p>" : `<h2>Rayonnages coulissants</h2><p>Deux chemins. Ils changent toutes les ${level.map.detour.every} vagues, et tu le vois venir. Pose tes tours là où elles couvrent les deux.</p>`}</div>` : ""}
       ${level.map.flood ? `<div class="power"><h2>Le suc monte</h2><p>À certaines vagues, il noie des dalles jusqu'à la fin de la vague. Il affleure avant de monter, et le panneau l'annonce. Une tour noyée s'arrête, mais n'est jamais perdue.</p></div>` : ""}
-      ${this.threats(level)}<h2>Ennemis</h2><ul class="foe-list">${foes}</ul>
+      ${clockOf(level) ? `<div class="power"><h2>L'aiguille</h2><p>Les vagues se comptent à l'envers. À la vague 5, l'aiguille montre 5\u00a0h : les tours posées à 4\u00a0h, 5\u00a0h et 6\u00a0h attaquent ${Math.round(clockOf(level)!.haste * 100)} % plus vite. À minuit, ce sont tes dégâts qui la font tourner.</p></div>` : ""}
+      ${vowsHtml(this.catalog, this.faces, this.profile, level, this.vows)}${this.threats(level)}<h2>Ennemis</h2><ul class="foe-list">${foes}</ul>
       <h2>Butin d'une victoire</h2><p class="note">${season ? seasonReward(season, level, this.profile) : `${level.prismes} Prismes et un de ces butins.${level.id in this.profile.cleared ? "" : " Première victoire : 100 Prismes et 1 Colle de plus."}`}</p><ul class="drops">${drops}</ul>${gift}
       <h2>Ton équipe</h2><div class="team-line">${membersOf(this.profile).map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>
       <div class="two stick"><button class="btn" data-id="team">Changer d'équipe</button><button class="btn go" data-id="play">Jouer</button></div>`, {
-      play: () => { closeSheet(); this.actions.play(level.id); },
+      play: () => { closeSheet(); this.actions.play(level.id, level.vows ? this.vows : []); },
+      ...Object.fromEntries((level.vows?.list ?? []).map(({ id }) => [`voeu-${id}`, () => {
+        this.vows = this.vows.includes(id) ? this.vows.filter((v) => v !== id) : [...this.vows, id];
+        this.levelSheet(level);
+        document.querySelector<HTMLElement>(`#screen [data-id=voeu-${id}]`)!.focus({ preventScroll: true });
+      }])),
       team: () => this.pickTeam(level.name, () => this.levelSheet(level)),
       close: closeSheet,
       normal: () => this.levelSheet(findLevel(this.catalog, base)!),
@@ -431,6 +441,15 @@ export class Menu {
       return `<li class="${step ? "on" : ""}"><b>${FACTION[faction]} ${count}</b> ${step ? effect : `à ${next} : ${effect}`}${step && next ? `<small>à ${next} : ${bonusText(faction, step + 1)}</small>` : ""}</li>`;
     }).join("")}</ul>`;
   }
+  /** Tenues gagnées d'un personnage, à mettre ou à retirer. */
+  private wardrobe({ id }: TowerDef): string {
+    const owned = this.catalog.outfits.filter((o) => this.profile.outfits[id]?.includes(o.id));
+    if (!owned.length) return "";
+    return `<h2>Garde-robe</h2>${owned.map((o) => {
+      const on = this.profile.worn[id] === o.id;
+      return `<div class="loot outfit"><img src="${this.faces[this.profile.units[id]?.evolved ? `${o.model}-2` : o.model]}" alt="" /><div><b>${o.name}</b><span>${o.text}</span></div><button class="btn${on ? "" : " go"}" data-id="tenue-${o.id}">${on ? "Retirer" : "Porter"}</button></div>`;
+    }).join("")}`;
+  }
   private unitSheet(unit: TowerDef, path: PathIndex = this.profile.units[unit.id]?.evolved ? 1 : 0) {
     const owned = this.profile.units[unit.id];
     // Un personnage de la bannière se montre avant d'être obtenu.
@@ -459,12 +478,17 @@ export class Menu {
       <p class="lore">${unit.lore}</p><p>${unit.summary}${unit.max && !unit.power ? ` ${unit.max} au maximum par partie.` : ""}</p>
       ${unit.power ? `<div class="power"><h2>${unit.power.name}</h2><p>${powerText(unit)}</p><p class="cost">Se charge en <b>${powerCost(unit)} points</b></p></div><p class="note" style="margin-top:12px">Gardien : un seul par partie, sur le socle doré. Il ne se revend pas. Un ennemi vaincu vaut 1 point, une élite 5, un boss 10. Plus un gardien est rare, plus son pouvoir est fort, et long à charger.</p>` : `<h2>À partir du niveau 3</h2>
       <div class="segment" role="group" aria-label="Branche">${unit.paths.map((p, i) => `<button data-id="path${i}" aria-pressed="${i === path}">${p.name}${i === 1 && !owned?.evolved ? " (évolution)" : ""}</button>`).join("")}</div>`}
-      <p class="branch">${branch.summary}</p>${unit.attack === "aura" ? `<p class="note">Elle aide les tours dans son cercle, jamais une autre tour de soutien. Deux bonus du même genre ne se cumulent pas : le meilleur compte. Deux genres différents, oui. La vitesse n'accélère pas la production de Gravats.</p>` : ""}${table}${evolution}
+      <p class="branch">${branch.summary}</p>${unit.attack === "aura" ? `<p class="note">Elle aide les tours dans son cercle, jamais une autre tour de soutien. Deux bonus du même genre ne se cumulent pas : le meilleur compte. Deux genres différents, oui. La vitesse n'accélère pas la production de Gravats.</p>` : ""}${table}${evolution}${this.wardrobe(unit)}
       ${owned ? `<div class="two"><button class="btn" data-id="close">Fermer</button>
       <button class="btn go" data-id="team" aria-disabled="${inTeam ? !unit.power && this.profile.team.length === 1 : full}">${inTeam ? "Retirer de l'équipe" : full ? "Équipe pleine" : unit.power && this.profile.guardian ? "Prendre ce gardien" : "Mettre dans l'équipe"}</button></div>` : `<p class="note">Pas encore à toi. À invoquer tant que la bannière dure.</p><button class="btn" data-id="close">Fermer</button>`}`, {
       close: closeSheet,
       path0: () => this.unitSheet(unit, 0),
       path1: () => this.unitSheet(unit, 1),
+      ...Object.fromEntries(this.catalog.outfits.map((o) => [`tenue-${o.id}`, () => {
+        this.update(toggleOutfit(this.profile, unit.id, o.id));
+        this.unitSheet(unit, path);
+        document.querySelector<HTMLElement>(`#screen [data-id=tenue-${o.id}]`)!.focus({ preventScroll: true });
+      }])),
       team: () => { this.update(toggleTeam(this.catalog, this.profile, unit.id)); this.unitSheet(unit, path); },
       evolve: async () => {
         if (this.busy) return;
