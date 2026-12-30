@@ -1,6 +1,6 @@
 import { endlessContent, slotSince } from "./endless";
 import { parseMoves, type Move } from "./replay";
-import { createGame, isOver } from "./sim";
+import { createGame, isOver, levelCount } from "./sim";
 import type { Ally, Catalog, Cloud, Content, Enemy, GameState, RelicId, Swarm, TeamMember, Tide, Tower } from "./types";
 
 /** 2 : un socle par zone (1.0.0), ce qui a changé le numéro des dalles. */
@@ -34,7 +34,8 @@ function fill<T extends object>(model: T, raw: Record<string, unknown>): T {
 const TOWER: Tower = { id: 0, owner: 0, type: "", slot: -1, level: 0, path: 0, cooldown: 0, harvest: 0, stun: 0, target: "premier", invested: 0, strikes: 0, prey: 0, grip: 0, noise: 0, guise: "" };
 const ENEMY: Enemy = {
   id: 0, type: "", hp: 0, maxHp: 0, dist: 0, lane: 0, slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0,
-  stunIn: 0, spitIn: 0, shieldIn: 0, shieldTicks: 0, tideIn: 0, revived: false, route: 0, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0, rust: 0, rustTicks: 0, rerouted: false, leapIn: 0, leap: 0, phase: 0, gulpIn: 0, eaten: false,
+  stunIn: 0, spitIn: 0, shieldIn: 0, shieldTicks: 0, tideIn: 0, revived: false, route: 0, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0, rust: 0, rustTicks: 0, rerouted: false, leapIn: 0, leap: 0, phase: 0, gulpIn: 0, eaten: false, chain: 0,
+  count: 0, countTime: 0, stash: 0, countShare: 0, countMax: 0, countRange: 0, countEcho: 0,
 };
 const ALLY: Ally = { id: 0, look: "orpheline", route: 0, dist: 0, hits: 0, damage: 0, nature: "vif", hit: [] };
 const TIDE: Tide = { id: 0, owner: 0, route: 0, look: "vague", loot: 0, dist: 0, foe: false, hit: [], damage: 0, nature: "vif", push: 0, stunTime: 0, reach: 0 };
@@ -60,7 +61,7 @@ export function parseRun(catalog: Catalog, text: string | null): { content: Cont
 
     const base = createGame(content, team, 0);
     const state: GameState = {
-      ...fill(base, raw), run: kept, coop: null, duel: null, team, projectiles: [], events: [],
+      ...fill(base, raw), run: kept, coop: null, duel: null, team, projectiles: [], rockets: [], chains: [], events: [],
       towers: list(raw.towers).map((t) => fill(TOWER, t)).map((t) => (saved.version === 1 ? { ...t, slot: slotSince(t.slot) } : t)),
       enemies: list(raw.enemies).map((e) => fill(ENEMY, e)),
       allies: list(raw.allies).map((a) => fill(ALLY, a)),
@@ -73,9 +74,12 @@ export function parseRun(catalog: Catalog, text: string | null): { content: Cont
     const sound = ["preparation", "vague", "choix"].includes(state.phase)
       && Number.isInteger(state.wave) && state.wave >= 1 && state.wave <= content.waves.length && state.coreHp > 0
       && slots.size === state.towers.length
-      && state.towers.every((t) => team.some((m) => m.id === t.type) && t.slot in content.map.slots && [0, 1, 2, 3, 4].includes(t.level) && !!catalog.towers[t.type]!.paths[t.path])
+      && state.towers.every((t) => team.some((m) => m.id === t.type) && t.slot in content.map.slots && Number.isInteger(t.level) && t.level >= 0 && !!catalog.towers[t.type]!.paths[t.path])
       && [...state.enemies.map((e) => e.type), ...state.spawnQueue.map((s) => s.enemy)].every((id) => Object.hasOwn(content.enemies, id));
-    return sound ? { content, state, log: parseLog(catalog, saved.log) } : null;
+    if (!sound) return null;
+    // Une mise à jour a pu retirer des niveaux à un personnage : sa tour est alors au maximum.
+    for (const t of state.towers) t.level = Math.min(t.level, levelCount(catalog.towers[t.type]!) - 1);
+    return { content, state, log: parseLog(catalog, saved.log) };
   } catch {
     return null;
   }

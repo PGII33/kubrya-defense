@@ -7,10 +7,13 @@ import { DAILY, dailyContent, dailyOf, DAY, type Daily } from "./core/daily";
 import { ballot, COOP, type CoopGame } from "./core/coop";
 import { DUEL } from "./core/duel";
 import { BLOCK, chooseRelic, chooseTheme, createEndless, ENDLESS, relicOffer } from "./core/endless";
-import { evolve, isUnlocked, LESSONS, membersOf, newProfile, pull, settle, settleDaily, settleEndless, teamOf, type EndlessReward, type Profile, type Reward } from "./core/profile";
+import { evolve, isUnlocked, LESSONS, membersOf, newProfile, pull, settle, settleDaily, settleEndless, settleEvent, teamOf, type EndlessReward, type Profile, type Reward } from "./core/profile";
+import { isEventLevel } from "./core/events";
+import { clockOf, waveTitle } from "./core/countdown";
 import { floodOf, turnsAt } from "./core/route";
 import { baseId, findLevel, isHard, isTrial, nextLevelId } from "./core/levels";
-import { applyCommands, asSeat, contentAs, createGame, isOver, linkedTo, nextIsFree, rangeOf, seatOf, step, TICKS_PER_SECOND } from "./core/sim";
+import { BOUQUET } from "./core/fireworks";
+import { applyCommands, asSeat, canLaunch, contentAs, createGame, guardianOf, isGuardian, isOver, linkedTo, nextIsFree, rangeOf, seatOf, step, TICKS_PER_SECOND } from "./core/sim";
 import type { Paid, Played, Refusal } from "./core/account";
 import { bannerAt } from "./core/banner";
 import type { Player } from "./core/player";
@@ -18,6 +21,8 @@ import { MAX_SPEED, type Attempt } from "./core/replay";
 import type { Journal } from "./core/resume";
 import { online } from "./account";
 import type { Command, Content, GameEvent, GameState } from "./core/types";
+import { payingNow, seasonsNow } from "./events";
+import { dress } from "./render/looks";
 import { View } from "./render/view";
 import { clearRun, isSaving, loadProfile, loadRun, newSeed, saveProfile, saveRun } from "./save";
 import { setMusic } from "./music";
@@ -37,15 +42,26 @@ import { ROOM_WHY, say } from "./ui/room";
 import { Lobby, showDoor, showDuelEnd, showWaiting } from "./ui/duel";
 import { Hud } from "./ui/hud";
 import { Menu } from "./ui/menu";
+import { cardAt, fits, previewRange, tapSlot } from "./ui/placement";
+import { shortcutOf } from "./ui/keys";
 import { relicList, showChecking, showChoice, showDuelMenu, showEnd, showEndlessEnd, showEpilogue, showPause, showRelics, showSettings, showUnpaid, type Vote } from "./ui/screens";
-import { closeSheet, escapeSheet } from "./ui/sheet";
+import { closeSheet, escapeSheet, sheetOpen } from "./ui/sheet";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
 const app = document.querySelector<HTMLElement>("#app")!;
 const stage = document.querySelector<HTMLElement>("#stage")!;
 const floats = document.querySelector<HTMLElement>("#floats")!;
 const view = new View(canvas);
-const faces = view.portraits([...Object.keys(CATALOG.towers), ...Object.keys(CATALOG.towers).filter((id) => !CATALOG.towers[id]!.power).map((id) => `${id}-2`), ...Object.values(CATALOG.enemies).filter((e) => e.boss).map((e) => e.model), "noyau", ...CATALOG.relics.map((r) => `relique-${r.id}`)]);
+const faces = view.portraits([...Object.keys(CATALOG.towers), ...Object.keys(CATALOG.towers).filter((id) => !CATALOG.towers[id]!.power).map((id) => `${id}-2`), ...Object.values(CATALOG.enemies).filter((e) => e.boss).map((e) => e.model), "noyau", ...CATALOG.relics.map((r) => `relique-${r.id}`), ...CATALOG.outfits.flatMap((o) => [o.model, `${o.model}-2`])]);
+/** Portraits d'origine des personnages qui ont une tenue. */
+const bare = Object.fromEntries(CATALOG.outfits.flatMap(({ unit }) => [unit, `${unit}-2`]).map((id) => [id, faces[id]!]));
+/** Modèle porté par chaque personnage habillé. */
+const outfitsOf = ({ worn }: Profile): Record<string, string> => Object.fromEntries(Object.entries(worn).map(([unit, id]) => [unit, CATALOG.outfits.find((o) => o.id === id)!.model]));
+/** Les menus et la partie montrent la tenue du moment. */
+function dressFaces() {
+  Object.assign(faces, bare);
+  for (const [unit, model] of Object.entries(outfitsOf(profile))) Object.assign(faces, { [unit]: faces[model]!, [`${unit}-2`]: faces[`${model}-2`]! });
+}
 
 /** Tout ce qui n'existe que pendant une partie. */
 interface Match {
@@ -55,6 +71,8 @@ interface Match {
   seed?: number;
   /** Défi en cours : celui du jour où la partie a commencé. */
   daily?: Daily;
+  /** Niveau d'événement : jour UTC où la partie a commencé, apparences et noms des ennemis, résolutions prises. */
+  event?: { day: number; reskins: Record<string, string>; noms?: Record<string, string>; vows: string[] };
   /** Tout ce que le joueur fait, pour que le serveur rejoue la partie. */
   log: Journal | null;
   duel?: DuelRun;
@@ -67,10 +85,15 @@ interface Match {
   showResult: (() => void) | null;
 }
 let profile = loadProfile();
+dressFaces();
 let match: Match | null = null;
 let selected: number | null = null;
 let hovered: number | null = null;
-let previewRange: number | null = null;
+/** Carte survolée à la souris, et carte choisie au doigt avant de la poser. */
+let hoveredCard: string | null = null;
+let armed: string | null = null;
+/** Choisie au clavier, sans dalle : un clic sur une dalle libre la pose. */
+let armedByKey = false;
 let paused = false;
 /** Le choix de thème s'ouvre seul une fois ; ensuite, un bouton le rouvre. */
 let offered = false;
@@ -87,12 +110,19 @@ function cut() {
   clearCinema();
 }
 
+function toggleSpeed() {
+  if (match?.duel) return;
+  if (match?.shared) table?.send({ t: "rythme", rate: (table.rate % RATES.length) + 1 });
+  else speed = (speed % MAX_SPEED) + 1;
+}
+
 const hud = new Hud(faces, {
   send,
   close: () => select(null),
   togglePause: () => pause(!paused),
-  toggleSpeed: () => { if (match?.shared) table?.send({ t: "rythme", rate: (table.rate % RATES.length) + 1 }); else speed = (speed % MAX_SPEED) + 1; },
-  preview: (range) => { previewRange = range; },
+  toggleSpeed,
+  preview: (card) => { hoveredCard = card; },
+  arm: (card) => { armed = card; },
   choose: () => { if (match?.shared) voting = true; else offer(); },
   mate: gift,
   resized: () => reframe(),
@@ -100,7 +130,7 @@ const hud = new Hud(faces, {
 const menu = new Menu(CATALOG, faces, {
   play, change: remember, duel: () => door(), coop: () => tableDoor(), tutorial: () => { remember({ ...profile, tutorial: [] }); openMenu("histoire"); },
   ending: () => void ending(() => openMenu("histoire")),
-  saved: () => loadRun()?.state ?? null, resume, cash, saving: isSaving,
+  seasons, saved: () => loadRun()?.state ?? null, resume, cash, saving: isSaving,
   // Une vieille sauvegarde ne fait pas perdre le pseudo de cet appareil.
   replace: (next) => { remember({ ...next, player: next.player ?? profile.player }); openMenu("histoire"); },
   pull: async (count, hour) => {
@@ -139,6 +169,13 @@ const menu = new Menu(CATALOG, faces, {
     },
   },
 });
+/** Événements ouverts. Leurs apparences sont dessinées à la première demande, toujours depuis les menus. */
+function seasons() {
+  const open = seasonsNow();
+  const missing = open.flatMap((s) => Object.values(s.event.reskins)).filter((id) => !(id in faces));
+  if (missing.length) Object.assign(faces, view.portraits([...new Set(missing)]));
+  return open;
+}
 /** Crée le compte. Une partie infinie commencée sans lui se termine d'abord : le serveur ne l'a pas suivie. */
 async function signUp(name: string, password: string | null): Promise<Refusal | null> {
   const saved = loadRun();
@@ -160,6 +197,7 @@ async function identify(name: string): Promise<Player | null> {
 /** La progression vient du serveur. */
 function adopt(next: Profile) {
   profile = next;
+  dressFaces();
   saveProfile(next);
   if (match) menu.sync(next);
   else menu.adopt(next);
@@ -176,6 +214,7 @@ const coach = new Coach({
 function remember(next: Profile) {
   const before = isSaving();
   profile = next;
+  dressFaces();
   saveProfile(next);
   online.choose();
   // Dans les menus, un bandeau le dit et le reste.
@@ -184,9 +223,9 @@ function remember(next: Profile) {
 
 const newLog = (): Journal => ({ version: __VERSION__, auto: profile.auto, moves: [], owner: online.info?.name ?? null });
 
-const themeOf = (id: string) => CATALOG.themes.find((t) => t.id === id)!;
+const themeOf = (id: string) => [...CATALOG.themes, ...CATALOG.eventThemes].find((t) => t.id === id)!;
 
-function play(id: string) {
+function play(id: string, vows: string[] = []) {
   const team = teamOf(profile);
   if (id === ENDLESS) {
     const { content, state } = createEndless(CATALOG, team, newSeed(), profile.auto);
@@ -201,8 +240,16 @@ function play(id: string) {
     return;
   }
   const level = findLevel(CATALOG, id)!;
-  const content = contentOf(id, team);
+  const content = contentOf(id, team, vows);
   const seed = newSeed();
+  if (isEventLevel(CATALOG, id)) {
+    const season = seasonsNow().find((s) => s.event.niveaux.includes(id));
+    // Fini entre-temps, par exemple devant le bouton « Rejouer ».
+    if (!season) return openMenu("histoire");
+    const event = { day: Math.floor(Date.now() / DAY), reskins: season.event.reskins, noms: season.event.noms, vows };
+    start({ id, seed, event, log: newLog(), content, state: createGame(content, team, seed, profile.auto) }, [level.theme], `${season.event.nom} : ${level.name}`);
+    return;
+  }
   start({ id, seed, log: newLog(), content, state: createGame(content, team, seed, profile.auto) }, [level.theme],
     `${isTrial(level) ? "Épreuve :" : baseId(id)}  ${level.name}${isHard(id) ? " (Indigeste)" : ""}`);
 }
@@ -228,8 +275,8 @@ function keep() {
   if (match?.id === ENDLESS && !match.showResult) saveRun(match.state, match.log);
 }
 /** Tout ce qu'il faut au serveur pour rejouer cette partie. */
-const attemptOf = (game: string, state: GameState, { version, auto, moves }: Journal, seed: number, day = 0): Attempt =>
-  ({ version, game, seed: seed >>> 0, day, auto, team: state.team, moves: [...moves], end: state.tick });
+const attemptOf = (game: string, state: GameState, { version, auto, moves }: Journal, seed: number, day = 0, vows: string[] = []): Attempt =>
+  ({ version, game, seed: seed >>> 0, day, auto, team: state.team, moves: [...moves], end: state.tick, ...(vows.length && { vows }) });
 
 /** La scène de fin est à l'écran : elle a sa propre musique. */
 let closing = false;
@@ -245,11 +292,12 @@ async function ending(after: () => void) {
   });
 }
 
-/** Affiche la carte. Le dernier thème donne le ciel et la lumière. */
-function show(content: Content, themes: string[]) {
+/** Affiche la carte. Le dernier thème donne le ciel et la lumière. outfits : tenues portées, seul seulement. */
+function show(real: Content, themes: string[], { reskins, noms }: Partial<NonNullable<Match["event"]>> = {}, outfits: Record<string, string> = {}) {
+  const content = dress(real, reskins, noms);
   const theme = themeOf(themes.at(-1)!);
   document.body.style.setProperty("--sky", `linear-gradient(${theme.sky.join(",")})`);
-  view.load(content, theme, [...new Set(themes)].map(themeOf));
+  view.load(content, theme, [...new Set(themes)].map(themeOf), outfits);
   hud.load(content);
   select(null);
 }
@@ -525,10 +573,10 @@ function frameTable(game: Match, dt: number) {
   else if (paused && !tableMenu) hud.toast("Partie en pause", 900);
 }
 
-function start(game: Pick<Match, "id" | "seed" | "daily" | "log" | "duel" | "shared" | "content" | "state">, themes: string[], title: string) {
+function start(game: Pick<Match, "id" | "seed" | "daily" | "event" | "log" | "duel" | "shared" | "content" | "state">, themes: string[], title: string) {
   cut();
   match = { ...game, theme: themes.at(-1)!, previous: game.state, accumulator: 0, endDelay: 0, showResult: null };
-  show(game.content, themes);
+  show(game.content, themes, game.event, game.duel || game.shared ? {} : outfitsOf(profile));
   // Lancer un niveau termine l'accueil ; quitter les menus n'interrompt pas leur leçon, elle reprendra.
   if (!profile.tutorial.includes("debut")) remember({ ...profile, tutorial: [...profile.tutorial, "debut"] });
   // Le premier gardien s'explique sur la carte, sauf si le niveau a déjà sa propre leçon.
@@ -561,7 +609,8 @@ function openMenu(tab?: "histoire" | "tours" | "invocation") {
 
 function select(slot: number | null) {
   selected = slot;
-  previewRange = null;
+  armed = hoveredCard = null;
+  armedByKey = false;
 }
 
 /** Inscrit une commande au journal de la partie. */
@@ -628,6 +677,14 @@ function react({ state, content }: Match, all: GameEvent[]) {
       else showBoss(name, text, 2);
       shoot({ x: event.x, y: event.y, zoom: 0.6, rate: 0.12, left: 2, effects: 0.5 });
     } else if (event.type === "avale" && event.by === "boss") hud.toast("Il avale un monstre et se soigne !", 1800);
+    else if (event.type === "coup") {
+      float(event.x, event.y, `Dong ! ${event.toll}`);
+      if (event.toll === 12) hud.toast("Douze coups ! Bonne année !", 3200);
+      else if (event.gulp) hud.toast("Gloups ! Elle avale une tour.", 1800);
+    } else if (event.type === "bouquet") {
+      if (event.gain) float(event.x, event.y, `+${event.gain}`);
+      if (event.links === BOUQUET.from) hud.toast(`Bouquet ! Cinq fusées à la chaîne : +${event.gain} Gravats`, 1800);
+    }
     else if (event.type === "vol") {
       float(event.x, event.y, `-${event.gain}`, "lost");
       hud.toast("On te fait les poches !");
@@ -665,7 +722,7 @@ function react({ state, content }: Match, all: GameEvent[]) {
       if (floodOf(content.map, event.wave).length) sfx("suc");
       const gain = event.bonus + event.income;
       const special = CATALOG.specials.find((s) => s.id === content.waves[event.wave - 1]!.special);
-      hud.toast(`${special ? `${special.name} !` : `Vague ${event.wave}`}${gain ? ` (+${gain} Gravats)` : ""}`, special ? 2400 : 1600);
+      hud.toast(`${special ? `${special.name} !` : `${waveTitle(content, event.wave)}${clockOf(content) && event.wave === content.waves.length ? " !" : ""}`}${gain ? ` (+${gain} Gravats)` : ""}`, special ? 2400 : 1600);
     }
   }
 }
@@ -705,7 +762,7 @@ function pause(value: boolean) {
   else {
     const settings = () => showSettings(() => pause(true));
     if (id === ENDLESS) showPause(() => pause(false), null, stop, settings, state.wave ? () => openMenu("histoire") : null, relicList(CATALOG, match.state, faces));
-    else showPause(() => pause(false), () => play(id), () => openMenu("histoire"), settings);
+    else showPause(() => pause(false), () => play(id, match?.event?.vows), () => openMenu("histoire"), settings);
   }
 }
 
@@ -714,7 +771,7 @@ function go(next: { content: Content; state: GameState } | null | undefined, id:
   if (!match || !next) return false;
   note({ type: "voter", id });
   Object.assign(match, { content: next.content, state: next.state, previous: next.state, accumulator: 0, theme: next.state.run!.themes.at(-1)! });
-  show(next.content, next.state.run!.themes);
+  show(next.content, next.state.run!.themes, {}, outfitsOf(profile));
   reframe();
   keep();
   return true;
@@ -810,7 +867,7 @@ function settleRun(state: GameState, log: Journal | null): () => void {
 function finish(game: Match) {
   const { id, state } = game;
   const menu = () => openMenu("histoire");
-  const restart = () => play(id);
+  const restart = () => play(id, game.event?.vows);
   if (id === ENDLESS) {
     game.showResult = settleRun(state, game.log);
     return;
@@ -835,6 +892,25 @@ function finish(game: Match) {
       bill(reward);
       if (won) void fillBoard("defi", day, faces);
     };
+    return;
+  }
+  if (game.event) {
+    const { day, vows } = game.event;
+    const level = findLevel(CATALOG, id)!;
+    const title = won ? "Noyau sauvé !" : "Croqué !";
+    const bill = (reward: Reward) => showEnd(CATALOG, level, state, reward, reward.drop ? profile.units[reward.drop.id]!.copies : 0, faces, { restart, menu, next: null });
+    if (online.info) {
+      game.showResult = award(attemptOf(id, state, game.log!, game.seed!, day, vows), null, title, restart, () => null, (played) => bill(rewardOf(played)));
+      return;
+    }
+    const season = payingNow(id, day);
+    if (!season) {
+      game.showResult = () => showUnpaid(title, WHY.evenement, false, { restart, menu, next: null });
+      return;
+    }
+    const { profile: after, reward } = settleEvent(CATALOG, profile, season, id, state, vows);
+    remember(after);
+    game.showResult = () => bill(reward);
     return;
   }
   if (won) coach.finish();
@@ -871,7 +947,15 @@ canvas.addEventListener("pointerup", (event) => {
   if (film?.rate === 0) return cut();
   if (moved > 16 || isOver(match.state)) return;
   const slot = view.pick(event.clientX, event.clientY);
-  select(slot === selected ? null : slot);
+  const card = armed;
+  const byKey = armedByKey;
+  const tap = tapSlot(match.content, match.state, selected, slot, card, byKey);
+  select(tap.selected);
+  armed = tap.armed;
+  armedByKey = byKey && armed !== null;
+  if (tap.place) send({ type: "poser", slot: slot!, tower: tap.place });
+  // Choisie au clavier mais refusée : on dit pourquoi.
+  else if (byKey && card && armed && slot !== null) hud.toast(hud.why(slot, card));
 });
 canvas.addEventListener("pointercancel", () => { down = null; });
 canvas.addEventListener("pointermove", (event) => {
@@ -880,13 +964,42 @@ canvas.addEventListener("pointermove", (event) => {
   canvas.style.cursor = hovered === null ? "" : "pointer";
 });
 canvas.addEventListener("pointerleave", () => { hovered = null; });
+/** Touche 1 à 6 : comme toucher la carte, ou la choisir avant la dalle. */
+function pickCard(index: number) {
+  if (!match) return;
+  const { content, state } = match;
+  const card = cardAt(content, state.team, index);
+  if (!card) return;
+  if (selected !== null && fits(content, state, selected, card)) return hud.press(`#panel [data-tower="${card}"]`);
+  if (armedByKey && armed === card && selected === null) return select(null);
+  const def = content.towers[card]!;
+  if (isGuardian(def) && guardianOf(content, state)) return hud.toast("Ton gardien est déjà posé");
+  select(null);
+  armed = card;
+  armedByKey = true;
+  hud.toast(`${def.short} : clique sur une dalle libre`);
+}
+const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || target.matches("input:not([type=range]), textarea, select"));
+/** En partie, Espace lance la vague et n'appuie pas en plus sur le bouton qui a le focus. */
+function holdSpace(event: KeyboardEvent) {
+  if (event.code === "Space" && match && !sheetOpen() && !isTyping(event.target) && !event.ctrlKey && !event.altKey && !event.metaKey) event.preventDefault();
+}
+// Firefox appuie sur le bouton au relâchement de la touche.
+addEventListener("keyup", holdSpace);
 addEventListener("keydown", (event) => {
-  if (event.repeat) return;
-  if (event.key === "Escape" && escapeSheet()) return;
+  holdSpace(event);
+  const shortcut = shortcutOf(event, { typing: isTyping(event.target), sheet: sheetOpen() });
+  if (!shortcut) return;
+  if (shortcut === "echap" && escapeSheet()) return;
   if (!match || isOver(match.state)) return;
-  if (event.key === "Escape" && selected !== null) select(null);
-  else if (event.key === "Escape" || event.key.toLowerCase() === "p") pause(!paused);
-  else if (event.key.toLowerCase() === "e" && !paused) send({ type: "pouvoir" });
+  if (typeof shortcut === "object") pickCard(shortcut.carte);
+  else if (shortcut === "echap" && (selected !== null || armed !== null)) select(null);
+  else if (shortcut === "echap" || shortcut === "pause") pause(!paused);
+  else if (shortcut === "pouvoir") { if (!paused) send({ type: "pouvoir" }); }
+  else if (shortcut === "lancer") { if (canLaunch(match.content, match.state)) send({ type: "lancerVague" }); }
+  else if (shortcut === "vitesse") toggleSpeed();
+  else if (shortcut === "ameliorer") hud.upgrade();
+  else hud.press('[data-do="sell"]');
 });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;
@@ -970,9 +1083,11 @@ function frame(now: number) {
   const { state, previous, accumulator, content } = match;
   const shown = selected ?? hovered;
   const tower = shown === null ? undefined : state.towers.find((t) => t.slot === shown);
-  view.select(shown, tower ? rangeOf(content, state, tower) : selected === null ? 0 : previewRange ?? content.towers[state.team[0]!.id]!.base[0]!.range,
+  // Sans tour sur la dalle, la portée est celle de la carte survolée ou choisie, et d'elle seule.
+  const card = tower || shown === null ? null : [hoveredCard, armed].find((c) => c && fits(content, state, shown, c));
+  view.select(shown, tower ? rangeOf(content, state, tower) : card ? previewRange(content, state, shown!, card) : 0,
     tower ? linkedTo(content, state, tower).map((t) => t.slot) : []);
-  hud.update(state, selected, paused, match.shared ? table?.rate || 1 : speed);
+  hud.update(state, selected, paused, match.shared ? table?.rate || 1 : speed, armed);
   view.focus(film);
   view.render(previous, state, isOver(state) ? 1 : accumulator / TICK, paused ? 0 : dt * (film?.effects ?? 1), !paused);
   if (!paused && view.adapt(real)) reframe();

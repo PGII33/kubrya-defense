@@ -105,6 +105,23 @@ describe.skipIf(!SERVER)("serveur", () => {
     expect(again.account.profile.prismes).toBe(first.account.profile.prismes);
   }, 200_000);
 
+  it("Nouvel An : le serveur rejoue avec les résolutions, donne la tenue, et garde celle que l'on porte", async () => {
+    const units = Object.fromEntries(["pip", ...PLANS.complete.order].map((id) => [id, { copies: 1, evolved: true }]));
+    const { key } = await join({ units });
+    const vows = CATALOG.eventLevels.find((l) => l.id === "compte-a-rebours")!.vows!.list.map((v) => v.id);
+    const { attempt, state } = record("compte-a-rebours", { ...PLANS.complete, path: 1 }, Math.floor(Math.random() * 2 ** 32), { day: Math.floor(Date.now() / 86_400_000), vows });
+    expect(state.phase).toBe("victoire");
+    const game: Attempt = { ...attempt, version };
+    // Une tenue ne se réclame pas.
+    expect((await ask("choix", key, { choices: { team: ["pip"], outfits: { pip: ["minuit"] }, worn: { pip: "minuit" } } })).profile).toMatchObject({ outfits: {}, worn: {} });
+    expect(await ask("partie", key, { attempt: { ...game, vows: ["dormir"] } })).toEqual({ error: "partie" });
+    await sleep((state.tick / TICKS_PER_SECOND / MAX_SPEED) * 1000);
+    const { paid, account } = await ask<Played>("partie", key, { attempt: game });
+    expect(paid.reward).toMatchObject({ won: true, firstClear: true, outfit: "minuit", drop: { id: "seconde", isNew: true } });
+    expect(account.profile.outfits).toEqual({ pip: ["minuit"] });
+    expect((await ask("choix", key, { choices: { team: ["pip"], worn: { pip: "minuit" } } })).profile.worn).toEqual({ pip: "minuit" });
+  }, 200_000);
+
   it("mode infini : vérifié en route, classé, et payé même si le jeu change de version", async () => {
     const { key, name } = await join({ cleared: { "1-4": 20 } });
     const { attempt, state } = record("infini", { ...PLANS.depart }, Math.floor(Math.random() * 2 ** 32), { until: 8000 });

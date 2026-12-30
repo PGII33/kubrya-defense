@@ -3,11 +3,11 @@ import { CATALOG, contentOf } from "../src/content";
 import {
   canEvolve, COPIES_TO_EVOLVE, defeatPrismes, evolve, gachaRates, RUNIQUE_PITY, isUnlocked, LESSONS, newProfile, parseProfile, PITY, pull, settle, teamOf, toggleTeam, type Profile,
 } from "../src/core/profile";
-import { BANNER_SIZE, bannerAt, gachaPool, starOf } from "../src/core/banner";
+import { bannerAt, gachaPool, starOf } from "../src/core/banner";
 import { FACTION_BONUS, factionsOf } from "../src/core/factions";
 import { nextLevelId } from "../src/core/levels";
 import { createGame } from "../src/core/sim";
-import type { GameState } from "../src/core/types";
+import type { Catalog, GameState, TowerDef } from "../src/core/types";
 
 const BANNER = bannerAt(CATALOG, 0);
 const fresh = (seed = 1) => newProfile(CATALOG, seed);
@@ -100,26 +100,53 @@ describe("invocation", () => {
 describe("bannières", () => {
   const hours = Array.from({ length: 600 }, (_, i) => 499_000 + i);
   const ids = (hour: number) => bannerAt(CATALOG, hour).map((t) => t.id);
-  it("est la même pour tous à la même heure, sans doublon et à la bonne taille", () => {
+  const rarities = (banner: TowerDef[]) => banner.map((t) => t.rarity);
+  const COMPOSITION = ["taille", "taille", "taille", "taille", "poli", "poli", "poli", "grave", "grave", "runique"];
+  /** Chaque personnage du gacha revient en 9 heures au plus, et le Gravé de l'heure change toujours. */
+  const staysFair = (catalog: Catalog, limit = 9) => {
+    const banners = hours.map((hour) => bannerAt(catalog, hour));
+    for (let i = 1; i < banners.length; i++) expect(starOf(banners[i]!)).not.toBe(starOf(banners[i - 1]!));
+    for (const unit of gachaPool(catalog)) {
+      const seen = hours.filter((_, i) => banners[i]!.includes(unit));
+      expect(seen.length, unit.id).toBeGreaterThan(0);
+      for (let i = 1; i < seen.length; i++) expect(seen[i]! - seen[i - 1]!, unit.id).toBeLessThanOrEqual(limit);
+    }
+  };
+  it("est la même pour tous à la même heure, avec 10 cartes sans doublon", () => {
     for (const hour of hours) {
       const banner = bannerAt(CATALOG, hour);
       expect(ids(hour)).toEqual(ids(hour));
-      expect(new Set(banner).size).toBe(banner.length);
-      expect(banner.map((t) => t.rarity)).toEqual(["taille", "taille", "poli", "poli", "grave", "runique", "runique"]);
-      expect(banner.filter((t) => t.power)).toHaveLength(1);
-    }
-    expect(BANNER_SIZE.brut).toBe(0);
-  });
-  it("change de Gravé à chaque heure, et chaque personnage revient vite", () => {
-    for (const hour of hours) expect(starOf(bannerAt(CATALOG, hour))).not.toBe(starOf(bannerAt(CATALOG, hour + 1)));
-    for (const { id } of gachaPool(CATALOG)) {
-      const seen = hours.filter((hour) => ids(hour).includes(id));
-      for (let i = 1; i < seen.length; i++) expect(seen[i]! - seen[i - 1]!).toBeLessThanOrEqual(9);
+      expect(new Set(banner).size).toBe(10);
+      expect(rarities(banner)).toEqual(COMPOSITION);
     }
   });
-  it("la place Runique alterne entre L'Aiguilleur et La Recolleuse, une heure sur deux", () => {
-    const runique = (hour: number) => bannerAt(CATALOG, hour).find((t) => t.rarity === "runique" && !t.power)!.id;
-    for (const hour of hours) expect([runique(hour), runique(hour + 1)].sort()).toEqual(["aiguilleur", "recolleuse"]);
+  it("change de Gravé à chaque heure, et chaque personnage revient vite", () => staysFair(CATALOG));
+  it("la place Runique tourne entre ses trois personnages, gardien compris", () => {
+    for (const hour of hours) {
+      const banner = bannerAt(CATALOG, hour);
+      const runique = banner.filter((t) => t.rarity === "runique");
+      expect(runique).toHaveLength(1);
+      // Maître Bourdon est le seul gardien du gacha : pas de gardien quand la place n'est pas à lui.
+      expect(banner.filter((t) => t.power)).toEqual(runique.filter((t) => t.id === "bourdon"));
+      expect(bannerAt(CATALOG, hour + 1).find((t) => t.rarity === "runique")).not.toBe(runique[0]);
+    }
+  });
+  it.each([["souche", "poli"], ["scaphandre", "grave"]])("le gardien %s occupe une place de sa rareté (%s)", (id, rarity) => {
+    const catalog: Catalog = { ...CATALOG, towers: { ...CATALOG.towers, [id]: { ...CATALOG.towers[id]!, sources: ["gacha"] } } };
+    for (const hour of hours) {
+      const banner = bannerAt(catalog, hour);
+      expect(new Set(banner).size).toBe(10);
+      expect(rarities(banner)).toEqual(COMPOSITION);
+      expect(banner.filter((t) => t.rarity === rarity && t.power).map((t) => t.id)).toEqual([id]);
+      expect(starOf(banner).power).toBeUndefined();
+    }
+    // Un gardien qui prend une place fait attendre un peu plus les autres.
+    staysFair(catalog, 11);
+  });
+  it("montre tous les personnages d'une rareté trop petite, sans doublon", () => {
+    const few = ["mousso", "coucou", "boulon", "minuit", "aiguilleur"];
+    const catalog: Catalog = { ...CATALOG, towers: Object.fromEntries(few.map((id) => [id, CATALOG.towers[id]!])) };
+    for (const hour of hours) expect(bannerAt(catalog, hour).map((t) => t.id).sort()).toEqual([...few].sort());
   });
   it("ne donne que ses propres personnages, même à la garantie", () => {
     for (let hour = 499_000; hour < 499_040; hour++)
@@ -166,9 +193,8 @@ describe("gardiens", () => {
   });
   it("est garanti en 120 tirages, et un doublon rend 150 Prismes sans évolution", () => {
     const ready = { ...fresh(), prismes: 100, runiquePity: RUNIQUE_PITY - 1 };
-    // Une bannière a aussi un Runique ordinaire : la garantie donne l'un ou l'autre.
-    expect(["bourdon", "aiguilleur", "recolleuse"]).toContain(pull(CATALOG, ready, 1, BANNER)!.gains[0]!.id);
-    const only = BANNER.filter((t) => t.power || t.rarity !== "runique");
+    // La place Runique tourne : on prend une heure où elle est à Maître Bourdon.
+    const only = Array.from({ length: 9 }, (_, hour) => bannerAt(CATALOG, hour)).find((banner) => banner.some((t) => t.id === "bourdon"))!;
     const first = pull(CATALOG, ready, 1, only)!;
     expect(first.gains[0]).toMatchObject({ id: "bourdon", isNew: true });
     expect(first.profile).toMatchObject({ runiquePity: 0, pity: 0, guardian: "bourdon" });
@@ -179,9 +205,6 @@ describe("gardiens", () => {
   it("le compteur de la 0.6.0 est repris", () => {
     const { runiquePity: _, ...old } = fresh();
     expect(parseProfile(CATALOG, JSON.stringify({ ...old, guardianPity: 57 }))!.runiquePity).toBe(57);
-  });
-  it("chaque bannière montre un gardien, à côté des autres personnages", () => {
-    for (let hour = 0; hour < 50; hour++) expect(bannerAt(CATALOG, hour).filter((t) => t.power)).toHaveLength(1);
   });
   it("ne compte pas dans les bonus de faction", () => {
     expect(factionsOf(CATALOG.towers, ["mousso", "souche"])).toEqual(factionsOf(CATALOG.towers, ["mousso"]));

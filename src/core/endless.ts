@@ -2,7 +2,7 @@ import { withFactions } from "./factions";
 import { pathLength, pointAt } from "./path";
 import { relicPool, withRelics } from "./relics";
 import { nextRandom } from "./rng";
-import { withSpecials } from "./specials";
+import { usualSpecials, withSpecials } from "./specials";
 import { createGame, mend } from "./sim";
 import type { Catalog, Content, EndlessRun, GameState, MapDef, RelicDef, TeamMember, ThemeDef, WaveDef } from "./types";
 
@@ -60,7 +60,7 @@ function slotsOf(path: Point[], count: number, players: number): Point[] {
   const cells: { x: number; y: number; seen: number }[] = [];
   for (let x = 0; x < WIDTH; x++)
     for (let y = 0; y < HEIGHT; y++)
-      if (!road.some((p) => p.x === x && p.y === y)) cells.push({ x, y, seen: road.filter((p) => (p.x - x) ** 2 + (p.y - y) ** 2 <= 4).length });
+      if (!road.some((p) => p.x === x && p.y === y)) cells.push({ x, y, seen: road.filter((p) => (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) <= 4).length });
   cells.sort((a, b) => b.seen - a.seen || a.x - b.x || a.y - b.y);
   const kept: Point[] = [];
   for (const { x, y } of cells) {
@@ -132,7 +132,7 @@ export function wavesOf(catalog: Catalog, theme: ThemeDef, before: ThemeDef | un
   });
 }
 
-const specialOf = (catalog: Catalog, seed: number, block: number) => catalog.specials[Math.floor(roll(seed, 600 + block) * catalog.specials.length)]!.id;
+const specialOf = (catalog: Catalog, seed: number, block: number) => usualSpecials(catalog)[Math.floor(roll(seed, 600 + block) * usualSpecials(catalog).length)]!.id;
 
 function wavesFor(catalog: Catalog, run: EndlessRun): WaveDef[] {
   const themes = run.themes.map((id) => catalog.themes.find((t) => t.id === id)!);

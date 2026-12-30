@@ -3,8 +3,8 @@ import type { Content, GameEvent, GameState } from "./core/types";
 import { musicVolume, volume } from "./settings";
 
 /** Bruitages fabriqués par le navigateur : aucun fichier à télécharger. Ce module écoute le jeu et n'y change rien. */
-interface Tone { type?: OscillatorType; from: number; to?: number; time: number; gain: number; at?: number }
-interface Noise { filter?: BiquadFilterType; from: number; to?: number; q?: number; time: number; gain: number; at?: number }
+interface Tone { type?: OscillatorType; from: number; to?: number; time: number; gain: number; at?: number; attack?: number }
+interface Noise { filter?: BiquadFilterType; from: number; to?: number; q?: number; time: number; gain: number; at?: number; attack?: number }
 interface Kit { tone(tone: Tone): void; noise(noise: Noise): void }
 interface Sound {
   /** Millisecondes minimales entre deux lectures : à x4, vingt tours tirent en même temps. */
@@ -90,6 +90,11 @@ export const SOUNDS = {
   phase: { gap: 300, play: (k: Kit) => { boom(k, 2); tune(k, [-14, -15, -20], 0.18, 0.5, 0.18, "sawtooth", 0.15); } },
   avale: { gap: 140, play: (k: Kit) => { k.tone({ type: "sine", from: 520, to: 90, time: 0.2, gain: 0.25 }); k.noise({ filter: "lowpass", from: 500, time: 0.08, gain: 0.25, at: 0.16 }); } },
   "pouvoir-gouter": { gap: 300, play: (k: Kit) => { k.tone({ type: "sawtooth", from: 70, to: 260, time: 0.5, gain: 0.16 }); boom(k, 2.2); for (const at of [0.5, 0.68, 0.86]) { k.noise({ from: 2200, time: 0.05, gain: 0.3, at }); k.tone({ type: "sine", from: 200, to: 70, time: 0.12, gain: 0.25, at }); } } },
+  // Vagues pétaradantes et compte à rebours
+  fusee: { gap: 90, minor: true, play: (k: Kit) => k.tone({ type: "sine", from: 700, to: 1900, time: 0.32, gain: 0.07 }) },
+  petard: { gap: 70, minor: true, play: (k: Kit) => { k.noise({ from: 1200, to: 300, time: 0.16, gain: 0.22 }); for (const at of [0.08, 0.13, 0.19]) k.noise({ filter: "highpass", from: 4200, time: 0.03, gain: 0.08, at }); } },
+  bouquet: { gap: 200, play: (k: Kit) => { boom(k, 1.1); sparkle(k, 0.06, 8); } },
+  coup: { gap: 90, play: (k: Kit) => { for (const [from, gain] of [[147, 0.3], [294, 0.16], [353, 0.1], [441, 0.07], [588, 0.05]] as const) k.tone({ type: "sine", from, time: 1.5, gain }); k.noise({ from: 1600, time: 0.04, gain: 0.16 }); } },
   roulement: { gap: 110, play: (k: Kit) => { k.tone({ type: "sine", from: 180, to: 48, time: 0.3, gain: 0.3 }); k.noise({ from: 500, time: 0.08, gain: 0.18 }); } },
   maree: { gap: 300, play: (k: Kit) => { k.tone({ type: "sawtooth", from: 82, time: 0.9, gain: 0.2 }); k.noise({ from: 200, to: 1300, q: 0.6, time: 1.3, gain: 0.3, at: 0.2 }); } },
   trempee: { gap: 120, play: (k: Kit) => { k.noise({ from: 1300, to: 300, time: 0.22, gain: 0.25 }); k.tone({ type: "sine", from: 500, to: 160, time: 0.18, gain: 0.15 }); } },
@@ -103,6 +108,11 @@ export const SOUNDS = {
   fin: { gap: 300, play: (k: Kit) => { boom(k, 2); FANFARE.runique(k); tune(k, [3, 7, 10, 15, 19, 22, 27], 0.16, 0.9, 0.12, "triangle", 0.8); sparkle(k, 1.2, 16); } },
   battement: { gap: 30, play: (k: Kit) => k.tone({ type: "sine", from: 130, to: 60, time: 0.14, gain: 0.28 }) },
   evolution: { gap: 100, play: (k: Kit) => { boom(k, 1.7); FANFARE.runique(k); } },
+  // La Dernière Seconde et Mirette
+  "tir-seconde": { gap: 65, minor: true, play: (k: Kit) => { k.tone({ type: "square", from: 2100, to: 1700, time: 0.025, gain: 0.05 }); k.noise({ filter: "highpass", from: 3000, time: 0.07, gain: 0.06, at: 0.02 }); } },
+  decompte: { gap: 140, minor: true, play: (k: Kit) => { for (const [at, from] of [[0, 1300], [0.13, 980]] as const) k.tone({ type: "square", from, time: 0.035, gain: 0.06, at }); } },
+  echeance: { gap: 130, minor: true, play: (k: Kit) => { for (const [note, gain] of [[10, 0.15], [17, 0.07], [26, 0.04]] as const) k.tone({ type: "sine", from: NOTE(note), time: 0.55, gain }); k.noise({ filter: "lowpass", from: 1100, to: 200, time: 0.16, gain: 0.18 }); } },
+  attroupement: { gap: 220, minor: true, play: (k: Kit) => { tune(k, [-2, 3, 7], 0.07, 0.16, 0.06, "sawtooth"); k.noise({ filter: "highpass", from: 4200, time: 0.12, gain: 0.07, at: 0.14 }); } },
   ...wrap("tir", SHOTS, 65, true),
   ...wrap("rang", FANFARE, 30, false),
 } as Record<string, Sound>;
@@ -124,11 +134,11 @@ let voices = 0;
 /** pitch : petite variation, pour que cent tirs ne sonnent pas pareil. counted : ces sons comptent dans le bruit ambiant. */
 export function kitOf(ctx: BaseAudioContext, out: AudioNode, pitch = 1, counted = true): Kit {
   const start = ctx.currentTime + 0.005;
-  const voice = (source: AudioScheduledSourceNode, chain: AudioNode, { gain, time, at = 0 }: Tone | Noise) => {
+  const voice = (source: AudioScheduledSourceNode, chain: AudioNode, { gain, time, at = 0, attack = 0.004 }: Tone | Noise) => {
     const envelope = ctx.createGain();
     const from = start + at;
     envelope.gain.setValueAtTime(0, from);
-    envelope.gain.linearRampToValueAtTime(gain, from + 0.004);
+    envelope.gain.linearRampToValueAtTime(gain, from + attack);
     envelope.gain.exponentialRampToValueAtTime(0.0005, from + time);
     chain.connect(envelope).connect(out);
     if (counted) voices++;
@@ -216,7 +226,7 @@ export function playEvents(content: Content, state: GameState, events: GameEvent
     } else if (event.type === "vague") sfx("vague");
     else if (event.type === "tir") {
       const tower = state.towers.find((t) => t.id === event.tower);
-      if (tower) sfx(`tir-${content.towers[tower.type]!.faction}`);
+      if (tower) sfx(`tir-${tower.type}` in SOUNDS ? `tir-${tower.type}` : `tir-${content.towers[tower.type]!.faction}`);
     } else if (event.type === "pouvoir") sfx(`pouvoir-${event.kind}`);
     else if (event.type === "maree") sfx(event.look === "train" ? "train" : "maree");
     else sfx(event.type);

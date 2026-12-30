@@ -1,4 +1,4 @@
-import type { MapDef, ThemeDef } from "../core/types";
+import type { MapDef, Scenery } from "../core/types";
 import { pathLength, pointAt } from "../core/path";
 import { pathOf } from "../core/route";
 import { ball, bakeModel, type VoxelBox, type VoxelModel } from "./voxel";
@@ -7,7 +7,7 @@ import { ball, bakeModel, type VoxelBox, type VoxelModel } from "./voxel";
 const N = 4;
 
 /** Construit l'île entière en un seul modèle, à partir de la carte. Le dessus de l'herbe est à y = 0. */
-export function bakeIsland(map: MapDef, main: ThemeDef, themes: ThemeDef[]): VoxelModel {
+export function bakeIsland(map: MapDef, main: Scenery, themes: Scenery[]): VoxelModel {
   const zones = (map.zones ?? [{ theme: main.id, x: 0, y: 0, width: map.width, height: map.height }])
     .map((zone) => ({ ...zone, theme: themes.find((t) => t.id === zone.theme) ?? main }));
   /** Cases qui séparent un point d'une zone ; 0 : dedans. */
@@ -50,6 +50,7 @@ export function bakeIsland(map: MapDef, main: ThemeDef, themes: ThemeDef[]): Vox
       // Bords grignotés : Gloutombre est passé par là.
       if (edge && noise(x, y) < 0.42) continue;
       boxes.push(cell(x, y, -3, -1, theme.ground[(x + y) & 1]!));
+      if (theme.decor === "cadran" && !edge) boxes.push(...rim(map, x, y));
       const roll = noise(x + 31, y + 17);
       if (pedestals.has(key(x, y))) {
         // Socle du gardien : doré, pour qu'on le repère au premier regard.
@@ -164,4 +165,29 @@ function belly(x: number, z: number, roll: number, back: boolean): VoxelBox[] {
   if (roll < 0.4) return [[x + 1, x + 1, 0, 0, z, z, "#c97088"], [x - 1, x - 1, 0, 0, z + 1, z + 1, "#8a3f5c"]];
   return [];
 }
-const DECOR = { ventre: belly, gare: station, rayons: shelves, grenier: clutter, recif: reef, cuisine: kitchen, foire: fair };
+/** Cadran : bouteilles et pendules au fond, confettis sur les bords. Le milieu reste nu, pour qu'on lise les heures. */
+function party(x: number, z: number, roll: number, back: boolean): VoxelBox[] {
+  if (!back) return [];
+  if (roll < 0.2) return [[x - 1, x + 1, 0, 4, z - 1, z + 1, "#2f6b4f"], [x, x, 5, 7, z, z, "#2f6b4f"], [x, x, 8, 8, z, z, "#ffd24d"], [x - 1, x + 1, 2, 3, z + 1, z + 1, "#fff6df"]];
+  if (roll < 0.36) return [[x, x, 0, 4, z, z, "#8a5f2c"], [x - 1, x + 1, 5, 7, z, z + 1, "#d9a441"], [x, x, 6, 7, z + 1, z + 1, "#fff6df"]];
+  if (roll < 0.7) return [[x, x, 0, 0, z, z, "#ff7ac0"], [x + 2, x + 2, 0, 0, z + 1, z + 1, "#7ffbe6"], [x - 1, x - 1, 0, 0, z + 2, z + 2, "#ffd24d"]];
+  return [];
+}
+/** Le liseré qui relie les dalles des heures, et le moyeu sous le Noyau. */
+function rim({ width, height }: MapDef, x: number, y: number): VoxelBox[] {
+  const [vx, vz] = [x * N, y * N];
+  const along = (y === 1 || y === height - 2) && x > 0 && x < width - 1;
+  const across = (x === 1 || x === width - 2) && y > 0 && y < height - 1;
+  const boxes: VoxelBox[] = [];
+  if (along) boxes.push([vx - 1, vx + 2, -1, -1, vz, vz + 1, "#6673c4"]);
+  if (across) boxes.push([vx, vx + 1, -1, -1, vz - 1, vz + 2, "#6673c4"]);
+  if (along && across) return [[vx, vx + 1, -1, -1, vz, vz + 1, "#6673c4"]];
+  const [cx, cz] = [((width - 1) / 2) * N + 0.5, ((height - 1) / 2) * N + 0.5];
+  for (let a = vx - 1; a <= vx + 2; a++)
+    for (let b = vz - 1; b <= vz + 2; b++) {
+      const far = Math.hypot(a - cx, b - cz);
+      if (far < 5.2) boxes.push([a, a, -1, -1, b, b, far > 4 ? "#d9a441" : "#56629f"]);
+    }
+  return boxes;
+}
+const DECOR = { cadran: party, ventre: belly, gare: station, rayons: shelves, grenier: clutter, recif: reef, cuisine: kitchen, foire: fair };

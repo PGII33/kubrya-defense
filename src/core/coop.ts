@@ -2,7 +2,7 @@ import { chooseRelic, chooseTheme, coopContent, firstTheme, offerOf, relicOffer 
 import { withFactions } from "./factions";
 import { parseTeam } from "./replay";
 import { nextRandom } from "./rng";
-import { applyAs, createGame, isOver, step, TICKS_PER_SECOND } from "./sim";
+import { applyAs, createGame, isOver, levelCount, step, TICKS_PER_SECOND } from "./sim";
 import type { Catalog, Command, Content, EndlessRun, GameEvent, GameState, TeamMember } from "./types";
 
 /** Identifiant du mode, à la place d'un numéro de niveau. */
@@ -111,7 +111,7 @@ export function thaw(catalog: Catalog, text: string): CoopGame | null {
     if (!run || !coop || !Number.isFinite(state.tick) || !run.themes.length || !run.themes.every((id) => catalog.themes.some((t) => t.id === id))) return null;
     if (!run.relics.every((id) => catalog.relics.some((r) => r.id === id)) || !coop.seats.every((s) => parseTeam(catalog, s.team))) return null;
     const content = coopContent(catalog, coop.seats.map((s) => s.team), run);
-    const sound = state.towers.every((t) => coop.seats[t.owner]?.team.some((m) => m.id === t.type) && content.map.slots[t.slot] && !!catalog.towers[t.type]!.paths[t.path] && t.level >= 0 && t.level < 5)
+    const sound = state.towers.every((t) => coop.seats[t.owner]?.team.some((m) => m.id === t.type) && content.map.slots[t.slot] && !!catalog.towers[t.type]!.paths[t.path] && t.level >= 0 && t.level < levelCount(catalog.towers[t.type]!))
       && [...state.enemies.map((e) => e.type), ...state.spawnQueue.map((s) => s.enemy)].every((id) => Object.hasOwn(content.enemies, id));
     return sound ? { content, state } : null;
   } catch {

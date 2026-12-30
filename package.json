@@ -1,6 +1,6 @@
 {
   "name": "kubrya-defense",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,9 +9,9 @@
     "preview": "vite preview --host",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc -p server --noEmit",
-    "serveur": "wrangler dev",
+    "serveur": "wrangler dev --var EVENEMENTS_OUVERTS:1",
     "serveur:publier": "wrangler deploy --env=\"\"",
-    "essai:publier": "VITE_SERVEUR=https://kubrya-essai.kubrya-defense.workers.dev vite build --outDir dist-essai && wrangler deploy --env essai"
+    "essai:publier": "VITE_EVENEMENTS_OUVERTS=1 VITE_SERVEUR=https://kubrya-essai.kubrya-defense.workers.dev vite build --outDir dist-essai && wrangler deploy --env essai"
   },
   "dependencies": {
     "@fontsource/lilita-one": "^6.0.0",

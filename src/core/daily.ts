@@ -1,7 +1,7 @@
 import { wavesOf } from "./endless";
 import { FACTION_BONUS, withFactions, type BonusFaction } from "./factions";
 import { nextRandom } from "./rng";
-import { withSpecials } from "./specials";
+import { usualSpecials, withSpecials } from "./specials";
 import type { Catalog, Content, DailyRuleId, EnemyDef, LevelDef, TeamMember, TowerDef, TowerLevel, WaveDef } from "./types";
 
 /** Identifiant du mode, à la place d'un numéro de niveau. */
@@ -30,7 +30,7 @@ export function dailyOf(catalog: Catalog, day: number): Daily {
   const rule = rules[((day % rules.length) * shift) % rules.length]!;
   const faction = pick(Object.keys(FACTION_BONUS) as BonusFaction[]);
   // Une vague spéciale dans chaque moitié, jamais avec un boss.
-  const special = [pick(catalog.specials).id, pick(catalog.specials).id];
+  const special = [pick(usualSpecials(catalog)).id, pick(usualSpecials(catalog)).id];
   return {
     day, rule, faction: rule === "vedette" ? faction : null,
     level: {
@@ -53,7 +53,7 @@ function applyRule(content: Content, { rule, faction }: Daily): Content {
   const tune = (keep: (t: TowerDef) => boolean, change: (level: TowerLevel) => TowerLevel) => ({ ...content, towers: each(towers, (t) =>
     (keep(t) ? { ...t, base: t.base.map(change), paths: t.paths.map((p) => ({ ...p, levels: p.levels.map(change) })) } : t)) });
   const hit = (level: TowerLevel, by: number): TowerLevel =>
-    ({ ...level, ...(level.damage && { damage: round(level.damage * by, 10) }), ...(level.burn && { burn: round(level.burn * by, 10) }) });
+    ({ ...level, ...(level.damage && { damage: round(level.damage * by, 10) }), ...(level.burn && { burn: round(level.burn * by, 10) }), ...(level.countMax && { countMax: round(level.countMax * by, 10) }) });
   if (rule === "course") return foes((e) => ({ speed: round(e.speed * 1.35), hp: Math.round(e.hp * 0.85) }));
   if (rule === "geants") return { ...foes((e) => (e.coreDamage > 1 ? {} : { hp: e.hp * 2, reward: e.reward * 2 })), waves: crowd(0.5) };
   if (rule === "foule") return { ...foes((e) => (e.coreDamage > 1 ? {} : { hp: Math.round(e.hp * 0.55), reward: Math.max(1, Math.round(e.reward * 0.6)) })), waves: crowd(1.8) };

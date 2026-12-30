@@ -1,5 +1,8 @@
 import type { Catalog, Content, EnemyDef, SpecialWave } from "./types";
 
+/** Vagues spéciales que le hasard peut tirer. Celles des événements n'y sont pas. */
+export const usualSpecials = ({ specials }: Pick<Catalog, "specials">): SpecialWave[] => specials.filter((s) => !s.event);
+
 /** Gravats en plus pour chaque ennemi d'une vague spéciale. */
 const BONUS = 1.25;
 /** Une élite encaisse déjà beaucoup : sa cuirasse est deux fois plus fine. */
@@ -10,7 +13,7 @@ function changed(def: EnemyDef, special: SpecialWave): EnemyDef {
   return {
     ...def, special: special.id,
     hp: Math.round(def.hp * (special.hp ?? 1)), speed: def.speed * (special.speed ?? 1), reward: Math.round(def.reward * BONUS),
-    armor: def.armor + armor, slowResist: Math.max(def.slowResist, special.slowResist ?? 0), ...(special.fireproof && { fireproof: true }),
+    armor: def.armor + armor, slowResist: Math.max(def.slowResist, special.slowResist ?? 0), ...(special.fireproof && { fireproof: true }), ...(special.burst && { burst: special.burst }),
   };
 }
 

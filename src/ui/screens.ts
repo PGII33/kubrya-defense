@@ -7,6 +7,7 @@ import type { Catalog, GameState, LevelDef, RelicDef } from "../core/types";
 import { boardSlot } from "./board";
 import { RARITY } from "./labels";
 import { sfx, updateVolume } from "../audio";
+import { SHORTCUTS } from "./keys";
 import { updateMusicVolume } from "../music";
 import { motion, musicVolume, setSettings, volume, wantsLess, type Motion } from "../settings";
 import { openSheet } from "./sheet";
@@ -65,6 +66,7 @@ export function showSettings(back: () => void, backup?: () => void) {
     ${slider("volume", "Sons", volume(), "Coupés")}${slider("music", "Musique", musicVolume(), "Coupée")}
     <h2>Animations</h2><div class="segment" role="group" aria-label="Animations">${MOTION.map(([id, label]) => `<button data-id="${id}" aria-pressed="${motion() === id}">${label}</button>`).join("")}</div>
     <p class="note">${wantsLess() ? "Ton appareil demande moins d'animations (accessibilité ou économie d'énergie). Choisis « Complètes » pour tout voir quand même." : "« Douces » retire les flashs et les secousses."}</p>
+    <div class="shortcuts"><h2>Raccourcis clavier</h2><dl>${SHORTCUTS.map(([keys, action]) => `<dt><kbd>${keys}</kbd></dt><dd>${action}</dd>`).join("")}</dl></div>
     ${backup ? '<button class="btn" data-id="backup">Sauvegarde<small>La copier ou en reprendre une</small></button>' : ""}
     <button class="btn go" data-id="close">Fermer</button>`, {
     close: back, backup: backup ?? (() => {}),
@@ -146,9 +148,11 @@ export function showEnd(catalog: Catalog, level: LevelDef, state: GameState, rew
         <span>${RARITY[unit.rarity]}${drop.isNew ? ", nouveau !" : drop.refund ? `, en double : +${drop.refund} Prismes` : `, exemplaire ${copies} sur ${COPIES_TO_EVOLVE}`}</span></div></div>` : "";
   const guest = reward.gift && catalog.towers[reward.gift]!;
   const gift = guest ? `<div class="loot r-${guest.rarity}"><img src="${faces[guest.id]}" alt="" /><div><b>${guest.name}</b><span>${RARITY[guest.rarity]}. Un gardien te rejoint ! Il attend sur le socle doré de chaque carte.</span></div></div>` : "";
+  const prize = reward.outfit && catalog.outfits.find((o) => o.id === reward.outfit)!;
+  const outfit = prize ? `<div class="loot vow-prize on"><img src="${faces[prize.model]}" alt="" /><div><b>${prize.name}</b><span>Résolutions tenues ! La tenue t'attend dans la fiche de ${catalog.towers[prize.unit]!.short}.</span></div></div>` : "";
   openSheet(`<h1 id="screen-title">${won ? "Noyau sauvé !" : "Croqué !"}${isHard(level.id) ? "<small>Indigeste</small>" : ""}</h1><p>${text}</p>
     <div class="gains"><span class="gem">+${reward.prismes} Prismes</span>${reward.colle ? `<span class="glue">+${reward.colle} Colle</span>` : ""}</div>
-    ${reward.firstClear ? `<p class="note">Bonus de première victoire compris.</p>` : ""}${gift}${loot}
+    ${reward.firstClear ? `<p class="note">Bonus de première victoire compris.</p>` : ""}${outfit}${gift}${loot}
     <dl><dt>Vagues</dt><dd>${state.wave} / ${level.waves.length}</dd><dt>Ennemis vaincus</dt><dd>${state.kills}</dd>
       <dt>Noyau</dt><dd>${state.coreHp} / ${core}</dd><dt>Durée</dt><dd>${duration(state)}</dd></dl>${extra}
     ${actions.next ? `<button class="btn go" data-id="next">Niveau suivant</button>` : ""}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG, contentOf } from "../src/content";
-import { applyCommands, auraOn, canPlace, createGame, earlyBonus, enemyPosition, isDrowned, modelsOf, linkedTo, powerCost, powerOf, rangeOf, step, TICKS_PER_SECOND } from "../src/core/sim";
+import { applyCommands, auraOn, canPlace, createGame, earlyBonus, enemyPosition, isDrowned, levelCount, levelOf, modelsOf, linkedTo, powerCost, powerOf, rangeOf, step, TICKS_PER_SECOND, upgradeCost } from "../src/core/sim";
 import { nearestDistance } from "../src/core/path";
 import { floodOf, pathOf, routeOf, turnsAt, wayOf } from "../src/core/route";
 import { RARITIES, waveIncome } from "../src/core/rules";
@@ -18,7 +18,7 @@ const advance = (state: GameState, seconds: number) => {
 const poser = (slot: number, tower: string): Command => ({ type: "poser", slot, tower });
 const enemy = (id: number, type: string, dist: number, hp = 1000): Enemy => ({
   id, type, dist, hp, maxHp: 1000, lane: 0, slow: 0, slowTicks: 0, burn: 0, burnTicks: 0, mark: 0, markTicks: 0, freezeTicks: 0, immuneTicks: 0,
-  stunIn: 60, spitIn: 9999, shieldIn: 9999, shieldTicks: 0, tideIn: 9999, revived: false, route: 0, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0, rust: 0, rustTicks: 0, rerouted: false, leapIn: 9999, leap: 0, phase: 0, gulpIn: 9999, eaten: false,
+  stunIn: 60, spitIn: 9999, shieldIn: 9999, shieldTicks: 0, tideIn: 9999, revived: false, route: 0, bond: 0, bondTicks: 0, bondShare: 0, pinTicks: 0, rust: 0, rustTicks: 0, rerouted: false, leapIn: 9999, leap: 0, phase: 0, gulpIn: 9999, eaten: false, chain: 0, count: 0, countTime: 0, stash: 0, countShare: 0, countMax: 0, countRange: 0, countEcho: 0,
 });
 /** Une vague en cours avec ces ennemis, et une tour au niveau et sur la branche voulus à la dalle 2, près du début du chemin. */
 const duel = (type: string, level: number, path: 0 | 1, enemies: Enemy[]): GameState => {
@@ -50,6 +50,23 @@ describe("construction", () => {
     const { invested } = state.towers[0]!;
     state = applyCommands(CONTENT, state, [{ type: "revendre", id }]);
     expect(state.gravats).toBe(100_000 - invested + Math.floor(invested * 0.7));
+  });
+  it("chaque personnage s'améliore jusqu'à son propre maximum, sur chaque branche, et plus rien ne se paie ensuite", () => {
+    for (const def of Object.values(CATALOG.towers)) def.paths.forEach((branch, i) => {
+      const path = i as 0 | 1;
+      const tower = (state: GameState) => state.towers[0]!;
+      const slot = def.power ? CONTENT.map.pedestal : 4;
+      let state = applyCommands(CONTENT, { ...rich(!def.power) }, [poser(slot, def.id)]);
+      for (let n = 1; n < levelCount(def); n++) {
+        expect(upgradeCost(CONTENT, tower(state), path), `${branch.name} ${n}`).not.toBeNull();
+        state = applyCommands(CONTENT, state, [{ type: "ameliorer", id: tower(state).id, path }]);
+        expect(tower(state).level).toBe(n);
+      }
+      expect(tower(state).path).toBe(path);
+      expect(levelOf(CONTENT, tower(state)).cost).toBe(branch.levels.at(-1)!.cost);
+      expect(upgradeCost(CONTENT, tower(state), path)).toBeNull();
+      expect(applyCommands(CONTENT, state, [{ type: "ameliorer", id: tower(state).id, path }])).toEqual({ ...state, events: [] });
+    });
   });
   it("la seconde branche demande un personnage évolué, et le choix est définitif", () => {
     const upgrade = (state: GameState, path: 0 | 1) => applyCommands(CONTENT, state, [{ type: "ameliorer", id: state.towers[0]!.id, path }]);
@@ -227,7 +244,7 @@ describe("nouveautés 0.3", () => {
     };
     for (const def of Object.values(CATALOG.towers)) {
       if (def.attack === "aura" || def.attack === "aucune" || def.id === "chaussette" || def.attack === "invocation" || def.power) continue;
-      for (const level of [2, 4]) {
+      for (const level of [2, levelCount(def) - 1]) {
         expect(total(def.id, level, 1, 1), `${def.id} seul`).toBeGreaterThan(total(def.id, level, 0, 1) * 1.1);
         expect(total(def.id, level, 1, 6), `${def.id} groupe`).toBeGreaterThan(total(def.id, level, 0, 6) * 1.6);
       }
@@ -703,5 +720,169 @@ describe("gardiens", () => {
       for (const t of state.towers) if (t.stun > 0) stunned = stunned.add(t.slot);
     }
     expect([...stunned]).toEqual([1]);
+  });
+});
+
+describe("La Dernière Seconde", () => {
+  const FIRST = CATALOG.towers.seconde!.base[0]!;
+  /** Un ennemi qui compte déjà, sans tour : seul ce qu'on lui fait se met de côté. */
+  const counting = (id: number, dist: number, hp: number, more: Partial<Enemy> = {}): Enemy =>
+    ({ ...enemy(id, "theiere", dist, hp), maxHp: 1e6, count: 90, countTime: 90, countShare: 0.4, countMax: 100, countRange: 1, ...more });
+  const quiet = (enemies: Enemy[]): GameState => ({ ...rich(true), phase: "vague", wave: 1, enemies, nextId: 500 });
+  const health = (state: GameState) => Object.fromEntries(state.enemies.map((e) => [e.id, e.hp]));
+
+  it("son coup lance un décompte de 3 s, un seul par ennemi", () => {
+    let state = duel("seconde", 0, 0, [{ ...enemy(1, "theiere", 1.5, 1e6), maxHp: 1e6 }]);
+    while (!state.enemies[0]!.count) state = step(CONTENT, state);
+    expect(state.enemies[0]).toMatchObject({ countShare: FIRST.countShare, countMax: FIRST.countMax, stash: 0 });
+    expect(state.events.some((e) => e.type === "decompte")).toBe(true);
+    // Ses coups suivants nourrissent le décompte sans le relancer.
+    const start = state.tick;
+    let starts = 0;
+    while (!state.events.some((e) => e.type === "echeance")) {
+      state = step(CONTENT, { ...state, enemies: state.enemies.map((e) => ({ ...e, dist: 1.5 })) });
+      starts += state.events.filter((e) => e.type === "decompte").length;
+    }
+    expect((state.tick - start) / TICKS_PER_SECOND).toBeCloseTo(3, 1);
+    expect(starts).toBe(0);
+  });
+  it("vise de préférence un ennemi sans décompte", () => {
+    const foes = [counting(1, 1.8, 1e6), { ...enemy(2, "theiere", 1.2, 1e6), maxHp: 1e6 }];
+    expect(step(CONTENT, duel("seconde", 0, 0, foes)).projectiles[0]!.targetId).toBe(2);
+    expect(step(CONTENT, duel("seconde", 0, 0, [foes[0]!])).projectiles[0]!.targetId).toBe(1);
+  });
+  it("met de côté une part de tous les dégâts, brûlures comprises, sans dépasser son plafond", () => {
+    const burnt = (burn: number) => step(CONTENT, quiet([counting(1, 5, 1e6, { burn, burnTicks: 90 })])).enemies[0]!.stash;
+    expect(burnt(300)).toBeCloseTo((300 / TICKS_PER_SECOND) * 0.4);
+    expect(burnt(3e5)).toBe(100);
+    // Un coup de trop ne compte que les points de vie qui restaient.
+    const pip = advance(duel("pip", 0, 0, [counting(1, 1.5, 1e6)]), 0.6).enemies[0]!;
+    expect(pip.stash).toBeCloseTo((1e6 - pip.hp) * 0.4);
+  });
+  it("à zéro, éclate sur l'ennemi et ses voisins, boss compris, au travers des cuirasses", () => {
+    const foes = [counting(1, 5, 1e5, { count: 1, stash: 80 }), { ...enemy(2, "aquarium", 5.5, 1e5), maxHp: 1e7 }, enemy(3, "machoire", 4.5, 1e5), enemy(4, "theiere", 9, 1e5)];
+    const state = step(CONTENT, quiet(foes));
+    expect(health(state)).toEqual({ 1: 1e5 - 80, 2: 1e5 - 80, 3: 1e5 - 80, 4: 1e5 });
+    expect(state.enemies[0]).toMatchObject({ count: 0, stash: 0 });
+    expect(state.events.filter((e) => e.type === "echeance")).toHaveLength(1);
+  });
+  it("éclate dès que l'ennemi tombe, mais pas s'il est avalé", () => {
+    const foes = (more: Partial<Enemy>) => [counting(1, 5, 0, { stash: 80, ...more }), enemy(2, "theiere", 5.5, 1e5)];
+    expect(health(step(CONTENT, quiet(foes({}))))).toEqual({ 2: 1e5 - 80 });
+    const socle = CONTENT.map.pedestal;
+    const eaten = applyCommands(CONTENT, { ...quiet([counting(1, 5, 1, { stash: 80 })]), gauge: 999 }, [poser(socle, "mini-gloutombre"), { type: "pouvoir" }]);
+    expect(eaten.enemies[0]).toMatchObject({ eaten: true, count: 0 });
+  });
+  it("un éclat ne nourrit pas un autre décompte et ne passe pas par la liane", () => {
+    const tied = { bond: 7, bondTicks: 90, bondShare: 0.5 };
+    const state = step(CONTENT, quiet([counting(1, 5, 1e5, { count: 1, stash: 80, ...tied }), counting(2, 5.5, 1e5, tied), { ...enemy(3, "theiere", 12, 1e5), ...tied }]));
+    expect(health(state)).toEqual({ 1: 1e5 - 80, 2: 1e5 - 80, 3: 1e5 });
+    expect(state.enemies[1]!.stash).toBe(0);
+  });
+  it("un éclat qui fait tomber un voisin déclenche aussi le sien, et tout s'arrête", () => {
+    const crowd = Array.from({ length: 30 }, (_, i) => counting(i + 1, 4 + i * 0.5, 50, { stash: 100, countEcho: 0.5, ...(i === 0 && { count: 1 }) }));
+    const state = step(CONTENT, quiet(crowd));
+    expect(state.enemies).toHaveLength(0);
+    expect(state.events.filter((e) => e.type === "echeance")).toHaveLength(30);
+  });
+  it("Minuit pile transmet un décompte plus court et plus faible, une seule fois", () => {
+    const start = quiet([counting(1, 5, 1e5, { count: 1, stash: 80, countEcho: 0.5 }), enemy(2, "theiere", 5.5, 1e5), enemy(3, "theiere", 6.1, 1e5)]);
+    let state = step(CONTENT, start);
+    expect(state.enemies.map((e) => e.count)).toEqual([0, 45, 0]);
+    expect(state.enemies[1]).toMatchObject({ countShare: 0.2, countMax: 50, countEcho: 0 });
+    state = { ...state, enemies: state.enemies.map((e) => (e.id === 2 ? { ...e, count: 1, stash: 10 } : e)) };
+    state = step(CONTENT, state);
+    expect(state.enemies.map((e) => e.count)).toEqual([0, 0, 0]);
+    expect(CATALOG.towers.seconde!.paths[0]!.levels.some((l) => l.countEcho)).toBe(false);
+  });
+});
+
+describe("Mirette", () => {
+  const far = (id: number, type: string, dist: number, more: Partial<Enemy> = {}): Enemy => ({ ...enemy(id, type, dist, 1e6), maxHp: 1e6, ...more });
+  const { gather } = CATALOG.towers.mirette!.base[0]!;
+  /** Recul de chacun pendant son numéro, sans la marche de ce pas. */
+  const moved = (enemies: Enemy[], level = 0, path: 0 | 1 = 0) => {
+    const [with_, without] = ["mirette", "boulon"].map((id) => step(CONTENT, duel(id, id === "boulon" ? 0 : level, path, enemies)));
+    return without!.enemies.map((e, i) => e.dist - with_!.enemies[i]!.dist);
+  };
+  it("fait reculer les plus avancés vers le dernier, d'une distance limitée, et jamais personne en avant", () => {
+    const state = step(CONTENT, duel("mirette", 0, 0, [far(1, "theiere", 0.4), far(2, "theiere", 1.2), far(3, "theiere", 2.4)]));
+    const [last, near, first] = state.enemies.map((e) => e.dist) as [number, number, number];
+    expect(near).toBeCloseTo(last);
+    const back = moved([far(1, "theiere", 0.4), far(2, "theiere", 1.2), far(3, "theiere", 2.4)]);
+    expect(back[0]).toBe(0);
+    expect(back[2]).toBeCloseTo(gather!);
+    expect(first).toBeGreaterThan(last);
+    expect(state.enemies[0]!.immuneTicks).toBe(0);
+    expect(state.enemies[2]!.immuneTicks).toBeGreaterThan(0);
+    expect(state.events.find((e) => e.type === "attroupement")).toMatchObject({ moved: [{ id: 2 }, { id: 3 }] });
+  });
+  it("respecte les résistances : recul récent, boules à neige, élites, boss et volants", () => {
+    const back = moved([far(1, "theiere", 0.3), far(2, "theiere", 2.2, { immuneTicks: 60 }), far(3, "boule", 2.2), far(4, "ebouillanteuse", 2.2), far(5, "machoire", 2.2), far(6, "parapluie", 2.2)]);
+    expect(back.slice(0, 3)).toEqual([0, 0, 0]);
+    expect(back[3]).toBeCloseTo(gather! * 0.7);
+    expect(back[4]).toBeCloseTo(gather! * 0.4);
+    expect(back[5]).toBe(0);
+  });
+  it("une vague savonneuse lui échappe, un ennemi seul aussi", () => {
+    const content = contentOf(CATALOG.levels.find((l) => l.waves.some((w) => w.special === "savon"))!.id);
+    const soap = Object.values(content.enemies).filter((e) => e.special === "savon");
+    expect(soap.length).toBeGreaterThan(0);
+    for (const e of soap) expect(e.slowResist).toBe(1);
+    expect(moved([far(1, "theiere", 2)])).toEqual([0]);
+  });
+  it("ne mélange pas deux tracés", () => {
+    const content = contentOf("6-3", team(true));
+    const { map } = content;
+    const spot = map.slots.findIndex(([x, y], i) => i !== map.pedestal && ([0, 1] as const).every((r) => {
+      const at = enemyPosition(content, { dist: nearestDistance(pathOf(map, r), { x, y }), lane: 0, route: r });
+      return (at.x - x) ** 2 + (at.y - y) ** 2 <= 2;
+    }));
+    expect(spot).toBeGreaterThanOrEqual(0);
+    const [x, y] = map.slots[spot]!;
+    const at = ([0, 1] as const).map((r) => nearestDistance(pathOf(map, r), { x, y }));
+    // Chacun est seul sur son tracé : personne ne bouge, même si l'autre est derrière.
+    const foes = [far(1, "theiere", at[0]!), far(2, "theiere", at[1]! + 0.8, { route: 1 })];
+    const start: GameState = { ...createGame(content, team(true), 1), gravats: 1e5, phase: "vague", wave: 1, enemies: foes, nextId: 50 };
+    const state = step(content, applyCommands(content, start, [poser(spot, "mirette")]));
+    expect(state.events.find((e) => e.type === "attroupement")).toMatchObject({ moved: [] });
+  });
+  it("la Meneuse de revue fige le public une fois serré, moins longtemps les plus lourds", () => {
+    const { freeze } = CATALOG.towers.mirette!.paths[1]!.levels[0]!;
+    const state = step(CONTENT, duel("mirette", 2, 1, [far(1, "theiere", 0.5), far(2, "theiere", 2), far(3, "ebouillanteuse", 2), far(4, "boule", 2)]));
+    const [a, b, elite, ball] = state.enemies.map((e) => e.freezeTicks);
+    expect(a).toBe(Math.round(freeze! * TICKS_PER_SECOND));
+    expect(b).toBe(a);
+    expect(elite).toBeLessThan(a!);
+    expect(ball).toBe(0);
+    expect(state.enemies[1]!.dist).toBeCloseTo(state.enemies[0]!.dist);
+  });
+});
+
+describe("La Recolleuse et les nouveaux venus", () => {
+  const { slots, pedestal } = CONTENT.map;
+  const gap = (a: number, b: number) => (slots[a]![0] - slots[b]![0]) ** 2 + (slots[a]![1] - slots[b]![1]) ** 2;
+  const beside = (hub: number) => slots.findIndex((_, i) => i !== hub && i !== pedestal && gap(hub, i) <= 4);
+  const hub = slots.findIndex((_, i) => i !== pedestal && beside(i) >= 0);
+  const side = beside(hub);
+  const front = nearestDistance(CONTENT.map.path, { x: slots[hub]![0], y: slots[hub]![1] });
+  /** La Recolleuse à côté d'une tour assommée : seule la copie agit. */
+  const copying = (type: string, enemies: Enemy[]): GameState => {
+    const state = applyCommands(CONTENT, { ...rich(true), phase: "vague", wave: 1, enemies, nextId: 500 }, [poser(hub, "recolleuse"), poser(side, type)]);
+    return { ...state, towers: state.towers.map((t) => (t.type === type ? { ...t, stun: 9999 } : t)) };
+  };
+  const share = CATALOG.towers.recolleuse!.base[0]!.copy!;
+  it("copie le décompte : son plafond suit la part copiée", () => {
+    let state = copying("seconde", [{ ...enemy(1, "theiere", front, 1e6), maxHp: 1e6 }]);
+    for (let i = 0; i < 60 && !state.enemies[0]!.count; i++) state = step(CONTENT, state);
+    expect(state.towers[0]!.guise).toBe("seconde");
+    expect(state.enemies[0]!.countMax).toBeCloseTo(CATALOG.towers.seconde!.base[0]!.countMax! * share);
+  });
+  it("copie l'attroupement, sans toucher aux volants", () => {
+    const foes = [1, 2, 3].map((id) => ({ ...enemy(id, id === 3 ? "parapluie" : "theiere", id === 1 ? front - 0.5 : front + 0.5, 1e6), maxHp: 1e6 }));
+    const state = step(CONTENT, copying("mirette", foes));
+    expect(state.towers[0]!.guise).toBe("mirette");
+    expect(state.events.find((e) => e.type === "attroupement")).toMatchObject({ moved: [{ id: 2 }], radius: CATALOG.towers.mirette!.base[0]!.range });
+    expect(state.enemies[2]!.hp).toBe(1e6);
   });
 });

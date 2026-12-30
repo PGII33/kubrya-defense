@@ -5,13 +5,13 @@ import type { RoomView } from "../core/room";
 import type { TeamMember } from "../core/types";
 import type { DuelLink } from "../duel";
 import { codeHtml, escape, invite, nameHtml, seatHtml, status, TeamPicker, typedCode, whoPlays, type Faces } from "./room";
-import { openSheet } from "./sheet";
+import { openSheet, sheetHead } from "./sheet";
 
 export interface DoorActions { create(name: string, mode: DuelMode): void; join(name: string, code: string): void; close(): void }
 /** Entrée des duels : créer un salon, ou en rejoindre un. code : lien reçu d'un ami. */
 export function showDoor(profile: Profile, actions: DoorActions, { code = "", problem = "", mode = "prete" as DuelMode } = {}) {
   const invited = !!code;
-  openSheet(`<h1 id="screen-title">${invited ? "On te défie !" : "Duel"}</h1>
+  openSheet(`${sheetHead(invited ? "On te défie !" : "Duel")}
     <p>Même carte, mêmes vagues, chacun chez soi. Le dernier Noyau debout gagne, et tu peux envoyer des monstres chez l'autre.</p>
     ${nameHtml(profile)}
     ${invited ? `<button class="btn go" data-id="join">Rejoindre le duel</button>` : `<h2>Équipes</h2>
@@ -19,8 +19,7 @@ export function showDoor(profile: Profile, actions: DoorActions, { code = "", pr
     <p class="note">${mode === "prete" ? "Le jeu propose les mêmes personnages évolués aux deux joueurs : chacun en choisit 5. Rien à posséder." : "Chacun vient avec ses personnages et ses évolutions. La plus belle collection a l'avantage."}</p>
     <button class="btn go" data-id="create">Créer un duel</button>${codeHtml}`}
     ${status(problem)}
-    <p class="note">Gagner rapporte ${DUEL_PAY.won} Prismes, perdre ${DUEL_PAY.lost}, à partir de la vague ${DUEL_PAY.from}.</p>
-    <button class="btn flat" data-id="close">Fermer</button>`, {
+    <p class="note">Gagner rapporte ${DUEL_PAY.won} Prismes, perdre ${DUEL_PAY.lost}, à partir de la vague ${DUEL_PAY.from}.</p>`, {
     close: actions.close,
     prete: () => showDoor(profile, actions, { problem: "", mode: "prete" }),
     perso: () => showDoor(profile, actions, { problem: "", mode: "perso" }),

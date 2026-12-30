@@ -4,7 +4,9 @@ import towers from "../data/towers.json";
 import { CATALOG, contentOf } from "../src/content";
 import { pathLength, pointAt } from "../src/core/path";
 import { floodOf } from "../src/core/route";
-import { MODELS } from "../src/render/models";
+import { levelCount, levelsOf } from "../src/core/sim";
+import type { TowerLevel } from "../src/core/types";
+import { MODELS, PARTS } from "../src/render/models";
 
 describe("données", () => {
   it("chaque personnage a ses caractéristiques, deux branches et une source", () => {
@@ -15,13 +17,34 @@ describe("données", () => {
       // Un Primordial est un gardien, et ne se gagne que dans son épreuve.
       if (tower.rarity === "primordial") expect([tower.sources, !!tower.power]).toEqual([["epreuve"], true]);
       if (tower.power) expect(tower.max).toBe(1);
-      for (const path of tower.paths) expect(path.levels).toHaveLength(3);
       expect(tower.sources.length).toBeGreaterThan(0);
       expect(tower.sources.includes("gacha") && tower.rarity === "brut").toBe(false);
       expect(MODELS[tower.id] && (tower.power || MODELS[`${tower.id}-2`]), tower.id).toBeDefined();
     }
   });
-  it.each([...CATALOG.levels, ...CATALOG.trials].map((l) => [l.id, l] as const))("niveau %s : chemin, dalles, vagues et butin valides", (_, level) => {
+  it("de 3 à 6 niveaux selon le personnage, autant sur ses deux branches, de plus en plus chers et de plus en plus forts", () => {
+    const counts = new Set<number>();
+    for (const tower of Object.values(CATALOG.towers)) {
+      const count = levelCount(tower);
+      counts.add(count);
+      expect(count, tower.id).toBeGreaterThanOrEqual(3);
+      expect(count, tower.id).toBeLessThanOrEqual(6);
+      tower.paths.forEach((path, i) => {
+        const levels = levelsOf(tower, i as 0 | 1);
+        expect(levels, path.name).toHaveLength(count);
+        const force = (l: TowerLevel) => ((l.damage ?? 0) * (l.targets ?? 1)) / l.cooldown + (l.income ?? 0) + (l.haste ?? 0) + (l.reach ?? 0) + (l.boost ?? 0);
+        for (let n = 1; n < count; n++) {
+          // Le niveau 2 peut coûter un peu moins que la pose.
+          if (n > 1) expect(levels[n]!.cost, `${path.name} ${n + 1}`).toBeGreaterThan(levels[n - 1]!.cost);
+          expect(levels[n]!.range).toBeGreaterThanOrEqual(levels[n - 1]!.range - 0.1);
+          // En ouvrant sa seconde branche, un personnage change parfois de façon d'attaquer.
+          if (i === 0 || n > 2) expect(force(levels[n]!), `${path.name} ${n + 1}`).toBeGreaterThan(force(levels[n - 1]!));
+        }
+      });
+    }
+    expect(counts.size).toBeGreaterThan(1);
+  });
+  it.each([...CATALOG.levels, ...CATALOG.trials, ...CATALOG.eventLevels].map((l) => [l.id, l] as const))("niveau %s : chemin, dalles, vagues et butin valides", (_, level) => {
     const { path, slots, width, height } = level.map;
     const cells = new Set<string>();
     for (let d = 0; d <= pathLength(path); d++) {
@@ -66,8 +89,30 @@ describe("données", () => {
       });
     }
     for (const wave of level.waves) for (const group of wave.groups) expect(CATALOG.enemies[group.enemy]).toBeDefined();
-    for (const drop of level.drops) expect(drop.id === "colle" || CATALOG.towers[drop.id]?.sources.includes(level.after ? "epreuve" : "histoire"), drop.id).toBe(true);
-    expect(CATALOG.themes.some((t) => t.id === level.theme)).toBe(true);
+    for (const drop of level.drops) expect(drop.id === "colle" || CATALOG.towers[drop.id]?.sources.includes("histoire") || CATALOG.towers[drop.id]?.sources.includes(level.after ? "epreuve" : CATALOG.eventLevels.includes(level) ? "evenement" : "histoire"), drop.id).toBe(true);
+    expect((CATALOG.eventLevels.includes(level) ? CATALOG.eventThemes : CATALOG.themes).some((t) => t.id === level.theme)).toBe(true);
+    if (level.trophy) expect(level.drops.some((d) => d.id === level.trophy), "le butin assuré rejoint ensuite la table").toBe(true);
+  });
+  it("un reskin remplace un ennemi ordinaire par un modèle dessiné", () => {
+    for (const { id, reskins } of CATALOG.events) for (const [enemy, model] of Object.entries(reskins)) {
+      expect(CATALOG.enemies[enemy], `${id} : ${enemy}`).toBeDefined();
+      // Un boss s'anime pièce par pièce.
+      expect(CATALOG.enemies[enemy]!.boss, enemy).toBeFalsy();
+      expect(MODELS[model] && !PARTS[model], `${id} : ${model}`).toBeTruthy();
+    }
+  });
+  it("une tenue habille un personnage, forme évoluée comprise", () => {
+    for (const { unit, model } of CATALOG.outfits) expect(CATALOG.towers[unit] && MODELS[model] && MODELS[`${model}-2`], model).toBeTruthy();
+    for (const { vows } of CATALOG.eventLevels) if (vows) expect(CATALOG.outfits.some((o) => o.id === vows.outfit)).toBe(true);
+  });
+  it("les vagues spéciales d'événement restent hors de l'Histoire", () => {
+    const reserved = CATALOG.specials.filter((s) => s.event).map((s) => s.id);
+    expect(reserved).toEqual(["petarade"]);
+    for (const level of [...CATALOG.levels, ...CATALOG.trials]) for (const wave of level.waves) expect(reserved).not.toContain(wave.special);
+  });
+  it("une apparence d'événement n'est le modèle d'aucun ennemi de la table", () => {
+    const skins = CATALOG.events.flatMap((e) => Object.values(e.reskins));
+    expect(Object.values(CATALOG.enemies).map((e) => e.model).filter((model) => skins.includes(model))).toEqual([]);
   });
   it("l'élite d'un monstre est l'évolution du personnage capturable", () => {
     for (const enemy of Object.values(CATALOG.enemies)) {

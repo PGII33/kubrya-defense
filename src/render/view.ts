@@ -3,11 +3,13 @@ import {
   MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, RingGeometry, Scene, Vector3, WebGLRenderer,
 } from "three";
 import { CATALOG } from "../content";
+import { clockHaste } from "../core/countdown";
 import { pathLength, pointAt } from "../core/path";
 import { floodOf, pathOf, routeOf, wayOf, type Route } from "../core/route";
-import { attackOf, AURAS, auraOn, enemyPosition, isAloft, isDrowned, isPedestal, LEAP_TIME, lookOf, rangeOf, TICKS_PER_SECOND, type AuraKind } from "../core/sim";
-import type { Content, Enemy, GameEvent, GameState, PowerDef, ThemeDef, Tower, TowerLevel } from "../core/types";
+import { attackOf, AURAS, auraOn, enemyPosition, isAloft, isDrowned, isPedestal, LEAP_TIME, levelCount, lookOf, rangeOf, TICKS_PER_SECOND, type AuraKind } from "../core/sim";
+import type { Content, Enemy, GameEvent, GameState, PowerDef, Scenery, Tower, TowerLevel } from "../core/types";
 import { BLAST_STYLES, SHOT_STYLES, WAVE_STYLES, type Brush } from "./attacks";
+import { Dial, swing } from "./dial";
 import { Effects } from "./effects";
 import { bakeIsland } from "./island";
 import { MODELS, PARTS } from "./models";
@@ -25,13 +27,18 @@ const LEAP_HEIGHT = 1.9;
 const ROAD_Y = -0.25;
 const PAD_Y = 0.25;
 const MAX_BARS = 320;
-const MAX_PIPS = 260;
+/** Six niveaux par tour, sur les 86 dalles de la plus grande carte de coop. */
+const MAX_PIPS = 520;
 /** Moucherons par essaim, et en tout. */
 const GNATS = 14;
 const MAX_GNATS = 420;
 const MAX_SHOTS = 128;
 const MAX_BEAMS = 40;
 const BEAM_LIFE = 0.28;
+/** Chiffres d'un décompte, en 3 cubes sur 5, de haut en bas. Un fond sombre passe derrière. */
+const DIGITS = ["", "010110010010111", "111001111100111", "111001111001111"].map((rows) => [...rows].flatMap((on, i) => (on === "1" ? [[(i % 3) - 1, 2 - Math.floor(i / 3)] as const] : [])));
+const DIGIT_COLORS = ["", "#ff6a55", "#ffb13d", "#ffe27a"];
+const MAX_DIGITS = 480;
 const COLORS: Record<string, string[]> = {
   "theiere-2": ["#8f3560", "#efbf46", "#fff3d2"],
   parapluie: ["#4f78c4", "#f0c850"],
@@ -77,6 +84,30 @@ const COLORS: Record<string, string[]> = {
   "grand-gloutombre": ["#563873", "#fff6ef", "#ff9b3d", "#e24d6b"],
   oreille: ["#563873", "#8b62ad", "#ffd24d", "#33204a"],
   "grande-armoire": ["#a86c45", "#7a57ad", "#ffd24d", "#f5f2ea"],
+  "an-theiere": ["#27336b", "#ffd24d", "#e24d6b"],
+  "an-chaussette": ["#5a3a9a", "#ffd24d", "#2fb8a6"],
+  "an-parapluie": ["#1d2352", "#ffd24d", "#ff7ac0"],
+  "an-reveil": ["#29213c", "#efbf46", "#e24d6b"],
+  luette: ["#e0708a", "#ffd24d", "#563873", "#fff3d2"],
+  // Apparences d'événements.
+  "noel-ourson": ["#c8402f", "#ffd24d", "#b98052"],
+  "noel-boule": ["#c4283c", "#ffd24d", "#2f6b3f"],
+  "noel-bocal": ["#2f6b3f", "#e2452f", "#ffd24d"],
+  "chan-grillepain": ["#f2c46b", "#5b8fd6", "#d99a45"],
+  "chan-cocotte": ["#2f6f6a", "#f2c46b", "#33313d"],
+  "chan-theiere": ["#c4722a", "#e2452f", "#ffd24d"],
+  "val-chandelle": ["#f7a8bd", "#ff4d6d", "#ffd0dc"],
+  "val-ourson": ["#c98a9a", "#e2324f", "#fff6df"],
+  "val-bocal": ["#f7c3d6", "#c43c5e", "#9a5fd0"],
+  "paq-theiere": ["#ffd95c", "#f29a3a", "#fff6ea"],
+  "paq-chaussette": ["#f2a0bd", "#f2708f", "#ffffff"],
+  "paq-botte": ["#6fa05a", "#d9b46a", "#e58ab0"],
+  "ete-bocal": ["#ffd24d", "#f29a3a", "#e2324f"],
+  "ete-botte": ["#f0634f", "#2fb8a6", "#ffb35c"],
+  "ete-parapluie": ["#ff5a4d", "#fff6df", "#2fb8a6"],
+  "hal-chandelle": ["#ef7a24", "#ffe58a", "#c95a14"],
+  "hal-parapluie": ["#33233f", "#8b62ad", "#ff5a3d"],
+  "hal-encyclopedie": ["#1c1a2a", "#8fd268", "#e0708a"],
 };
 
 /** Couleurs des projectiles et de leurs effets, par personnage. */
@@ -90,6 +121,7 @@ const SHOTS: Record<string, string[]> = {
   encyclopedie: ["#a8483f", "#fff3d2", "#e6bf52"], marquepage: ["#59b3bf", "#ffd24d"], "mini-oreille": ["#b48fd0", "#ffd24d"], lierre: ["#7fc45a", "#3f7f46", "#ff9db0"], voilette: ["#ffd6f0", "#7ffbe6"],
   valise: ["#b5703a", "#f5f2ea"], reveil: ["#efbf46", "#e24d4b"], "mini-pied": ["#b48fd0", "#c9b8a8"], rouille: ["#8fd268", "#b8683a"], aiguilleur: ["#7ffbe6", "#ffd24d", "#e24d4b"], chef: ["#fff6df", "#c43c3a", "#ffd24d"],
   fourchette: ["#dfe5ec", "#ffd24d"], couvercle: ["#d06a3a", "#efbf46", "#ffffff"], moucherons: ["#33283a", "#ffd24d"], recolleuse: ["#fff6df", "#ffb3d1", "#6ff0e4"], "mini-gloutombre": ["#8b62ad", "#a63d5e", "#fff3d2"],
+  seconde: ["#2b3258", "#ffd24d", "#fff6df"], mirette: ["#ff7ac0", "#ffd24d", "#d8ff6a"],
   sporette: ["#c8e08a", "#e4f2b0", "#efb64a"], bernique: ["#e9e2cf", "#4f8f9c"], tam: ["#ffd24d", "#c43c5e", "#fff6df"], armoire: ["#a86c45", "#ffd24d", "#f5f2ea"],
   "mini-langue": ["#f59bb0", "#e0708a"], "mini-nez": ["#9be38a", "#d8f7cf"],
   "mini-machoire": ["#fff3d2", "#a63d5e"], "mini-oeil": ["#c98cff", "#ff6a55"], "mini-main": ["#ffd24d", "#8b62ad"],
@@ -125,6 +157,9 @@ export class View {
   private scene = new Scene();
   private camera = new PerspectiveCamera(32, 1, 0.5, 120);
   private effects: Effects;
+  private dial: Dial;
+  /** Tenue portée par personnage : le modèle qui remplace le sien. */
+  private outfits: Record<string, string> = {};
   private content!: Content;
   private world3d = new Group();
   private island: ReturnType<typeof meshOf> | null = null;
@@ -161,6 +196,8 @@ export class View {
   private halos = new InstancedMesh(new RingGeometry(0.27, 0.38, 4, 1).rotateX(-Math.PI / 2), new MeshBasicMaterial({ side: DoubleSide }), MAX_HALOS);
   private clouds = new InstancedMesh(new CircleGeometry(1, 24).rotateX(-Math.PI / 2), new MeshBasicMaterial({ transparent: true, opacity: 0.3, depthWrite: false }), MAX_CLOUDS);
   private gnats = new InstancedMesh(new BoxGeometry(0.075, 0.075, 0.075), new MeshLambertMaterial({ emissive: "#2a2030" }), MAX_GNATS);
+  /** Les décomptes en cours, tous dessinés en un seul appel. */
+  private digits = new InstancedMesh(new BoxGeometry(1, 1, 0.01), new MeshBasicMaterial({ depthTest: false }), MAX_DIGITS);
   private links = Array.from({ length: 12 }, () => new Mesh(new RingGeometry(0.56, 0.66, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: "#7ed957", side: DoubleSide, depthTest: false })));
   private range = new Mesh(new RingGeometry(0.965, 1, 72), new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.9, side: DoubleSide, depthTest: false }));
   private marker = new Mesh(new RingGeometry(0.62, 0.74, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: "#ffd24d", side: DoubleSide, depthTest: false }));
@@ -187,7 +224,7 @@ export class View {
 
     this.scene.add(this.core);
 
-    for (const mesh of [this.bars, this.shots, this.beams, this.pips, this.arrows, this.halos, this.clouds, this.gnats]) {
+    for (const mesh of [this.bars, this.shots, this.beams, this.pips, this.arrows, this.halos, this.clouds, this.gnats, this.digits]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false;
       mesh.count = 0;
@@ -201,6 +238,8 @@ export class View {
     for (let i = 0; i < MAX_HALOS; i++) this.halos.setColorAt(i, new Color("#ffffff"));
     for (let i = 0; i < MAX_CLOUDS; i++) this.clouds.setColorAt(i, new Color("#ffffff"));
     for (let i = 0; i < MAX_GNATS; i++) this.gnats.setColorAt(i, new Color(["#33283a", "#4a5a3a", "#ffd24d"][i % 3]!));
+    for (let i = 0; i < MAX_DIGITS; i++) this.digits.setColorAt(i, new Color("#ffffff"));
+    this.digits.renderOrder = 6;
     this.bars.renderOrder = this.arrows.renderOrder = 5;
     for (const mesh of [this.range, this.marker, ...this.links]) {
       mesh.rotation.x = -Math.PI / 2;
@@ -209,12 +248,15 @@ export class View {
       this.scene.add(mesh);
     }
     this.effects = new Effects(this.scene);
+    this.dial = new Dial(this.effects);
+    this.world3d.add(this.dial.group);
     this.brush = { effects: this.effects, prop: (...args) => this.prop(...args) };
   }
 
   /** Change de niveau : nouvelle île, plus aucun personnage. */
-  load(content: Content, theme: ThemeDef, themes: ThemeDef[] = [theme]) {
+  load(content: Content, theme: Scenery, themes: Scenery[] = [theme], outfits: Record<string, string> = {}) {
     this.content = content;
+    this.outfits = outfits;
     this.evolved = new Set((content.seats ?? [content.towers]).flatMap((towers) => Object.values(towers)).flatMap((t) => t.paths[1]?.levels ?? []));
     this.rays = [];
     if (this.island) {
@@ -243,6 +285,7 @@ export class View {
     this.rooted.clear();
     this.placeShelves(content.map);
     this.placeJuice(content.map);
+    this.dial.load(content, (x, y, height) => this.world(x, y, height));
     this.focusZoom = this.zoom = 0;
     this.coreHit = this.shake = 0;
   }
@@ -354,7 +397,7 @@ export class View {
     const { width, height } = this.content.map;
     // Le sens qui montre l'île en plus grand, en tenant compte de la perspective.
     const fit = (across: number, deep: number) => Math.min(stage.width / across, stage.height / (deep * 0.95));
-    const portrait = fit(height, width) > fit(width, height);
+    const portrait = !this.content.map.upright && fit(height, width) > fit(width, height);
     const [hw, hd] = [width / 2 + 0.35, height / 2 + 0.35];
     const corners = [-hw, hw].flatMap((x) => [-hd, hd].flatMap((z) => [-0.4, 0.7].map((y) => new Vector3(x, y, z))));
     const tilt = portrait ? 1.08 : 0.98;
@@ -436,11 +479,13 @@ export class View {
       } else if ("enemy" in event) {
         const p = this.world(event.x, event.y, 0.2);
         const def = this.content.enemies[event.enemy]!;
-        const colors = COLORS[def.model]!;
+        // Un reskin sans couleurs à lui éclate dans celles de l'ennemi d'origine.
+        const colors = COLORS[def.model] ?? COLORS[CATALOG.enemies[def.id]!.model]!;
         if (def.flying) p.y += FLY_HEIGHT;
         if (event.type === "touche") this.effects.burst(p.x, p.y, p.z, colors, 2, 1, 0.06);
         else {
           this.effects.burst(p.x, p.y, p.z, colors, def.boss ? 90 : def.coreDamage > 1 ? 30 : 11, def.boss ? 4 : 1.8, def.boss ? 0.22 : 0.1);
+          if (def.boss?.toll) this.dial.celebrate();
           if (def.boss) {
             // Il éclate en trois temps, de plus en plus haut.
             for (const [height, force] of [[0.4, 7], [1, 5.5], [1.6, 4]] as const) this.effects.burst(p.x, p.y + height, p.z, [...colors, "#ffffff"], 110, force, 0.24);
@@ -454,6 +499,22 @@ export class View {
         for (const [height, force] of [[0.3, 5], [1.1, 4]] as const) this.effects.burst(p.x, p.y + height, p.z, COLORS.gloutombre!, 70, force, 0.2);
         for (const radius of [1.6, 3.2]) this.effects.ring(p.x, 0.15, p.z, radius, ["#ffffff", "#a63d5e"], 0.6);
         this.shake = 0.9;
+      } else if (event.type === "fusee") {
+        const p = this.world(event.x, event.y, 0.2);
+        this.effects.rocket(p.x, p.y, p.z, 1.1, event.time, ["#ffffff", "#ffd24d", "#ff7ac0"]);
+      } else if (event.type === "petard") {
+        const p = this.world(event.x, event.y, 1.2);
+        const colors = FUSES[Math.floor(Math.random() * FUSES.length)]!;
+        this.effects.bloom(p.x, p.y, p.z, colors, 16, event.radius * 2.4, 0.1, 0.5);
+      } else if (event.type === "bouquet") {
+        if (!event.gain) continue;
+        const p = this.world(event.x, event.y, 1.9);
+        this.effects.bloom(p.x, p.y, p.z, ["#ffd24d", "#ff7ac0", "#7ffbe6", "#ffffff"], 40, 3, 0.15, 0.9);
+      } else if (event.type === "coup") {
+        const p = this.world(event.x, event.y, 0.9);
+        this.effects.ring(p.x, p.y, p.z, 1.5, ["#ffd24d", "#fff3d2"], 0.4);
+        this.shake = Math.max(this.shake, 0.22);
+        for (const enemy of state.enemies) if (this.content.enemies[enemy.type]!.boss) this.enemies.get(enemy.id)!.action = 1;
       } else if (event.type === "avale") {
         const p = this.world(event.x, event.y, 0.3);
         this.effects.ring(p.x, 0.15, p.z, 0.9, ["#a63d5e", "#fff3d2"], 0.35, true);
@@ -482,6 +543,13 @@ export class View {
         const p = this.world(event.x, event.y, 0.15);
         this.effects.ring(p.x, p.y, p.z, event.radius, SHOTS[event.from]!.slice(1), 0.28);
         BLAST_STYLES[event.from]?.(this.brush, p, event.radius, SHOTS[event.from]!);
+      } else if (event.type === "decompte") {
+        const p = this.world(event.x, event.y, 0.9);
+        this.effects.burst(p.x, p.y, p.z, SHOTS.seconde!, 4, 1.2, 0.08);
+      } else if (event.type === "echeance") {
+        const p = this.world(event.x, event.y, 0.15);
+        this.effects.ring(p.x, p.y, p.z, event.radius, SHOTS.seconde!.slice(1), 0.28);
+        BLAST_STYLES.seconde!(this.brush, p, event.radius, SHOTS.seconde!);
       } else if (event.type === "pouvoir") {
         this.unleash(state, event.tower, event.kind);
       } else if (event.type === "trempee") {
@@ -511,6 +579,16 @@ export class View {
           const style = WAVE_STYLES[look];
           if (style) style(this.brush, p, radius, colors);
           else this.effects.ring(p.x, 0.05, p.z, radius, colors);
+        } else if (event.type === "attroupement") {
+          const look = this.keyOf(tower);
+          WAVE_STYLES[look === "mirette-2" ? look : "mirette"]!(this.brush, p, event.radius ?? rangeOf(this.content, state, tower), SHOTS.mirette!);
+          // Un ruban ramène chacun de sa place au groupe.
+          for (const { id, from } of event.moved) {
+            const foe = state.enemies.find((e) => e.id === id);
+            if (!foe || this.rays.length >= MAX_BEAMS) continue;
+            const at = enemyPosition(this.content, foe);
+            this.rays.push({ from: this.world(from.x, from.y, 0.1), to: this.world(at.x, at.y, 0.1), age: 0, color: look === "mirette-2" ? "#7ffbe6" : "#ff7ac0", width: 0.09 });
+          }
         } else if (event.type === "lien") {
           // De la tour au premier, puis de l'un à l'autre.
           let from = p.clone().setY(PAD_Y + 0.7);
@@ -542,6 +620,12 @@ export class View {
     }
   }
 
+  /** Modèle d'une tour, tenue comprise. Ses attaques, elles, ne changent pas. */
+  private dressed(tower: Tower): string {
+    const look = lookOf(tower);
+    const outfit = this.outfits[tower.type];
+    return outfit ? outfit + look.slice(tower.type.length) : look;
+  }
   /** Allure de ses attaques : celle de la tour copiée, pour La Recolleuse. */
   private keyOf = (tower: Tower) => tower.guise || lookOf(tower);
   /** Les tours à rayon touchent d'un trait : le projectile des règles reste caché. */
@@ -687,7 +771,7 @@ export class View {
 
   /** Crée ou retire les modèles pour correspondre à l'état. */
   follow(state: Pick<GameState, "towers" | "enemies" | "allies" | "tides">) {
-    this.sync(this.towers, state.towers.map((t) => ({ id: t.id, type: lookOf(t) })));
+    this.sync(this.towers, state.towers.map((t) => ({ id: t.id, type: this.dressed(t) })));
     this.sync(this.enemies, state.enemies.map((e) => ({ id: e.id, type: this.content.enemies[e.type]!.model })));
     this.sync(this.allies, state.allies.map((a) => ({ id: a.id, type: a.look })));
     this.sync(this.tides, state.tides.flatMap((t) => CRESTS.map((_, i) => ({ id: t.id * CRESTS.length + i, type: t.look === "vague" ? "vague" : i ? "wagon" : "loco" }))));
@@ -702,6 +786,7 @@ export class View {
     const positions = new Map<number, Vector3>();
     let bar = 0;
     let halo = 0;
+    let digit = 0;
 
     for (const enemy of state.enemies) {
       const actor = this.enemies.get(enemy.id)!;
@@ -718,6 +803,7 @@ export class View {
       if (enemy.leap > 0) actor.group.position.y += Math.sin((enemy.leap / (LEAP_TIME * TICKS_PER_SECOND)) * Math.PI) * LEAP_HEIGHT;
       this.roots.get(enemy.id)?.group.position.copy(position).setY(ROAD_Y);
       bar = this.bar(enemy, position, bar);
+      if (enemy.count > 0) digit = this.digit(enemy, position, digit);
       const { special, sent, coreDamage } = this.content.enemies[enemy.type]!;
       if ((special || sent) && halo < MAX_HALOS) {
         const size = coreDamage > 1 ? 1.5 : 1;
@@ -730,6 +816,10 @@ export class View {
     this.drawGnats(previous, state, alpha);
     this.moveJuice(state, dt);
     this.moveShelves(state, dt);
+    this.dial.update(state, dt);
+    this.digits.count = digit;
+    this.digits.instanceMatrix.needsUpdate = true;
+    this.digits.instanceColor!.needsUpdate = true;
     this.bars.count = bar;
     this.bars.instanceMatrix.needsUpdate = true;
     this.bars.instanceColor!.needsUpdate = true;
@@ -753,7 +843,8 @@ export class View {
         this.halos.setMatrixAt(halo, this.matrix);
         this.halos.setColorAt(halo++, TINT.set(seat));
       }
-      const scale = (guardian ? 1.15 : 1) + tower.level * 0.07;
+      // Au maximum, une tour a la même taille quel que soit son nombre de niveaux.
+      const scale = (guardian ? 1.15 : 1) + (tower.level / (levelCount(this.content.towers[tower.type]!) - 1)) * 0.28;
       actor.group.scale.set(scale * (1 + squash), scale * (1 - squash + Math.sin(this.time * 2.4 + tower.id) * 0.012), scale * (1 + squash));
       if (aims) {
         const shot = state.projectiles.filter((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < 0.2).at(-1);
@@ -773,7 +864,7 @@ export class View {
         this.pips.setMatrixAt(pip++, this.matrix);
       }
       const aura = auraOn(this.content, state, tower);
-      const kinds = attackOf(this.content, tower) === "aucune" ? [] : AURAS.filter((kind) => aura[kind] > 0 || (kind === "haste" && state.frenzyTicks > 0));
+      const kinds = attackOf(this.content, tower) === "aucune" ? [] : AURAS.filter((kind) => aura[kind] > 0 || (kind === "haste" && (state.frenzyTicks > 0 || clockHaste(this.content, state, tower.slot) > 0)));
       kinds.forEach((kind, i) => {
         if (arrow >= MAX_ARROWS) return;
         const angle = this.cameraAngle();
@@ -972,6 +1063,10 @@ export class View {
       const ready = enemy.leap > 0 ? 0 : enemy.leapIn < 20 ? (20 - Math.max(0, enemy.leapIn)) / 20 : 0;
       actor.group.scale.set(1 + ready * 0.12, 1 - ready * 0.25, 1 + ready * 0.12);
       actor.group.rotation.x = enemy.leap > 0 ? -0.35 : Math.sin(dist * 6) * 0.16 + Math.sin(actor.action * Math.PI) * 0.4;
+    } else if (kind === "luette") {
+      // Le portique clopine, la cloche se balance, et part à toute volée quand elle sonne.
+      actor.group.position.y += Math.abs(Math.sin(dist * 5)) * 0.07;
+      swing(actor.parts[1]!, Math.sin(dist * 4) * 0.12 + Math.sin(actor.action * Math.PI * 3) * actor.action * 0.55);
     } else if (kind === "reveil" || kind === "carillon") {
       actor.group.rotation.z = Math.sin(this.time * 30 + enemy.id) * 0.1;
       actor.group.position.y += Math.abs(Math.sin(dist * 9)) * 0.08;
@@ -1035,6 +1130,28 @@ export class View {
     return index;
   }
 
+  /** Le chiffre d'un décompte, au-dessus de la barre de vie. Il gonfle à chaque seconde. */
+  private digit(enemy: Enemy, position: Vector3, index: number): number {
+    const value = Math.min(3, Math.ceil(enemy.count / TICKS_PER_SECOND));
+    const cells = DIGITS[value]!;
+    if (index + cells.length + 1 > MAX_DIGITS) return index;
+    const { boss, coreDamage } = this.content.enemies[enemy.type]!;
+    const pulse = 1 + 0.35 * Math.max(0, (enemy.count % TICKS_PER_SECOND) / TICKS_PER_SECOND - 0.7) / 0.3;
+    const size = (boss ? 0.13 : 0.085) * pulse;
+    const right = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+    const up = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+    const center = position.clone().setY(position.y + (boss ? 2.85 : coreDamage > 1 ? 1.65 : 1.4));
+    const put = (x: number, y: number, w: number, h: number, color: string) => {
+      const p = center.clone().addScaledVector(right, x * size).addScaledVector(up, y * size);
+      this.matrix.makeRotationFromQuaternion(this.camera.quaternion).scale(SCALE.set(w * size, h * size, 1)).setPosition(p);
+      this.digits.setMatrixAt(index, this.matrix);
+      this.digits.setColorAt(index++, TINT.set(color));
+    };
+    put(0, 0, 4.4, 6.4, "#1d2433");
+    for (const [x, y] of cells) put(x, y, 1.02, 1.02, DIGIT_COLORS[value]!);
+    return index;
+  }
+
   /** Baisse la qualité si l'appareil ne suit pas. Renvoie vrai s'il faut recadrer. */
   adapt(dt: number): boolean {
     if (this.quality >= 2 || dt > 0.25) return false;
@@ -1054,6 +1171,8 @@ export class View {
 
   info = () => ({ calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles, quality: this.quality });
 }
+/** Couleurs des fusées d'une vague pétaradante. */
+const FUSES = [["#ffd24d", "#fff6df"], ["#ff7ac0", "#ffffff"], ["#7ffbe6", "#ffd24d"]];
 /** Un personnage sans la marque de sa seconde branche. */
 const baseOf = (look: string) => look.replace(/-2$/, "");
 const BAR = new Color();
