@@ -7,6 +7,18 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
+## 1.1.0 (30 décembre)
+- Événements saisonniers : le calendrier est prêt. Chacun dure une semaine et revient chaque année. La première victoire donne 150 Prismes et 1 Colle de plus, une fois par année.
+- Bannière d'invocation à 10 personnages : 1 Runique, 2 Gravés, 3 Polis et 4 Taillés, gardien compris. Le Runique et les Gravés sont mis en avant. Maître Bourdon partage la place Runique avec L'Aiguilleur et La Recolleuse.
+- Toutes les tours n'ont plus 5 niveaux. Botte trouée et Fourchette tordue : 4, avec de plus grands bonds. Coucou : 6 petits niveaux moins chers. Cocotte-minute et Barbe-Lierre : 6, elles mûrissent lentement et finissent un peu plus fortes et un peu plus chères.
+- La musique ne tourne plus en boucle : chaque air a plusieurs parties et se réinvente au fil de la partie. Chaque monde a son caractère, et tous les boss partagent un même motif inquiétant.
+- Tutoriel : il explique le Noyau et ses points de vie, les Gravats, ce qu'est une tour, et présente mieux Pip, Mousso et Boulon.
+- Sur téléphone, le cercle de portée est enfin celui de la tour choisie : touche sa carte pour le voir, touche-la encore pour la poser.
+- En partie, on ne propose plus que les branches débloquées, et une tour garde son nom : « Pip : Tireur de comètes ».
+- Sur PC, on joue au clavier : Espace lance la vague, 1 à 6 choisit une tour, A améliore, Suppr revend, V change la vitesse. La liste est dans les réglages.
+- Onglet Tours : tri par rareté, filtres par obtention et par évolution.
+- Les fiches de mode et de niveau se ferment avec un × toujours visible. Un œil affiche ou masque le mot de passe.
+
 ## 1.0.0 (30 décembre 2026)
 - Comptes : un pseudo, et un mot de passe facultatif pour retrouver sa progression sur un autre appareil. La progression actuelle y entre à la création.
 - Le serveur tire les invocations et rejoue chaque partie avant de la payer : Histoire, défi du jour, mode infini, coop. Il arbitre et paie aussi les duels.
