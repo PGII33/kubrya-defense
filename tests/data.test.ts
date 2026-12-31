@@ -90,7 +90,8 @@ describe("données", () => {
     }
     for (const wave of level.waves) for (const group of wave.groups) expect(CATALOG.enemies[group.enemy]).toBeDefined();
     for (const drop of level.drops) expect(drop.id === "colle" || CATALOG.towers[drop.id]?.sources.includes("histoire") || CATALOG.towers[drop.id]?.sources.includes(level.after ? "epreuve" : CATALOG.eventLevels.includes(level) ? "evenement" : "histoire"), drop.id).toBe(true);
-    expect((CATALOG.eventLevels.includes(level) ? CATALOG.eventThemes : CATALOG.themes).some((t) => t.id === level.theme)).toBe(true);
+    // Un niveau d'événement peut reprendre le décor d'un thème de l'Histoire.
+    expect([...(CATALOG.eventLevels.includes(level) ? CATALOG.eventThemes : []), ...CATALOG.themes].some((t) => t.id === level.theme)).toBe(true);
     if (level.trophy) expect(level.drops.some((d) => d.id === level.trophy), "le butin assuré rejoint ensuite la table").toBe(true);
   });
   it("un reskin remplace un ennemi ordinaire par un modèle dessiné", () => {

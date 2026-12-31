@@ -21,6 +21,70 @@ it("le compte à rebours : les trois résolutions se tiennent avec une équipe �
   expect(wins(evolved)).toBe(3);
   expect(wins(PLANS.depart)).toBeLessThan(3);
 }, 120_000);
+it("la pâte qui monte : bien utiliser la poêle change la partie, la brûler n'aide pas", () => {
+  const ends = (plan: Parameters<typeof play>[1]) => [1, 2, 3].map((seed) => play("pate-qui-monte", plan, seed).coreHp);
+  const total = (plan: Parameters<typeof play>[1]) => ends(plan).reduce((a, b) => a + b);
+  const golden = total(PLANS.depart);
+  for (const flip of ["jamais", "cru", "brule"] as const) expect(total({ ...PLANS.depart, flip }), flip).toBeLessThan(golden / 2);
+  // Il y a de quoi la faire sauter à chaque vague.
+  const { mechanic } = play("pate-qui-monte", PLANS.depart, 1);
+  expect(mechanic?.id === "poele" && mechanic.flips).toBeGreaterThanOrEqual(12);
+  // Une équipe évoluée s'en passe, mais y gagne encore.
+  expect(Math.min(...ends({ ...evolved, flip: "jamais" }))).toBeGreaterThan(0);
+  expect(total(evolved)).toBeGreaterThan(total({ ...evolved, flip: "jamais" }));
+}, 120_000);
+it("le bal des Bibelots : affaiblir les deux avant d'achever change la partie", () => {
+  const seeds = [1, 2, 3, 4, 5];
+  const ends = (plan: Parameters<typeof play>[1]) => seeds.map((seed) => play("bal-des-bibelots", plan, seed));
+  const total = (states: ReturnType<typeof ends>) => states.reduce((sum, s) => sum + s.coreHp, 0);
+  const pairs = (states: ReturnType<typeof ends>) => states.reduce((sum, s) => sum + (s.mechanic!.id === "ames" ? s.mechanic!.reunited : 0), 0);
+  const [both, soft, hard] = [ends(PLANS.depart), ends({ ...PLANS.depart, bal: "affaiblir" }), ends({ ...PLANS.depart, bal: "achever" })];
+  // Un joueur qui n'alterne pas s'en sort encore. Celui qui ne touche jamais le bouton perd plus d'une fois sur deux.
+  for (const states of [both, soft]) expect(states.every((s) => s.phase === "victoire")).toBe(true);
+  expect(hard.filter((s) => s.phase === "victoire").length).toBeLessThanOrEqual(2);
+  expect(total(hard)).toBeLessThan(total(both) / 2);
+  expect(pairs(both)).toBeGreaterThan(pairs(soft));
+  // Une équipe évoluée s'en passe, mais y gagne encore des couples.
+  expect(pairs(ends(evolved))).toBeGreaterThan(pairs(ends({ ...evolved, bal: "achever" })));
+}, 60_000);
+
+it("la chasse aux œufs : des tours lourdes après le nid sauvent une équipe lente, qui s'en sort alors", () => {
+  const slow = { order: ["botte", "cocotte", "boulon", "encyclopedie", "boulon", "cocotte", "mini-machoire", "botte", "encyclopedie", "cocotte"], towers: 11 };
+  const ends = (plan: Parameters<typeof play>[1]) => [1, 2, 3, 4, 5].map((seed) => play("chasse-aux-oeufs", plan, seed).coreHp);
+  const total = (list: number[]) => list.reduce((a, b) => a + b);
+  // Sans une seule tour rapide : gênée, pas condamnée.
+  expect(ends(slow).filter((hp) => hp > 0).length).toBeGreaterThanOrEqual(4);
+  expect(ends({ ...slow, hunt: "non" }).filter((hp) => hp > 0).length).toBeLessThanOrEqual(1);
+  expect(total(ends(PLANS.complete))).toBeGreaterThan(total(ends({ ...PLANS.complete, hunt: "non" })) * 1.2);
+}, 120_000);
+it("la plage : un château bien placé change la partie, collé à l'entrée il ne sert à rien", () => {
+  const total = (plan: Parameters<typeof play>[1]) => [1, 2, 3].reduce((sum, seed) => sum + play("plage-de-gloutombre", plan, seed).coreHp, 0);
+  const good = total(PLANS.depart);
+  for (const castle of ["jamais", "entree"] as const) expect(total({ ...PLANS.depart, castle }), castle).toBeLessThan(good / 2);
+  expect(total(evolved)).toBeGreaterThan(total({ ...evolved, castle: "jamais" }));
+  // Une équipe complète s'en passe.
+  expect(total({ ...PLANS.complete, castle: "jamais" })).toBeGreaterThan(15);
+}, 120_000);
+it("le marché gelé : ouvrir les paquets change la partie, jusqu'à la dernière vague, sans devoir tous les ouvrir", () => {
+  const ends = (plan: Parameters<typeof play>[1]) => [1, 2, 3, 4, 5].map((seed) => play("marche-gele", plan, seed).coreHp);
+  const total = (plan: Parameters<typeof play>[1]) => ends(plan).reduce((a, b) => a + b);
+  for (const plan of [PLANS.depart, PLANS.complete, evolved]) {
+    const [picky, blind, never] = [total(plan), total({ ...plan, gifts: "non" }), total({ ...plan, gifts: "jamais" })];
+    expect(Math.min(...ends(plan))).toBeGreaterThan(0);
+    expect(picky).toBeGreaterThan(blind * 1.3);
+    expect(blind).toBeGreaterThan(never);
+    // Se jeter sur chaque paquet, où qu'il soit, ne fait pas nettement mieux que choisir.
+    expect(total({ ...plan, gifts: "tous" })).toBeLessThan(picky * 1.15);
+  }
+}, 120_000);
+it("la nuit des Encyclopédies : mettre les Chandelles sous verre au bon moment aide, les y oublier perd la partie", () => {
+  const ends = (plan: Parameters<typeof play>[1]) => [1, 2, 3, 4, 5].map((seed) => play("nuit-des-encyclopedies", plan, seed).coreHp);
+  const total = (plan: Parameters<typeof play>[1]) => ends(plan).reduce((a, b) => a + b);
+  expect(Math.min(...ends(PLANS.depart))).toBeGreaterThan(0);
+  expect(total(PLANS.depart)).toBeGreaterThan(total({ ...PLANS.depart, glass: "jamais" }) * 2);
+  expect(total(PLANS.complete)).toBeGreaterThan(total({ ...PLANS.complete, glass: "jamais" }));
+  for (const plan of [PLANS.depart, evolved]) expect(total({ ...plan, glass: "toujours" })).toBe(0);
+}, 120_000);
 it.each(LEVELS)("niveau %s en Indigeste : gagnable avec une équipe évoluée", (id) => {
   expect(play(`${id}+`, evolved).phase).toBe("victoire");
 }, 60_000);

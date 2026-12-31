@@ -1,10 +1,16 @@
 import { BRANCH_LEVEL, canBranch, earlyBonus, isPedestal, upgradeCost } from "../core/sim";
 import { natureMultiplier, WAVE_INCOME } from "../core/rules";
-import { LESSONS, type Lesson, type Profile } from "../core/profile";
+import { EVENT_LESSONS, LESSONS, type Lesson, type Profile } from "../core/profile";
 import type { Content, GameState } from "../core/types";
+import { CASTLE_STEPS } from "./castle";
+import { COUPLES_STEPS } from "./couples";
+import { DARK_STEPS } from "./dark";
+import { GIFTS_STEPS } from "./gifts";
+import { SHELLS_STEPS } from "./shells";
+import { SKILLET_STEPS } from "./skillet";
 
 /** Ce que voit le tutoriel. En dehors d'une partie, game vaut null. */
-export interface Scene { game: { content: Content; state: GameState; selected: number | null } | null; tab: string }
+export interface Scene { game: { content: Content; state: GameState; selected: number | null } | null; tab: string; /** Le joueur vise une case du chemin. */ aiming?: boolean }
 type Game = NonNullable<Scene["game"]>;
 /** Élément de l'interface, dalle, ou bout du chemin. */
 type Target = string | number | "entree" | "noyau";
@@ -15,6 +21,8 @@ export interface Step {
   target?(scene: Scene): Target | null;
   /** Étape à faire. Sans elle, l'étape se lit : la partie s'arrête et un bouton « Suivant » apparaît. */
   done?(scene: Scene): boolean;
+  /** Étape à faire pendant laquelle la partie attend. */
+  hold?: boolean;
   /** Étape sans objet pour ce joueur : sautée. */
   skip?(scene: Scene): boolean;
 }
@@ -123,6 +131,12 @@ export const STEPS: Record<Lesson, Step[]> = {
       done: ({ game }) => hasGuardian(game!) },
     read("Chaque ennemi vaincu charge son pouvoir. Quand la jauge est pleine, c'est toi qui choisis le bon moment.", "#power"),
   ],
+  "pate-qui-monte": SKILLET_STEPS,
+  "bal-des-bibelots": COUPLES_STEPS,
+  "chasse-aux-oeufs": SHELLS_STEPS,
+  "plage-de-gloutombre": CASTLE_STEPS,
+  "nuit-des-encyclopedies": DARK_STEPS,
+  "marche-gele": GIFTS_STEPS,
 };
 
 interface CoachActions {
@@ -149,7 +163,9 @@ export class Coach {
       if (what === "skip") {
         // Le gardien arrive bien plus tard : passer le début ne doit pas le rendre incompréhensible.
         const late: Lesson[] = ["gardien", "socle"];
-        this.actions.seen(LESSONS.filter((id) => !late.includes(id) || late.includes(this.lesson!)));
+        const events: readonly Lesson[] = EVENT_LESSONS;
+        // Une leçon d'événement ne passe qu'elle-même, et rien ne la passe à sa place.
+        this.actions.seen(events.includes(this.lesson!) ? [this.lesson!] : LESSONS.filter((id) => !events.includes(id) && (!late.includes(id) || late.includes(this.lesson!))));
         this.stop();
       } else if (what === "next") this.next();
     });
@@ -198,7 +214,7 @@ export class Coach {
       this.shown = `${this.step} ${text}`;
     }
     this.place(this.rect(target, scene.game));
-    return !current.done;
+    return !current.done || !!current.hold;
   }
 
   private rect(target: Target | null, game: Game | null): DOMRect | null {

@@ -3,9 +3,14 @@ import { chooseRelic, chooseTheme, createEndless, offerOf, relicOffer } from "..
 import { ballot, createCoop, stepCoop, type Order } from "../src/core/coop";
 import { dailyContent, dailyOf } from "../src/core/daily";
 import { createDuel, loanOf, TRAVEL } from "../src/core/duel";
+import { darkOf, isCandle, timeToLift, type DarkState } from "../src/core/dark";
+import { hasGift } from "../src/core/gifts";
 import { pathLength, pointAt } from "../src/core/path";
 import { floodOf } from "../src/core/route";
-import { BRANCH_LEVEL, canPlace, canSend, canUsePower, contentAs, createGame, isOver, isPedestal, seatOf, step, upgradeCost, asSeat } from "../src/core/sim";
+import { castleCells, castleIn } from "../src/core/castle";
+import { shellsOf } from "../src/core/shells";
+import { cookOf, type Cook } from "../src/core/skillet";
+import { BRANCH_LEVEL, levelOf, canPlace, canSend, canUsePower, contentAs, createGame, isOver, isPedestal, seatOf, step, upgradeCost, asSeat } from "../src/core/sim";
 import type { Command, Content, GameState, PathIndex, TeamMember } from "../src/core/types";
 
 export interface Plan {
@@ -17,6 +22,18 @@ export interface Plan {
   path?: PathIndex;
   /** Gardien à poser dès la troisième vague ; son pouvoir part dès qu'il touche assez de monde. */
   guardian?: string;
+  /** Cuisson à laquelle il fait sauter la poêle : à point par défaut. */
+  flip?: Cook | "jamais";
+  /** Âmes sœurs : il fait affaiblir les couples, et achever dès qu'un cœur est seul. « affaiblir », « achever » : une seule consigne. */
+  bal?: "affaiblir" | "achever";
+  /** Pâques : « non » pour jouer comme si les œufs étaient des monstres ordinaires. */
+  hunt?: "non";
+  /** Où il pose le château de sable : là où le plus de tours frappent par défaut. */
+  castle?: "jamais" | "entree" | "noyau";
+  /** Noël : par défaut, il ouvre un paquet si la place ou la tour est bonne. « tous » : n'importe où, à n'importe quel prix. « non » : sans les regarder. « jamais » : il les évite. */
+  gifts?: "tous" | "non" | "jamais";
+  /** Halloween : le verre au bon moment par défaut, sinon jamais, ou posé une fois pour toutes. */
+  glass?: "jamais" | "toujours";
 }
 
 /** Emplacements triés du plus utile au moins utile : longueur de chemin à portée, moins le temps passé sous le suc. */
@@ -33,6 +50,46 @@ export function rankSlots({ map, waves }: Content): number[] {
   return map.slots.map((_, i) => i).filter((i) => !isPedestal(map, i)).sort((a, b) => cover[b]! - cover[a]! || a - b);
 }
 
+/** Une tour qui frappe rarement et une seule cible : forte contre un monstre, perdue contre une coquille. */
+const isHeavy = (content: Content, type: string): boolean => {
+  const { attack, base } = content.towers[type]!;
+  return attack === "tir" && base[0]!.cooldown >= 1.2 && !base[0]!.bounces && (base[0]!.targets ?? 1) === 1;
+};
+/** Longueur de chemin à portée de cette dalle, après le nid. */
+function beyond({ map }: Content, slot: number, nest: number): number {
+  const [x, y] = map.slots[slot]!;
+  let n = 0;
+  for (let d = nest; d < pathLength(map.path); d += 0.25) {
+    const p = pointAt(map.path, d);
+    if ((p.x - x) ** 2 + (p.y - y) ** 2 <= 2.3 ** 2) n++;
+  }
+  return n;
+}
+/** Chasse aux œufs : une tour lourde se pose après le nid, là où tout le monde est sorti de sa coquille. */
+function huntSlots(content: Content, type: string, slots: number[]): number[] {
+  if (!isHeavy(content, type)) return slots;
+  const { nest } = shellsOf(content)!;
+  const cover = new Map(slots.map((s) => [s, beyond(content, s, nest)]));
+  return [...slots].sort((a, b) => cover.get(b)! - cover.get(a)!);
+}
+/** Case où les tours couvrent le mieux le pied du château, comptées selon leur prix. La même tant qu'une autre n'est pas nettement meilleure. */
+function castleSpot(content: Content, state: GameState, where: Plan["castle"]): number | null {
+  const own = castleIn(state);
+  const cells = castleCells(content);
+  if (!own || where === "jamais") return null;
+  if (where) return where === "entree" ? cells[0]! : cells.at(-1)!;
+  const worth = (at: number) => state.towers.reduce((sum, t) => {
+    const [x, y] = content.map.slots[t.slot]!;
+    const p = pointAt(content.map.path, at - 0.7);
+    const level = levelOf(content, t);
+    return sum + (level.damage && (p.x - x) ** 2 + (p.y - y) ** 2 <= level.range ** 2 ? t.invested : 0);
+  }, 0);
+  const best = cells.reduce((a, b) => (worth(b) > worth(a) ? b : a));
+  return own.at !== null && worth(best) <= worth(own.at) * 1.15 ? null : best;
+}
+
+/** Un paquet vaut d'attendre un peu, ou une moins bonne place : prix accepté par rapport à l'achat ordinaire, et part des dalles, les meilleures d'abord. */
+const GREED = 1.6, WORTH = 2 / 3;
 /** Joueur automatique simple : pose dans l'ordre, puis améliore la tour la moins chère à améliorer. */
 export function decide(content: Content, state: GameState, plan: Plan, slots = rankSlots(content)): Command[] {
   const commands: Command[] = [];
@@ -43,14 +100,50 @@ export function decide(content: Content, state: GameState, plan: Plan, slots = r
     const socle = plan.guardian && state.wave >= 3 ? socles.find((s) => canPlace(content, state, s, plan.guardian!)) : undefined;
     if (socle !== undefined) commands.push({ type: "poser", slot: socle, tower: plan.guardian! });
     if (canUsePower(content, state) && state.enemies.length >= 4) commands.push({ type: "pouvoir" });
+    // Un coup d'œil toutes les demi-secondes, sans calculer combien sauteront.
+    if (state.mechanic && cookOf(content, state) === (plan.flip ?? "dore")) commands.push({ type: "mecanique" });
+    if (state.mechanic?.id === "ames") {
+      const gentle = plan.bal ? plan.bal === "affaiblir" : !state.mechanic.alone.length;
+      if (gentle !== state.mechanic.gentle) commands.push({ type: "mecanique" });
+    }
+    const spot = state.phase === "preparation" ? castleSpot(content, state, plan.castle) : null;
+    if (spot !== null && spot !== castleIn(state)!.at) commands.push({ type: "mecanique", at: spot });
+    // Sous verre tant qu'il reste quelqu'un d'autre à voir, sauf quand l'une d'elles approche du Noyau.
+    if (darkOf(content) && plan.glass !== "jamais" && state.enemies.some((e) => isCandle(content, e))) {
+      const want = plan.glass === "toujours" || !timeToLift(content, state);
+      if ((state.mechanic as DarkState).glass !== want) commands.push({ type: "mecanique" });
+    }
     const type = plan.order[Math.min(count, plan.order.length - 1)]!;
     const path = plan.path ?? 0;
+    const hunts = shellsOf(content) && plan.hunt !== "non";
+    // Une tour lourde garde ses coups pour les monstres éclos.
+    if (hunts) for (const t of own) if (t.target === "premier" && isHeavy(content, t.type)) commands.push({ type: "cibler", id: t.id, target: "solide" });
     const cheapest = own
       .map((t) => ({ id: t.id, guard: socles.includes(t.slot), cost: upgradeCost(content, t, t.level + 1 === BRANCH_LEVEL && !socles.includes(t.slot) ? path : t.path) }))
       .filter((t): t is { id: number; guard: boolean; cost: number } => t.cost !== null)
       .sort((a, b) => a.cost - b.cost)[0];
     const price = content.towers[type]!.base[0]!.cost;
-    const free = (type === "boulon" ? [...slots].reverse() : slots).filter((s) => !state.towers.some((t) => t.slot === s));
+    const free = (type === "boulon" ? [...slots].reverse() : hunts ? huntSlots(content, type, slots) : slots).filter((s) => !state.towers.some((t) => t.slot === s));
+    if (state.mechanic?.id === "paquets" && plan.gifts !== "non") {
+      const wrapped = (slot: number) => hasGift(state, slot);
+      if (plan.gifts === "jamais") {
+        const shy = free.filter((s) => !wrapped(s));
+        free.splice(0, free.length, ...shy);
+        if (cheapest && wrapped(own.find((t) => t.id === cheapest.id)!.slot)) return commands;
+      } else {
+        // L'achat le moins cher qui ouvre un paquet, sauf s'il coûte bien plus que l'achat ordinaire.
+        const all = plan.gifts === "tous";
+        const greed = all ? Infinity : GREED;
+        const good = (slot: number) => all || slots.indexOf(slot) < slots.length * WORTH;
+        const spot = free.find((s) => wrapped(s) && good(s));
+        const upgrades = own.filter((t) => wrapped(t.slot) && good(t.slot)).map((t) => ({ id: t.id, cost: upgradeCost(content, t, t.level + 1 === BRANCH_LEVEL ? path : t.path)! })).sort((a, b) => a.cost - b.cost);
+        const usual = count < plan.towers ? price : cheapest?.cost ?? Infinity;
+        const up = upgrades[0];
+        const build = spot !== undefined && (!up || price <= up.cost) && price <= usual * greed;
+        if (build && canPlace(content, state, spot, type)) return [...commands, { type: "poser", slot: spot, tower: type }];
+        if (up && !build && up.cost <= usual * greed) return state.gravats >= up.cost ? [...commands, { type: "ameliorer", id: up.id, path }] : commands;
+      }
+    }
     if (count < plan.towers && free.length && (!cheapest || price <= cheapest.cost + 20)) {
       if (canPlace(content, state, free[0]!, type)) commands.push({ type: "poser", slot: free[0]!, tower: type });
     } else if (cheapest && state.gravats >= cheapest.cost) commands.push({ type: "ameliorer", id: cheapest.id, path: cheapest.guard ? 0 : path });

@@ -3,6 +3,8 @@ import { CATALOG } from "../content";
 import { clockHaste, clockOf, litSlots, tollsOf, waveName, waveTitle } from "../core/countdown";
 import { floodOf, turnsAt, wayOf } from "../core/route";
 import { waveIncome } from "../core/rules";
+import { guideOf } from "./mechanics";
+import type { Aiming } from "./aim";
 import { AURA, powerText, SEAT_COLORS, statsOf } from "./labels";
 import { escape } from "./room";
 import { cardAt, tapCard } from "./placement";
@@ -20,6 +22,8 @@ export interface HudActions {
   arm(card: string | null): void;
   /** Mode infini : rouvre le choix du prochain thème. */
   choose(): void;
+  /** Événement : ouvre la visée d'une case du chemin, ou confirme celle qui est montrée. */
+  aim(): void;
   /** Coop : un joueur de la bande du haut a été touché. */
   mate(seat: number): void;
   /** Le bouton du pouvoir vient d'apparaître ou de disparaître : la carte doit lui laisser la place. */
@@ -38,6 +42,7 @@ export class Hud {
   private panel = document.querySelector<HTMLElement>("#panel")!;
   private relics = document.querySelector<HTMLElement>("#relics")!;
   private power = document.querySelector<HTMLElement>("#power")!;
+  private gestureBox = document.querySelector<HTMLElement>("#gesture")!;
   private tollBox = document.querySelector<HTMLElement>("#tolls")!;
   private rivalBox = document.querySelector<HTMLElement>("#rival")!;
   private matesBox = document.querySelector<HTMLElement>("#mates")!;
@@ -68,7 +73,7 @@ export class Hud {
       <button class="btn" data-do="pause" aria-label="Pause" title="Pause (P)" aria-keyshortcuts="P">${PAUSE}</button>`;
     this.power.title = "Pouvoir du gardien (E)";
     this.power.setAttribute("aria-keyshortcuts", "E");
-    for (const root of [this.top, this.panel, this.power]) root.addEventListener("click", (event) => this.click(event));
+    for (const root of [this.top, this.panel, this.power, this.gestureBox]) root.addEventListener("click", (event) => this.click(event));
     this.matesBox.addEventListener("click", (event) => {
       const button = (event.target as Element).closest<HTMLElement>("[data-seat]");
       if (button) actions.mate(Number(button.dataset.seat));
@@ -88,6 +93,9 @@ export class Hud {
     this.power.hidden = true;
     this.rivalBox.hidden = !content.duel;
     this.tollBox.hidden = true;
+    const button = guideOf(content)?.button;
+    this.gestureBox.hidden = !button;
+    Object.assign(this.gestureBox, { innerHTML: button?.html ?? "", title: button?.title ?? "" });
     this.matesBox.hidden = !content.seats;
     this.matesBox.parentElement!.classList.toggle("shared", !!content.seats);
     this.top.querySelector<HTMLElement>('[data-do="speed"]')!.hidden = !!content.duel;
@@ -120,6 +128,10 @@ export class Hud {
     else if (action === "close") this.actions.close();
     else if (action === "choose") this.actions.choose();
     else if (action === "power") this.actions.send({ type: "pouvoir" });
+    else if (action === "gesture" || action === "aim-ok") {
+      if (guideOf(this.content)?.aim) this.actions.aim();
+      else this.actions.send({ type: "mecanique" });
+    }
     else if (action === "raid") this.actions.send({ type: "envoyer", pack: button.dataset.pack! });
     else if (action === "launch") this.actions.send({ type: "lancerVague" });
     else if (action === "auto") {
@@ -137,6 +149,10 @@ export class Hud {
   /** Raccourci clavier : touche le bouton du panneau, avec ses refus et sa confirmation. */
   press(selector: string) {
     this.panel.querySelector<HTMLElement>(selector)?.click();
+  }
+  /** Raccourci du bouton de l'événement, s'il y en a un. */
+  gesture() {
+    if (!this.gestureBox.hidden) this.gestureBox.click();
   }
   /** Raccourci « Améliorer ». Entre deux branches, c'est au joueur de cliquer. */
   upgrade() {
@@ -177,7 +193,7 @@ export class Hud {
     setTimeout(() => core.classList.remove("hurt"), 350);
   }
 
-  update(state: GameState, slot: number | null, paused: boolean, speed: number, armed: string | null) {
+  update(state: GameState, slot: number | null, paused: boolean, speed: number, armed: string | null, aiming: Aiming | null = null) {
     this.state = state;
     this.armed = armed;
     this.text("#core span", String(state.coreHp));
@@ -197,11 +213,17 @@ export class Hud {
     rate.setAttribute("aria-pressed", String(speed > 1));
 
     this.gauge();
+    const why = guideOf(this.content)?.button?.update(this.gestureBox, this.content, state);
+    if (why !== undefined) {
+      this.disable(this.gestureBox, why !== null);
+      this.gestureBox.dataset.why = why ?? "";
+    }
     this.tolls();
     const relics = state.run?.relics ?? [];
     if (this.relics.childElementCount !== relics.length) this.relics.innerHTML = relics.map((id) => `<img src="${this.faces[`relique-${id}`]}" alt="" />`).join("");
     const tower = slot === null ? undefined : state.towers.find((t) => t.slot === slot);
-    const key = slot === null ? `vague ${state.wave} ${state.phase === "choix"}` : tower ? `tour ${tower.id} ${tower.level} ${manages(state, tower)} ${tower.target} ${this.auraKey(tower)} ${this.juice(slot!)} ${this.clock(slot!)}` : `slot ${slot} ${this.juice(slot)} ${this.clock(slot)}`;
+    const aim = aiming && guideOf(this.content)?.aim?.panel(this.content, state, aiming.at);
+    const key = aim ? `vise ${JSON.stringify(aim)}` : slot === null ? `vague ${state.wave} ${state.phase === "choix"}` : tower ? `tour ${tower.id} ${tower.level} ${manages(state, tower)} ${tower.target} ${this.auraKey(tower)} ${this.juice(slot!)} ${this.clock(slot!)} ${this.event(slot!)}` : `slot ${slot} ${this.juice(slot)} ${this.clock(slot)} ${this.event(slot)}`;
     if (key !== this.key || nextIsFree(state) !== this.free) {
       this.free = nextIsFree(state);
       // Seulement si l'on vient d'améliorer cette tour, pas si on l'ouvre.
@@ -209,7 +231,7 @@ export class Hud {
       this.key = key;
       this.sellAt = -Infinity;
       if (upgraded && choosesBranch(defOf(this.content, tower), state, tower)) this.choiceAt = performance.now();
-      this.panel.innerHTML = slot === null ? this.waveHtml() : tower ? this.towerHtml(tower) : this.slotHtml(slot);
+      this.panel.innerHTML = aim ? `<div class="aiming"><h2>${aim.title}</h2><p>${aim.text}</p></div><div class="aim-row"><button class="btn" data-do="close">Annuler</button>${aim.ok ? `<button class="btn go" data-do="aim-ok">${aim.ok}</button>` : ""}</div>` : slot === null ? this.waveHtml() : tower ? this.towerHtml(tower) : this.slotHtml(slot);
     }
     this.refresh(slot, tower);
   }
@@ -256,6 +278,8 @@ export class Hud {
   /** Met à jour prix, bonus et boutons sans recréer les éléments sous le doigt. */
   private refresh(slot: number | null, tower: Tower | undefined) {
     const { state, content } = this;
+    const about = slot === null ? undefined : guideOf(content)?.about?.(content, state, slot);
+    if (about !== undefined) this.text("#about", about, this.panel);
     if (state.duel && slot === null) {
       this.text("#next", `${Math.ceil(state.prepTicks / TICKS_PER_SECOND)} s`, this.panel);
       this.text("#income", `+${waveIncome(state.wave + 1) + state.duel.income} Gravats`, this.panel);
@@ -323,7 +347,7 @@ export class Hud {
     }).join("");
     const income = waveIncome(this.state.wave + 1);
     const special = CATALOG.specials.find((s) => s.id === next.special);
-    return `<div><h2>${waveTitle(this.content, this.state.wave + 1)}${special ? ` <b class="special" style="--c:${special.color}">${special.name}</b>` : ""}${income ? ` <small>+${income} Gravats</small>` : ""}</h2>${this.wayHtml()}${special ? `<p class="warn">${special.text}</p>` : ""}<div class="foes${special || this.content.map.detour || this.content.map.flood || clockOf(this.content) ? " tight" : ""}">${foes}</div></div>
+    return `<div><h2>${waveTitle(this.content, this.state.wave + 1)}${special ? ` <b class="special" style="--c:${special.color}">${special.name}</b>` : ""}${income ? ` <small>+${income} Gravats</small>` : ""}</h2>${this.wayHtml()}${special ? `<p class="warn">${special.text}</p>` : ""}<div class="foes${special || this.content.map.detour || this.content.map.flood || this.content.mechanic ? " tight" : ""}">${foes}</div></div>
       <div class="launch"><button class="btn go" data-do="launch" title="Lancer la vague (Espace)" aria-keyshortcuts="Space">Lancer la vague<small></small></button>
       <button class="btn auto" data-do="auto" aria-pressed="false" aria-label="Vagues automatiques">Auto<i></i></button></div>`;
   }
@@ -358,12 +382,18 @@ export class Hud {
     const pace = `+${Math.round(clockOf(content)!.haste * 100)}\u00a0%`;
     return clockHaste(content, state, slot) ? `Réveillée : vitesse ${pace}` : `Bientôt réveillée : vitesse ${pace}`;
   }
+  /** Ce que la mécanique de l'événement réserve à une dalle, ou rien. */
+  private event(slot: number): string {
+    return guideOf(this.content)?.slot?.(this.content, this.state, slot) ?? "";
+  }
   /** Ce que le suc réserve à une dalle, ou rien. */
   private juice(slot: number): string {
     const { content, state } = this;
     if (isDrowned(content, state, slot)) return "Sous le suc jusqu'à la fin de la vague";
     return state.wave < content.waves.length && floodOf(content.map, state.wave + 1).includes(slot) ? `Noyée pendant la vague ${state.wave + 1}` : "";
   }
+  /** Place de la ligne de l'événement : son texte change sans refaire le panneau. */
+  private about = () => (guideOf(this.content)?.about ? '<p class="warn turn" id="about"></p>' : "");
   private price(cost: number): string {
     return nextIsFree(this.state) ? "Gratuit" : String(cost);
   }
@@ -379,8 +409,8 @@ export class Hud {
       return `<button class="card guardian r-${def.rarity}" data-do="place" data-slot="${slot}" data-tower="${def.id}" title="Poser le gardien (6)" aria-keyshortcuts="6"><img src="${this.faces[def.id]}" alt="" /><b>${def.name}</b><span>${def.power!.name} : ${powerText(def)}</span><em class="price">${this.price(def.base[0]!.cost)}</em></button>`;
     }
     const juice = this.juice(slot);
-    const clock = this.clock(slot);
-    return `${juice ? `<p class="warn juice">${juice}</p>` : clock ? `<p class="warn turn">${clock}</p>` : ""}<div class="cards" style="--n:${team.length}">${team.map(({ id, evolved }) => {
+    const clock = this.clock(slot) || this.event(slot);
+    return `${juice ? `<p class="warn juice">${juice}</p>` : clock ? `<p class="warn turn">${clock}</p>` : this.about()}<div class="cards" style="--n:${team.length}">${team.map(({ id, evolved }) => {
       const def = this.content.towers[id]!;
       return `<button class="card" data-do="place" data-slot="${slot}" data-tower="${id}" title="${def.summary} (${this.keyOf(id)})" aria-keyshortcuts="${this.keyOf(id)}">
         <img src="${this.faces[evolved ? `${id}-2` : id]}" alt="" /><b>${def.short}</b><span>${def.tag}</span><em class="price">${this.price(def.base[0]!.cost)}</em>
@@ -402,7 +432,8 @@ export class Hud {
     const { content, state } = this;
     const attack = attackOf(content, tower);
     const juice = this.juice(tower.slot);
-    const wet = juice ? `<span class="chip juice">${juice}</span>` : "";
+    const event = this.event(tower.slot);
+    const wet = (juice ? `<span class="chip juice">${juice}</span>` : "") + (event ? `<span class="chip event">${event}</span>` : "");
     if (attack === "aura") {
       const helped = linkedTo(content, state, tower);
       return `<p class="auras">${wet}${helped.length ? `<span class="chip">Aide ${helped.map((t) => this.faceOf(t.id)).join("")}</span>` : `<span class="chip off">N'aide personne : pose une tour dans son cercle</span>`}</p>`;
@@ -454,7 +485,7 @@ export class Hud {
     const sell = def.power || !mine ? "" : `<button class="btn sell" data-do="sell" data-id="${tower.id}" title="Revendre (Suppr)" aria-keyshortcuts="Delete"><b>Revendre</b><small>+${sellValue(this.content, tower)}</small></button>`;
     const head = `<div class="row"><img class="face" src="${this.faces[branched && tower.path === 1 ? `${def.id}-2` : def.id]}" alt="" />
         <div class="grow"><h2>${title}<span class="levels" role="img" aria-label="Niveau ${tower.level + 1} sur ${levelCount(def)}">${pips}</span></h2><p class="stats">${stats}</p></div>
-        ${sell}<button class="btn close" data-do="close" aria-label="Fermer" title="Fermer (Échap)" aria-keyshortcuts="Escape">✕</button></div>${this.auraHtml(tower)}`;
+        ${sell}<button class="btn close" data-do="close" aria-label="Fermer" title="Fermer (Échap)" aria-keyshortcuts="Escape">✕</button></div>${this.about()}${this.auraHtml(tower)}`;
     if (!mine) return `${head}<p class="whose" style="--seat:${SEAT_COLORS[tower.owner]}">La tour de ${escape(this.names[tower.owner] ?? "")}</p>`;
     if (choosing)
       return `${head}<div class="actions choose">${def.paths.map((path, i) => upgrade(i as PathIndex, `${path.name} : ${this.price(path.levels[0]!.cost)}`, path.summary)).join("")}</div>`;

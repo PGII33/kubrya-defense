@@ -1,5 +1,9 @@
 import { clockHaste, ringTolls } from "./countdown";
 import { fly, ignite, settleChains } from "./fireworks";
+import {
+  actMechanic, aimMechanic, buyMechanic, copyMechanic, fallMechanic, greetMechanic, isHushed, paceOf, parryMechanic, restMechanic, sightMechanic, startMechanic,
+  tickMechanic, turnMechanic,
+} from "./mechanics";
 import { nearestDistance, pathLength, pointAt } from "./path";
 import { RELIC } from "./relics";
 import { nextRandom } from "./rng";
@@ -58,7 +62,7 @@ export function createGame(content: Content, team: TeamMember[], seed: number, a
     auto, run: null, coop: null, duel: null,
     tick: 0, rng: seed | 0, phase: "preparation", team, wave: 0, prepTicks: -1,
     gravats: content.map.startGravats, coreHp: content.map.coreHp, kills: 0, nextId: 1, purchases: 0,
-    towers: [], enemies: [], projectiles: [], allies: [], tides: [], clouds: [], swarms: [], rockets: [], chains: [], gauge: 0, frenzyTicks: 0, frenzy: 0, spawnQueue: [], events: [],
+    towers: [], enemies: [], projectiles: [], allies: [], tides: [], clouds: [], swarms: [], rockets: [], chains: [], gauge: 0, frenzyTicks: 0, frenzy: 0, spawnQueue: [], mechanic: startMechanic(content), events: [],
   };
 }
 
@@ -230,6 +234,8 @@ export function step(content: Content, previous: GameState, commands: Command[] 
   runCountdowns(content, state);
   changePhases(content, state);
   ringTolls(content, state);
+  tickMechanic(content, state);
+  for (const next of turnMechanic(content, state)) become(content, state, next);
   collectDefeated(content, state);
   if (state.phase === "vague" && !state.enemies.length && !state.spawnQueue.length && !state.rockets.length) {
     state.projectiles = [];
@@ -241,6 +247,7 @@ export function step(content: Content, previous: GameState, commands: Command[] 
     state.phase = state.wave < content.waves.length ? "preparation" : state.run ? "choix" : "victoire";
     if (!state.duel) state.prepTicks = ticks(content.map.prepTime);
     if (state.phase === "choix" && hasRelic(state, "pansement")) mend(content, state);
+    restMechanic(content, state);
   }
   return state;
 }
@@ -264,6 +271,7 @@ function copy(state: GameState): GameState {
     rockets: state.rockets.map((r) => ({ ...r })),
     chains: state.chains.map((c) => ({ ...c })),
     spawnQueue: [...state.spawnQueue],
+    mechanic: copyMechanic(state.mechanic),
     events: [],
   };
 }
@@ -312,6 +320,10 @@ function run(content: Content, state: GameState, command: Command) {
     if (canUsePower(content, state)) unleash(content, state);
     return;
   }
+  if (command.type === "mecanique") {
+    actMechanic(content, state, command.at);
+    return;
+  }
   if (command.type === "envoyer") {
     const pack = canSend(content, state, command.pack);
     if (!pack) return;
@@ -338,6 +350,7 @@ function run(content: Content, state: GameState, command: Command) {
     state.purchases++;
     state.towers.push({ id, owner: seatOf(state), type: command.tower, slot: command.slot, level: 0, path: 0, cooldown: 0, harvest: 0, stun: 0, target: "premier", invested: cost, strikes: 0, prey: 0, grip: 0, noise: 0, guise: "" });
     state.events.push({ type: "pose", tower: id });
+    state.gravats += buyMechanic(content, state, state.towers.at(-1)!, cost);
     return;
   }
   const tower = state.towers.find((t) => t.id === command.id);
@@ -360,6 +373,7 @@ function run(content: Content, state: GameState, command: Command) {
     tower.invested += cost;
     tower.level++;
     state.events.push({ type: "amelioration", tower: tower.id });
+    state.gravats += buyMechanic(content, state, tower, cost);
   }
 }
 
@@ -402,11 +416,25 @@ function addEnemy(content: Content, state: GameState, type: string, hpScale: num
   });
 }
 
+/** Un ennemi devient un autre, intact. Il garde son numéro, sa place et ce qu'on lui avait posé, dans la mesure de ses résistances. */
+function become(content: Content, state: GameState, { enemy, type, hp }: { enemy: Enemy; type: string; hp: number }) {
+  const def = content.enemies[type]!;
+  const { slow, slowTicks, burn, burnTicks, mark, markTicks, freezeTicks, immuneTicks, bond, bondTicks, bondShare, pinTicks, rust, rustTicks, rerouted, count, countTime, stash, countShare, countMax, countRange, countEcho } = enemy;
+  addEnemy(content, state, type, hp, enemy.dist, enemy.route);
+  Object.assign(enemy, state.enemies.pop(), {
+    id: enemy.id, lane: def.boss ? 0 : enemy.lane, mark, markTicks, immuneTicks, bond, bondTicks, bondShare, pinTicks, rust, rustTicks, rerouted, count, countTime, stash, countShare, countMax, countRange, countEcho,
+    freezeTicks: Math.round(freezeTicks * (1 - def.slowResist)), ...(def.slowResist < 1 && { slow, slowTicks }), ...(!def.fireproof && { burn, burnTicks }),
+  });
+  const { x, y } = enemyPosition(content, enemy);
+  if (def.boss) state.events.push({ type: "boss", enemy: type, x, y });
+}
+
 function spawn(content: Content, state: GameState) {
   while (state.spawnQueue[0] && state.spawnQueue[0].at <= state.tick) {
     const next = state.spawnQueue.shift()!;
     const route = routeOf(content.map, state.wave, state.spawnQueue.length);
     addEnemy(content, state, next.enemy, next.hp, 0, route);
+    greetMechanic(content, state, state.enemies.at(-1)!);
     const [x, y] = pathOf(content.map, route)[0]!;
     if (content.enemies[next.enemy]!.boss) state.events.push({ type: "boss", enemy: next.enemy, x, y });
   }
@@ -464,7 +492,7 @@ function moveEnemies(content: Content, state: GameState) {
     else enemy.rust = 0;
     if (enemy.burnTicks > 0) {
       enemy.burnTicks--;
-      wound(enemy, enemy.burn * DT * (1 + enemy.mark) * (enemy.shieldTicks > 0 ? SHIELD : 1));
+      if (!parryMechanic(content, state, enemy, "continu")) wound(enemy, enemy.burn * DT * (1 + enemy.mark) * (enemy.shieldTicks > 0 ? SHIELD : 1));
     } else enemy.burn = 0;
     if (leaps(content, state, enemy, end)) continue;
     if (enemy.freezeTicks > 0) {
@@ -472,7 +500,7 @@ function moveEnemies(content: Content, state: GameState) {
       continue;
     }
     const rage = def.rage && enemy.hp <= enemy.maxHp / 2 ? def.rage : 1;
-    enemy.dist += def.speed * rage * (1 + (pushed.get(enemy.id) ?? 0)) * (1 - enemy.slow * (1 - def.slowResist)) * DT;
+    enemy.dist += def.speed * rage * paceOf(content, state, enemy) * (1 + (pushed.get(enemy.id) ?? 0)) * (1 - enemy.slow * (1 - def.slowResist)) * DT;
     if (def.boss) runBoss(content, state, enemy);
     if (def.jab) jab(content, state, enemy, def.jab);
     const spit = bossOf(content, enemy)?.spit ?? def.spit;
@@ -537,6 +565,7 @@ function mendBoss(content: Content, enemy: Enemy, share: number) {
 const isOrdinary = (content: Content, enemy: Enemy): boolean => content.enemies[enemy.type]!.coreDamage === 1;
 /** Avale un ennemi : ses Gravats restent dus, mais rien n'en ressort, pas même un décompte. */
 function swallow(content: Content, state: GameState, enemy: Enemy, by: "tour" | "boss") {
+  if (parryMechanic(content, state, enemy, "avale")) return;
   Object.assign(enemy, { hp: 0, eaten: true, count: 0 });
   const { x, y } = enemyPosition(content, enemy);
   state.events.push({ type: "avale", x, y, by });
@@ -545,7 +574,7 @@ function swallow(content: Content, state: GameState, enemy: Enemy, by: "tour" | 
 function healEnemies(content: Content, state: GameState) {
   const healers = state.enemies
     .map((e) => ({ enemy: e, heal: content.enemies[e.type]!.heal, at: enemyPosition(content, e) }))
-    .filter(({ enemy, heal }) => heal > 0 && enemy.freezeTicks === 0);
+    .filter(({ enemy, heal }) => heal > 0 && enemy.freezeTicks === 0 && !isHushed(content, state, enemy));
   if (!healers.length) return;
   for (const enemy of state.enemies) {
     // Un boss ne se laisse pas soigner, et deux soigneurs ne se cumulent pas : sinon un groupe deviendrait invincible.
@@ -704,6 +733,7 @@ function wound(enemy: Enemy, dealt: number) {
 }
 
 function hurt(content: Content, state: GameState, enemy: Enemy, damage: number, nature: Nature) {
+  if (parryMechanic(content, state, enemy, "coup")) return;
   const def = content.enemies[enemy.type]!;
   const raw = damage * natureMultiplier(nature, def.nature) * (1 + enemy.mark) * (enemy.freezeTicks > 0 && hasRelic(state, "glacon") ? 1 + RELIC.glacon : 1);
   const dealt = Math.max(raw * ARMOR_FLOOR, raw - def.armor * (1 - enemy.rust) * enemy.maxHp) * (enemy.shieldTicks > 0 ? SHIELD : 1) * (1 - guardOn(content, state, enemy));
@@ -711,7 +741,7 @@ function hurt(content: Content, state: GameState, enemy: Enemy, damage: number, 
   // La liane transmet une part du coup. Une part transmise ne repart pas plus loin.
   if (enemy.bondTicks > 0)
     for (const mate of state.enemies)
-      if (mate !== enemy && mate.hp > 0 && mate.bondTicks > 0 && mate.bond === enemy.bond) wound(mate, dealt * enemy.bondShare * (mate.shieldTicks > 0 ? SHIELD : 1));
+      if (mate !== enemy && mate.hp > 0 && mate.bondTicks > 0 && mate.bond === enemy.bond && !parryMechanic(content, state, mate, "partage")) wound(mate, dealt * enemy.bondShare * (mate.shieldTicks > 0 ? SHIELD : 1));
   const { x, y } = enemyPosition(content, enemy);
   state.events.push({ type: "touche", x, y, enemy: enemy.type, gain: 0 });
 }
@@ -741,7 +771,7 @@ function burst(content: Content, state: GameState, source: Enemy) {
   if (stash <= 0) return;
   const center = enemyPosition(content, source);
   const touched = state.enemies.filter((e) => e.hp > 0 && distance2(center, enemyPosition(content, e)) <= sq(radius));
-  for (const enemy of touched) enemy.hp -= stash * (enemy.shieldTicks > 0 ? SHIELD : 1);
+  for (const enemy of touched) if (!parryMechanic(content, state, enemy, "coup")) enemy.hp -= stash * (enemy.shieldTicks > 0 ? SHIELD : 1);
   state.events.push({ type: "echeance", x: center.x, y: center.y, radius });
   // Une seule génération : le décompte transmis n'en transmet pas.
   if (echo) for (const enemy of touched)
@@ -864,6 +894,7 @@ function runTowers(content: Content, state: GameState) {
   const positions = new Map(state.enemies.map((e) => [e.id, enemyPosition(content, e)]));
   if (state.frenzyTicks > 0) state.frenzyTicks--;
   else state.frenzy = 0;
+  const seen = sightMechanic(content, state);
   const wakers = state.towers.filter((t) => t.stun === 0 && !isDrowned(content, state, t.slot) && levelOf(content, t).wake);
   for (const tower of state.towers) {
     if (tower.stun > 0) {
@@ -912,9 +943,12 @@ function runTowers(content: Content, state: GameState) {
       state.events.push({ type: "invocation", tower: tower.id });
       continue;
     }
-    const inRange = state.enemies.filter((e) =>
+    const near = state.enemies.filter((e) =>
       e.hp > 0 && distance2(from, positions.get(e.id)!) <= sq(level.range * (1 + reach)) && !(def.groundOnly && isAloft(content, e)));
-    if (!inRange.length) continue;
+    const visible = near.filter(seen);
+    if (!visible.length) continue;
+    // Une onde ne vise personne : il lui faut quelqu'un en vue pour partir, puis elle touche tout son cercle.
+    const inRange = attack === "onde" || attack === "attroupement" ? near : visible;
     if (attack === "attroupement") {
       strike();
       for (const enemy of inRange) hurt(content, state, enemy, damage, def.nature);
@@ -938,6 +972,7 @@ function runTowers(content: Content, state: GameState) {
     const score = (e: Enemy) =>
       tower.target === "premier" ? e.dist : tower.target === "solide" ? e.hp : -distance2(from, positions.get(e.id)!);
     inRange.sort((a, b) => score(b) - score(a) || a.id - b.id);
+    aimMechanic(content, state, inRange);
     if (level.countdown) {
       // D'abord ceux qui n'ont pas de décompte et n'en ont pas un en route.
       const due = new Set(state.projectiles.filter((p) => p.level.countdown).map((p) => p.targetId));
@@ -1039,6 +1074,7 @@ function moveProjectiles(content: Content, state: GameState) {
     if (shot.bounces-- <= 0) return false;
     const next = state.enemies
       .filter((e) => e.hp > 0 && !shot.hit.includes(e.id))
+      .filter(sightMechanic(content, state))
       .map((e) => ({ id: e.id, d: distance2(shot, enemyPosition(content, e)) }))
       .filter((e) => e.d <= sq(BOUNCE_RANGE))
       .sort((a, b) => a.d - b.d)[0];
@@ -1058,7 +1094,7 @@ function moveClouds(content: Content, state: GameState) {
     const at = enemyPosition(content, enemy);
     for (const cloud of state.clouds) {
       if (distance2(at, cloud) > sq(cloud.radius)) continue;
-      wound(enemy, cloud.damage * DT * natureMultiplier(cloud.nature, def.nature) * (1 + enemy.mark) * (enemy.shieldTicks > 0 ? SHIELD : 1));
+      if (!parryMechanic(content, state, enemy, "continu")) wound(enemy, cloud.damage * DT * natureMultiplier(cloud.nature, def.nature) * (1 + enemy.mark) * (enemy.shieldTicks > 0 ? SHIELD : 1));
       if (cloud.slow) afflict(def, enemy, { cost: 0, range: 0, cooldown: 0, slow: cloud.slow, slowTime: 0.3 });
     }
   }
@@ -1071,7 +1107,7 @@ function moveSwarms(content: Content, state: GameState) {
     let prey = state.enemies.find((e) => e.id === swarm.prey && e.hp > 0);
     if (!prey) {
       if (swarm.hops-- <= 0) return false;
-      prey = state.enemies.filter((e) => e.hp > 0).map((e) => ({ e, d: distance2(swarm, enemyPosition(content, e)) }))
+      prey = state.enemies.filter((e) => e.hp > 0).filter(sightMechanic(content, state)).map((e) => ({ e, d: distance2(swarm, enemyPosition(content, e)) }))
         .filter(({ d }) => d <= sq(SWARM_REACH)).sort((a, b) => a.d - b.d || a.e.id - b.e.id)[0]?.e;
       if (!prey) return false;
       Object.assign(swarm, { prey: prey.id, ticks: swarm.time, damage: swarm.damage * (1 + swarm.grow) });
@@ -1084,7 +1120,7 @@ function moveSwarms(content: Content, state: GameState) {
     } else [swarm.x, swarm.y] = [to.x, to.y];
     // Il ne mord qu'une fois arrivé. Trop petit pour les cuirasses : il passe au travers.
     if (gap > 0.35) return true;
-    wound(prey, swarm.damage * DT * natureMultiplier(swarm.nature, content.enemies[prey.type]!.nature) * (1 + prey.mark) * (prey.shieldTicks > 0 ? SHIELD : 1));
+    if (!parryMechanic(content, state, prey, "continu")) wound(prey, swarm.damage * DT * natureMultiplier(swarm.nature, content.enemies[prey.type]!.nature) * (1 + prey.mark) * (prey.shieldTicks > 0 ? SHIELD : 1));
     return --swarm.ticks > 0 || prey.hp <= 0;
   });
 }
@@ -1137,7 +1173,7 @@ function collectDefeated(content: Content, state: GameState) {
         enemy.burnTicks = Math.max(enemy.burnTicks, ticks(RELIC.allumettes.time));
       }
   const fallen = state.enemies.filter((enemy) => enemy.hp <= 0);
-  for (const gain of ignite(content, state, fallen)) earn(state, gain);
+  for (const gain of [...ignite(content, state, fallen), ...fallMechanic(content, state, fallen)]) earn(state, gain);
   settleChains(state);
   state.enemies = state.enemies.filter((enemy) => {
     if (enemy.hp > 0) return true;

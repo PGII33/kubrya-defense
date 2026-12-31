@@ -5,6 +5,7 @@ import { findLevel } from "./levels";
 import { TEAM_SIZE } from "./profile";
 import { parseVows, withVows } from "./vows";
 import { applyCommands, createGame, isOver, step, TICKS_PER_SECOND } from "./sim";
+import { stockMechanic } from "./mechanics";
 import { withSpecials } from "./specials";
 import type { Catalog, Command, Content, GameState, TeamMember } from "./types";
 
@@ -31,7 +32,7 @@ const MAX_TICKS = 6 * 60 * 60 * TICKS_PER_SECOND;
 export function levelContent(catalog: Catalog, id: string, team: TeamMember[], vows: string[] = []): Content {
   const level = findLevel(catalog, id)!;
   const { waves, map, mechanic } = level;
-  return withSpecials(catalog, withFactions(withVows({ towers: catalog.towers, enemies: catalog.enemies, waves, map, ...(mechanic && { mechanic }) }, level, vows), team));
+  return stockMechanic(withSpecials(catalog, withFactions(withVows({ towers: catalog.towers, enemies: catalog.enemies, waves, map, ...(mechanic && { mechanic }) }, level, vows), team)));
 }
 
 export const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
@@ -41,6 +42,10 @@ export function parseCommand(catalog: Catalog, raw: unknown): Command | null {
   const c = raw as Record<string, unknown>;
   switch (c.type) {
     case "lancerVague": case "pouvoir": case "reprise": return { type: c.type };
+    case "mecanique":
+      // Sans case visée, c'est un simple bouton. La règle de l'événement dit ensuite si la case est permise.
+      if (c.at !== undefined && !isCount(c.at)) return null;
+      return { type: "mecanique", ...(c.at !== undefined && { at: c.at }) };
     case "auto": return typeof c.on === "boolean" ? { type: "auto", on: c.on } : null;
     case "poser": return isCount(c.slot) && typeof c.tower === "string" && Object.hasOwn(catalog.towers, c.tower) ? { type: "poser", slot: c.slot, tower: c.tower } : null;
     case "donner": return isCount(c.to) && isCount(c.amount) && c.amount > 0 ? { type: "donner", to: c.to, amount: c.amount } : null;

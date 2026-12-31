@@ -114,6 +114,42 @@ Gloutombre a avalé les dernières secondes de l'année. Minuit ne peut plus son
 Sur **le Cadran**, les Rebâtisseurs remontent le temps heure par heure jusqu'à **la Luette de Gloutombre**, une cloche de chair qui a gobé les douze coups. Il faut la frapper pour qu'elle les rende, un par un.
 La Dernière Seconde s'échappe au passage. Les plus résolus en repartent avec un haut-de-forme : **Pip de minuit**.
 
+## La Chandeleur : La pâte qui monte
+
+Gloutombre a commandé mille crêpes d'un coup. Dans les Cuisines du volcan, la pâte déborde, et les ustensiles se sont mis dans la file pour en réclamer une.
+Le chemin passe au milieu de la plus grande poêle du monde. Les Rebâtisseurs tiennent le manche : tout client qui grésille finit par sauter.
+Au dernier service, la Langue de Gloutombre vient goûter en personne.
+
+## La Saint-Valentin : Le bal des Bibelots
+
+Une fois l'an, la Bibliothèque pousse ses rayonnages et dessine un cœur sur le parquet. Les Bibelots abandonnés viennent y danser au bras de leur âme sœur : les Oursons avec les Chandelles, les Bocaux avec qui veut bien, et les chaussettes, enfin, par paires.
+Une seule arrive toujours sans cavalière. Gloutombre, lui, n'a pas été invité : il a envoyé son Oreille écouter les déclarations.
+Les Rebâtisseurs n'ont rien contre l'amour. Mais un cœur brisé court vite, et droit sur le Noyau : mieux vaut qu'ils partent ensemble.
+
+## Pâques : La chasse aux œufs
+
+Gloutombre a pondu. Personne ne veut savoir comment. Des œufs roulent sur l'Île mal mâchée, et tout ce qu'il a avalé s'est caché dedans : des monstres, un peu de chocolat, et un œuf qui grogne.
+Au milieu du chemin, un nid de paille bien chaud. Les Rebâtisseurs cassent les coquilles avant : c'est plus sûr que d'attendre de voir qui en sort.
+Au fond du dernier panier, la Mâchoire de Gloutombre a gardé sa coquille pour faire la surprise.
+
+## L'Été : La plage de Gloutombre
+
+Gloutombre a bu la mer pour avoir la plage à lui seul. Ses invités arrivent par vagues, serviette sous le bras, et le Noyau est la dernière place au soleil.
+Heureusement, aucun Bibelot ne sait passer devant un château de sable sans sauter dessus. Les Rebâtisseurs ont donc sorti le seau et la pelle.
+En fin de journée, la Main de Gloutombre vient aplatir la plage elle-même.
+
+## Halloween : La nuit des Encyclopédies
+
+Quelqu'un a éteint la lumière du grenier. Gloutombre dit que ce n'est pas lui, la bouche pleine d'ampoules.
+Dans le noir, les livres ont faim, et les parapluies pendent la tête en bas. Seules les Chandelles y voient clair : les Rebâtisseurs les mettent sous globe, le temps de compter les dents des autres.
+À la dernière page, l'Œil de Gloutombre s'ouvre en grand. C'est la seule lampe qu'il n'a pas mangée.
+
+## Noël : Le marché gelé
+
+Gloutombre a mangé la hotte. Pas les paquets : trop de ficelle. Il les recrache un par un, et ils pleuvent sur les étals de la Foire gelée.
+Les Rebâtisseurs bâtissent là où ça tombe. Dedans, un coup de pouce, quelques Gravats, ou une chaussette qui n'avait pas prévu d'être offerte et qui repart avec la monnaie.
+Les Oursons se sont mal emballés, les Boules sont vexées, les Bocaux se prennent pour des rennes. Le Nez de Gloutombre passe en dernier : il a senti le pain d'épice.
+
 ## Apparences des événements
 
 Chaque apparence remplace le modèle d'un ennemi pendant son événement. Les statistiques et l'identifiant de l'ennemi ne changent pas.

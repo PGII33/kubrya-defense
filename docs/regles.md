@@ -88,6 +88,10 @@ Le tirage vient de la graine. Une relique déjà prise, ou sans effet possible s
 - **Couverture du gardien** : pouvoir 25 % moins cher.
 - **Pansement** : +3 points de Noyau, tout de suite puis après chaque boss.
 
+### La vue
+En mode infini, en coop et en duel, on zoome et on se déplace sur la carte : pincer et glisser au doigt ; molette, glisser, + - 0 et flèches au clavier et à la souris ; bouton « Recentrer ».
+Le dézoom s'arrête à l'île entière. La vue est propre à chaque joueur et ne change rien à la partie (`src/render/viewport.ts`).
+
 ## Défi du jour
 S'ouvre après le niveau 1-4 (`src/core/daily.ts`, règles dans `data/regles-defi.json`). Tout se déduit du jour : même défi et même hasard pour tous, sans serveur.
 - La carte d'un des 32 niveaux, 10 vagues de deux thèmes avec leurs boss, et une règle. Deux jours de suite n'ont jamais la même.
@@ -111,7 +115,7 @@ Sept événements reviennent chaque année (`data/evenements.json`, règles dans
 | Halloween | 25 octobre |
 | Noël | 25 décembre |
 
-- Un événement ne se montre que pendant sa fenêtre, et seulement s'il a un niveau. Le Nouvel An est le premier à en avoir un. Il est ouvert à tous, sans niveau à gagner avant.
+- Un événement ne se montre que pendant sa fenêtre, et seulement s'il a un niveau. Un événement est ouvert à tous, sans niveau à gagner avant.
 - Ses niveaux restent hors de l'Histoire : ils n'ouvrent rien, n'ont pas d'Indigeste, et ne servent ni au défi du jour, ni au mode infini, ni aux duels.
 - Une victoire paie comme un niveau : ses Prismes et un butin. La première de l'année ajoute 150 Prismes et 1 Colle, une fois par événement. Une défaite paie comme ailleurs.
 - Avec un compte, l'heure du serveur décide. Une partie commencée avant la fin se paie encore 2 h après. Jouée hors ligne, elle doit donc arriver avant ce délai.
@@ -120,9 +124,23 @@ Sept événements reviennent chaque année (`data/evenements.json`, règles dans
 
 **Ajouter un événement** : le niveau va dans `data/niveaux-evenements.json`, au format de `data/levels.json`, avec un `id` à lui et un butin. Son `id` s'ajoute à `niveaux` dans `data/evenements.json`.
 `reskins` associe un ennemi à un modèle de `src/render/models.ts` : `{ "theiere": "theiere-fete" }`. Ses éclats prennent les couleurs de `COLORS` (`src/render/view.ts`), sinon celles de l'ennemi d'origine. Un boss n'en a pas.
-Le décor du niveau (`theme`) va dans `data/themes-evenements.json`, hors du mode infini et du défi du jour, avec un air du même nom dans `src/score.ts`.
+Le décor du niveau (`theme`) est celui d'un thème de l'Histoire, avec son air, ou un nouveau dans `data/themes-evenements.json`, hors du mode infini et du défi du jour, avec un air du même nom dans `src/score.ts`.
 `trophy` : butin assuré tant que le joueur ne l'a pas, n'importe quel personnage. Il doit aussi figurer dans `drops`, où il se tire ensuite.
-Un niveau peut porter `mechanic` : `{ "id": "…", … }`, transmis à la partie dans `Content.mechanic`. Une nouvelle mécanique s'écrit dans son propre fichier, comme `src/core/countdown.ts`, que `sim.ts` appelle.
+Un niveau peut porter `mechanic` : `{ "id": "…", … }`, transmis à la partie dans `Content.mechanic`. Une nouvelle mécanique s'écrit dans ses propres fichiers, puis s'inscrit d'une ligne dans trois tables. `sim.ts`, `view.ts`, `hud.ts` et `main.ts` lisent ces tables : on n'y touche que pour un point d'accroche qui n'existe pas encore. La poêle sert d'exemple.
+
+| Table | Fichier de la poêle | Ce qu'on y branche |
+|---|---|---|
+| `HOOKS`, dans `src/core/mechanics.ts` | `src/core/skillet.ts` | Les règles. `start` et `copy` : la mémoire de la mécanique (`GameState.mechanic`). `tick` : à chaque pas. `act` : le bouton. `pace` : la vitesse d'un ennemi ; 0 l'arrête, négatif il recule. `stock` : prépare vagues et ennemis avant la partie. `parry` : un ennemi va perdre de la vie, vrai s'il est protégé. `turn` : des ennemis en deviennent d'autres, à la même place. `arrive` : un ennemi d'une vague entre. `fall` : des ennemis viennent de tomber, avec des Gravats en plus à rendre. `aim` : l'ordre des cibles d'une tour. `rest` : une vague vient de finir, plus personne sur la carte. `buy` : une tour vient d'être posée ou améliorée, avec des Gravats à rendre. `sight` : qui peut être visé, par une tour, un rebond ou un essaim. `hush` : un soigneur ne soigne plus |
+| `scenesOf`, dans `src/render/mechanics.ts` | `src/render/skillet.ts` | Le décor animé. `load`, `update`, `handle` (un événement du jeu), `pose` (retouche d'un ennemi), `aim` (la case du chemin que vise le joueur). `paint` (matière de l'île), `select` (dalle et portée montrées). Les modèles vont dans `MODELS` |
+| `GUIDES`, dans `src/ui/mechanics.ts` | `src/ui/skillet.ts` | Les mots. `title` et `text` : la fiche du niveau. `button` : le bouton en bas de la carte. `says` : le message d'un événement du jeu. `mystery` : la fiche tait le boss et les vagues de chaque danger. `float` : un petit texte qui s'envole de la carte. `aim` : le bouton ouvre la visée d'une case du chemin. `slot` : une ligne dans le panneau d'une dalle ou de sa tour. `notes` : remplace la note d'un ennemi ou le conseil d'un danger. `about` : une ligne dans le panneau d'une dalle ou d'une tour |
+
+- **Mémoire** : du JSON, avec un `id`, ajouté à l'union `MechanicState`. Ce qui concerne un ennemi s'y range par son numéro, sans ajouter de champ à `Enemy`. `copy` recopie aussi les listes : un pas ne modifie jamais l'état reçu. Sans mémoire ni bouton, comme le Cadran, il suffit de lire `content.mechanic`.
+- **Autre moment** (arrivée d'un ennemi, coup reçu, visée, pose d'une tour…) : une fonction de plus dans `Hooks`, et un seul appel dans `sim.ts`.
+- **Geste du joueur** : la commande `mecanique` passe déjà par `parseCommand`, le journal et le serveur. Bouton `#gesture` et touche S. Son champ facultatif `at` vise une case du chemin, comptée depuis l'entrée : `parseCommand` vérifie que c'est un entier positif, et `act` qu'elle est permise. L'interface de visée s'obtient avec `aim`, dans `GUIDES` ; le château sert d'exemple. Pour viser autre chose, ajoute un champ et vérifie-le dans `parseCommand`. Le texte de la touche est dans `src/ui/keys.ts`.
+- **Sons** : un événement du jeu joue le son qui porte son `type` dans `src/audio.ts` ; s'il a un champ `cook`, `type-cook`.
+- **Aide au premier usage** : une leçon au nom du niveau, dans `EVENT_LESSONS` (`src/core/profile.ts`) et `STEPS` (`src/ui/coach.ts`). `hold` arrête la partie jusqu'au geste attendu.
+- **Place au sol** : `map.hollow` creuse des cases à hauteur du chemin, sans dalle ni décor, pour un grand objet.
+- **Équilibre** : le robot de `tests/bot.ts` doit se servir de la mécanique, simplement. Mesure aussi sans.
 
 ### Nouvel An : Le compte à rebours
 Sur le Cadran, une carte à part : douze dalles d'heure autour du Noyau, quatre dalles libres et le socle. Elle garde midi en haut, même sur un téléphone tenu droit (`upright`).
@@ -141,6 +159,156 @@ Sur le Cadran, une carte à part : douze dalles d'heure autour du Noyau, quatre 
 | Départ | 10, Noyau 9 à 14 | 6, Noyau 1 à 8 |
 | Complète, non évoluée | 10, Noyau 12 à 20 | 10, Noyau 3 à 6 |
 | Complète, évoluée | 10, Noyau 20 | 10, Noyau 7 à 20 |
+
+### Chandeleur : La pâte qui monte
+Dans les Cuisines du volcan, douze vagues de Grille-pain, de Cocottes et de Théières, puis la Langue de Gloutombre. Le chemin traverse une poêle de quatre cases (`mechanic` « poele », `src/core/skillet.ts`).
+- **La cuisson** part dès qu'un ennemi qui peut sauter entre dans la poêle, et s'arrête si elle se vide. Trop tôt jusqu'à 1,5 s, à point jusqu'à 3,1 s, puis ça brûle. À 5,5 s, la crêpe part à la poubelle, sans punir personne.
+- **Le saut** (bouton ou touche S) emporte tous ceux qui sont dans la poêle, d'un coup. Trop tôt, ils reculent de 0,8 case. À point, de 7 cases, presque jusqu'à l'entrée. Trop tard, ils ne reculent pas et vont 60 % plus vite pendant 3 s.
+- Ensuite, 7 s pour remettre de la pâte, poubelle comprise. À vide, le bouton ne fait rien et ne coûte rien.
+- **Un seul saut par ennemi**, réussi ou non : rien ne recule sans fin. Ceux qui repassent ne relancent pas la cuisson.
+- Une élite recule de 70 % de la distance, un boss de 40 % ; brûlés, ils accélèrent moins, dans la même proportion. Le saut passe outre la résistance laissée par un gel ou un recul.
+- Les volants passent au-dessus, sauf cloués au sol. Boules à neige et vagues savonneuses restent collées.
+- **Lisible sans les couleurs** : crue, la crêpe s'étale ; à point, elle remplit la poêle et bat ; brûlée, elle se racornit et fume. Au bout du manche, trois points qui se remplissent, une flèche, puis une croix. Le bouton dit la même chose, avec un curseur sur trois zones.
+- **Butin** : Grille-pain, Cocotte-minute, Théière ou 2 Colle.
+- Équilibre des robots, sur dix graines (victoires, puis Noyau restant). Le robot regarde la poêle toutes les demi-secondes, sans compter les ennemis :
+
+| Équipe | Saute à point | Jamais | Toujours trop tôt | Toujours trop tard |
+|---|---|---|---|---|
+| Départ | 10, Noyau 5 à 16 | 10, Noyau 2 à 6 | 10, Noyau 1 à 6 | 10, Noyau 2 à 13 |
+| Capturée dans l'Histoire | 10, Noyau 5 à 16 | 5, Noyau 4 à 11 | 7, Noyau 4 | 3, Noyau 4 à 11 |
+| Complète, non évoluée | 10, Noyau 13 à 15 | 10, Noyau 5 à 12 | 10, Noyau 9 à 11 | 10, Noyau 4 à 15 |
+| Complète, évoluée | 10, Noyau 13 à 15 | 10, Noyau 8 à 12 | 10, Noyau 9 à 11 | 10, Noyau 7 à 12 |
+
+L'équipe de départ fait sauter la poêle 17 à 20 fois par partie, au moins une fois par vague. Une équipe plus forte abat souvent les premières vagues avant.
+
+### Saint-Valentin : Le bal des Bibelots
+Dans la Bibliothèque, sur un chemin en forme de cœur, douze vagues d'Oursons, de Chandelles, de Bocaux et de quelques invités, puis l'Oreille de Gloutombre (`mechanic` « ames », `src/core/couples.ts`).
+- **Les couples** se forment à l'entrée, deux par deux dans l'ordre d'arrivée, toujours entre deux ennemis différents, sauf les chaussettes. Le plus rapide marche au pas de l'autre ; s'il a du retard, il le rattrape.
+- **L'un tombe** : le cœur de l'autre se vide en 3 s, 7 s pour une élite. Vaincu à temps, ou au même pas, le couple rapporte 60 % de ses Gravats en plus. Trop tard, il devient **furieux** jusqu'au bout : 120 % plus rapide, 40 % pour une élite, et plus de bonus.
+- **La consigne** (bouton ou touche S) vaut pour toutes les tours qui visent. *Affaiblir les deux* : le couple de tête, en commençant par le plus en forme des deux. *Achever* : d'abord les cœurs seuls, le plus pressé en premier, puis le réglage de chaque tour. On alterne autant qu'on veut. Les tours à zone frappent comme d'habitude.
+- **Cas à part** : un Ourson qui se relève n'est pas tombé. Si l'un atteint le Noyau, l'autre redevient célibataire, sans fureur ni bonus. Repoussé ou renvoyé à l'entrée, un couple reste un couple. Un boss n'a pas de partenaire. Ce qui sort d'un boss ou d'un monstre vaincu est célibataire, comme le dernier d'une vague impaire (la chaussette de la vague 4).
+- Un couple ne paie qu'une fois, et les vagues sont comptées : 110 couples par partie, donc un bonus plafonné.
+- **Lisible sans les couleurs** : un ruban bordé sous leurs pieds et un petit cœur entre les deux ; un grand cœur qui se vide au-dessus de celui qui reste ; un cœur brisé en deux et la tête en avant pour un furieux. Le bouton donne le temps du cœur le plus pressé.
+- **Butin** : Ourson, Chandelle, Bocal ou 2 Colle.
+- Équilibre des robots, sur dix graines (victoires, puis Noyau restant, puis couples vaincus ensemble). Le robot regarde la partie toutes les demi-secondes :
+
+| Équipe | Alterne | Alterne, toutes les 4 s au plus | Toujours « affaiblir » | Jamais le bouton |
+|---|---|---|---|---|
+| Départ | 10, Noyau 3 à 12, 78 | 10, Noyau 4 à 12, 77 | 10, Noyau 4 à 12, 75 | 1, Noyau 4, 69 |
+| Capturée dans l'Histoire | 10, Noyau 20, 102 | 10, Noyau 20, 101 | 10, Noyau 20, 101 | 10, Noyau 20, 101 |
+| Complète, non évoluée | 10, Noyau 15 à 20, 96 | 10, Noyau 10 à 20, 95 | 10, Noyau 18 à 20, 92 | 10, Noyau 4 à 20, 95 |
+| Complète, évoluée | 10, Noyau 20, 105 | 10, Noyau 20, 105 | 10, Noyau 20, 105 | 10, Noyau 17 à 20, 99 |
+
+Une équipe forte gagne sans le bouton : il lui rapporte surtout des Gravats.
+
+### Pâques : La chasse aux œufs
+Sur l'Île mal mâchée, douze vagues de Théières, de Chaussettes, de Bottes et de Parapluies, quelques élites, puis la Mâchoire de Gloutombre. Tout ce qui passe l'entrée est caché dans un œuf (`mechanic` « coquilles », `src/core/shells.ts`).
+- **La coquille** cède après 4 coups, forts ou faibles. Le monstre en sort avec toute sa vie. Les coups en trop du même instant sont perdus.
+- **Ce qui compte pour un coup** : un tir, un rebond, un passage d'allié, une vague ou un train, un pouvoir de gardien qui blesse, un éclat de décompte ou de fusée. Une attaque de zone vaut un coup pour chaque œuf touché.
+  Brûlures, nuages et essaims comptent, tous ensemble, pour un coup par seconde. La part transmise par une liane ne compte pas. Rien n'avale un œuf.
+- **Le nid**, à 18 cases de l'entrée sur 32 : un œuf resté entier y éclot tout seul. Une équipe sans tour rapide est donc gênée, pas condamnée : elle garde ses tours lourdes pour après.
+- **Le secret** : tous les œufs ont la même vitesse (0,9), la même allure et le même poids, volants, élites et boss compris. Leur teinte vient de leur numéro. Le contenu d'une vague est mélangé avec la graine de la partie.
+  L'annonce ne compte que des œufs. La fiche donne la liste des monstres possibles, sans leurs vagues, et tait le boss, qui ne s'annonce qu'à l'éclosion.
+- **Chocolat** : deux œufs de plus par vague. Cassés à temps, ils donnent 12 Gravats chacun. Au nid, ils fondent.
+- Un œuf ralentit, se fige, recule et repart à l'entrée comme un ennemi ordinaire. Un volant y roule au sol. Ce qu'on a posé sur l'œuf (gel, brûlure, fragilité, décompte…) continue sur le monstre, selon ses résistances. Un décompte ne met rien de côté tant que la coquille tient.
+- **« Plus solide »** vise d'abord les monstres éclos, selon leur vie, puis l'œuf le moins fendu. C'est le bon réglage d'une tour lourde.
+- Ce qui sort d'un monstre éclos n'a pas de coquille : chaussettes d'une Botte, d'une Reine ou de la Mâchoire.
+- **Lisible sans les couleurs** : une fissure de plus par coup, puis le sommet qui tombe. Au-dessus, une encoche par coup : un carré plein reste à donner, un tiret est déjà donné. Un œuf intact n'affiche rien.
+- **Butin** : Chaussette, Botte, Théière ou 2 Colle.
+- Équilibre des robots, sur dix graines (victoires, puis Noyau restant). « Avec » : les tours lourdes se posent après le nid et visent « Plus solide ». « Sans » : comme sur une carte ordinaire :
+
+| Équipe | Avec | Sans |
+|---|---|---|
+| Départ (aucune tour lourde : rien à changer) | 10, Noyau 20 | 10, Noyau 20 |
+| Capturée dans l'Histoire (de même) | 10, Noyau 4 à 16 | 10, Noyau 4 à 16 |
+| Complète, non évoluée | 10, Noyau 12 à 19 | 10, Noyau 3 à 14 |
+| Complète, évoluée | 10, Noyau 8 à 18 | 10, Noyau 5 à 11 |
+| Lente, sans aucune tour rapide | 9, Noyau 2 à 10 | 1, Noyau 3 |
+
+### Été : La plage de Gloutombre
+Dans la Mer sans fond, douze vagues de Bottes, de Bocaux, de Parapluies et de Chaussettes, puis la Main de Gloutombre. Le joueur choisit où elles s'arrêtent, avec un château de sable (`mechanic` « chateau », `src/core/castle.ts`).
+- **La pose** est gratuite, sur n'importe quelle case du chemin sauf les trois premières et les trois dernières. Bouton ou touche S, puis la case. Au doigt, un appui montre et un second pose ; à la souris, un clic suffit ; au clavier, les flèches puis S. « Annuler », Échap ou un appui hors du chemin ne changent rien.
+  Le panneau dit combien de tours frappent la case visée, et la carte les entoure.
+- **Avant une vague**, il se déplace autant qu'on veut. **Pendant**, il ne bouge plus : la case choisie, marquée d'un seau, l'attend pour la vague suivante. Il reste ou se relève tout seul à sa place, sinon : rien à refaire, même avec les départs automatiques.
+- **Piétiné** : les ennemis au sol s'arrêtent à son pied. Chacun l'use par seconde d'autant qu'il croquerait au Noyau : 1, 4 pour une élite, 8 pour un boss, et 2 au moins au total. Un ennemi ralenti l'use moins, un ennemi figé pas du tout.
+- **Quatre tailles** : 20, 32, 48 puis 68 de solidité. Piétiné mais encore debout quand la plage est vide, il gagne une taille et se répare. Si personne ne l'a touché, il ne grandit pas. S'il tombe, il ne protège plus rien jusqu'à la fin de la vague, puis revient à la plus petite taille.
+- **Jamais de blocage** : même la plus grande forteresse cède en 34 s à un seul ennemi.
+- Les volants passent au-dessus, sauf cloués au sol. Un boss garde ses pouvoirs pendant qu'il piétine. Ce qui sort d'une botte tombée au pied du château s'y arrête aussi.
+- Un ennemi repoussé cesse de piétiner, puis revient. Un meneur ne fait ni passer le château, ni l'user plus vite.
+- Lancer une vague en avance ne le répare pas et ne le fait pas grandir : il faut que la plage soit vide.
+- **Lisible sans les couleurs** : chaque taille a sa forme ; ses murs s'écroulent en trois temps. Au-dessus, autant de carrés pleins que sa taille, et la barre de ce qu'il lui reste. Le bouton dit la même chose.
+- **Butin** : Bocal, Botte trouée, Parapluie rageur ou 2 Colle.
+- Équilibre des robots, sur dix graines (victoires, puis Noyau restant). Le robot le pose là où ses tours les plus chères frappent :
+
+| Équipe | Bien placé | Jamais posé | Près de l'entrée | Près du Noyau |
+|---|---|---|---|---|
+| Départ | 10, Noyau 11 à 15 | 4, Noyau 1 à 3 | 0 | 10, Noyau 11 à 16 |
+| Capturée dans l'Histoire | 10, Noyau 16 | 10, Noyau 15 à 16 | 10, Noyau 14 à 16 | 10, Noyau 16 |
+| Complète, non évoluée | 10, Noyau 16 à 20 | 10, Noyau 10 à 16 | 10, Noyau 9 à 14 | 10, Noyau 16 |
+| Complète, évoluée | 10, Noyau 16 à 20 | 10, Noyau 10 à 16 | 10, Noyau 9 à 14 | 10, Noyau 16 |
+
+### Halloween : La nuit des Encyclopédies
+Dans le Grenier des orages, douze vagues d'Encyclopédies, de Parapluies et de Chandelles, avec leurs élites, puis l'Œil de Gloutombre. Il fait nuit (`mechanic` « noir », `src/core/dark.ts`).
+- **La lumière** : des disques nets, en cases. Une tour éclaire à 1,3, quels que soient son niveau et sa portée, même assommée. Le Noyau, à 2. Une Chandelle, à 2,6 ; un Grand chandelier, à 3,2. Un ennemi qui brûle, à 0,7.
+- **La visée** : une tour ne vise que ce qui est éclairé, par elle ou par n'importe quoi d'autre. Volants et élites aussi.
+- **Sous verre** (bouton ou touche S, sans coût ni attente) : toutes les Chandelles, petites et grandes, présentes et à venir. Le verre arrête tout sauf la lumière : elles ne perdent aucune vie, aucune tour ne les vise, et elles ne soignent plus personne. Elles avancent, ralentissent et reculent comme avant, et croquent le Noyau si on les oublie. Le même bouton enlève le verre.
+  Il prévient quand il ne reste qu'elles, ou quand l'une d'elles est à 14 cases du Noyau.
+- **Ce que le noir change** :
+
+| Attaque | Dans le noir |
+|---|---|
+| Tir, attache, renvoi, essaim | Ne vise que ce qui est éclairé. Un tir déjà parti touche quand même |
+| Rebond, essaim qui change de proie | Ne trouve que ce qui est éclairé |
+| Onde, attroupement | Part si quelqu'un est en vue, puis touche tout son cercle, noir compris |
+| Explosion, nuage | Se place sur une cible éclairée, puis touche tout ce qui s'y trouve |
+| Alliés, pouvoirs de gardien | N'ont pas besoin d'y voir |
+| Élan (Bernique) | Perd sa cible quand elle quitte la lumière |
+
+- **L'Œil** brille à 2 cases tant qu'il est ouvert. Paupière fermée, il est presque invincible, et il n'éclaire plus : sans autre lumière, les tours visent ailleurs.
+- **Une tour qui attend dit pourquoi** : au-dessus d'elle, « ? » si quelqu'un est à portée mais dans le noir, un globe si elle ne voit que des Chandelles sous verre. Son panneau le dit en toutes lettres.
+- **Aperçu** : une dalle choisie montre ce que la tour éclairerait, et hachure ce qui serait à portée mais dans le noir.
+- **Lisible sans les couleurs** : un liseré clair au bord de chaque halo, deux yeux pour un ennemi dans le noir (en amande s'il vole), un globe autour de chaque Chandelle épargnée.
+- **Rendu** (`src/render/dark.ts`) : aucune lumière dynamique. Une petite image, refaite à chaque instant, dit où il fait clair, et la matière de l'île la lit. Yeux, panneaux et globes tiennent en trois appels de rendu en tout.
+- **Butin** : Chandelle, Encyclopédie, Parapluie ou 2 Colle.
+- Équilibre des robots, sur dix graines (victoires, puis Noyau restant). Le robot met le verre dès qu'une Chandelle est là, et l'enlève quand le bouton prévient :
+
+| Équipe | Verre au bon moment | Jamais | Oublié |
+|---|---|---|---|
+| Départ | 10, Noyau 7 à 12 | 9, Noyau 1 à 7 | 0 |
+| Capturée dans l'Histoire | 10, Noyau 12 | 10, Noyau 12 | 0 |
+| Complète, non évoluée | 10, Noyau 16 | 10, Noyau 12 à 16 | 0 |
+| Complète, évoluée | 10, Noyau 15 à 20 | 10, Noyau 19 à 20 | 0 |
+
+Une équipe évoluée tue assez vite pour se passer du verre. Les Chandelles sont alors un danger comme un autre.
+
+### Noël : Le marché gelé
+Dans la Foire gelée, douze vagues d'Oursons, de Boules à neige et de Bocaux, deux de Chaussettes, puis le Nez de Gloutombre (`mechanic` « paquets », `src/core/gifts.ts`).
+- **La livraison** : deux paquets tombent avant chaque vague, la première comprise, sur des dalles au hasard. Jamais sur le socle, ni sous une tour au maximum. Ceux qu'on n'ouvre pas repartent quand les suivants arrivent, donc après la vague.
+- **Ouvrir** : poser une tour sur la dalle, ou améliorer celle qui s'y trouve. C'est la réponse à une carte pleine : plus il y a de tours, plus il tombe de paquets à leur pied, et la question devient « ma meilleure tour, ou celle qui a un paquet ? ». Revendre la tour laisse le paquet sur la dalle.
+- **Dedans**, tiré avec la graine de la partie au moment où il tombe :
+
+| Contenu | Chances | Effet |
+|---|---|---|
+| Amélioration | 3 sur 10 | La tour gagne un niveau de plus |
+| Gravats | 3 sur 10 | La moitié du prix de l'achat est rendue |
+| Chaussette | 4 sur 10 | Elle file vers l'entrée avec tout le prix. Vaincue à temps, elle le rend. Échappée, elle garde tout |
+
+- **La chaussette** a quatre fois la vie d'une Chaussette perdue, à la solidité de la vague, et sa vitesse. Elle sort sur le chemin au pied de la dalle, ne touche jamais le Noyau, et rien ne la fige ni ne la repousse ; la ralentir aide. Mieux vaut l'ouvrir entre deux vagues : pendant une vague, les tours visent d'abord les autres.
+- **Amélioration, cas à part** : une tour qui vient d'atteindre son maximum reçoit les Gravats à la place. Devant un choix de branche, un personnage évolué reçoit le prix de la première branche, et le joueur choisit ; sinon la tour prend sa seule branche.
+- **Pas d'abus** : un achat qui ouvre un paquet ne se revend pas (0 Gravat pour lui, le reste de la tour se revend comme d'habitude). Poser, ouvrir et revendre ne rapporte donc jamais rien.
+- **Neuf bonnes dalles, neuf moins bonnes**, dont cinq qui ne voient presque pas le chemin.
+- **Lisible sans les couleurs** : une boîte à nœud sur la dalle, ou plus petite au pied de la tour ; la voleuse court à l'envers, son paquet sur la tête. Le panneau de la dalle le dit aussi.
+- **Butin** : Ourson, Boule à neige, Bocal ou 2 Colle.
+- Équilibre des robots, sur dix graines (victoires, puis Noyau restant, puis paquets ouverts par partie, sur 24). « Choisit » : il ouvre ceux des deux tiers de dalles les meilleures, sans trop payer. « Sans regarder » : il bâtit comme ailleurs et en ouvre par hasard :
+
+| Équipe | Choisit | Tous, n'importe où | Sans regarder | Les évite |
+|---|---|---|---|---|
+| Départ | 10, Noyau 8 à 12, 15 | 10, Noyau 8 à 12, 24 | 8, Noyau 3 à 8, 4 | 0 |
+| Capturée dans l'Histoire | 10, Noyau 12 à 16, 15 | 10, Noyau 12 à 16, 24 | 10, Noyau 1 à 14, 4 | 5, Noyau 1 à 6 |
+| Complète, non évoluée | 10, Noyau 16 à 20, 15 | 10, Noyau 12 à 20, 22 | 10, Noyau 8 à 16, 4 | 6, Noyau 2 à 10 |
+| Complète, évoluée | 10, Noyau 20, 13 | 10, Noyau 20, 22 | 10, Noyau 4 à 16, 3 | 7, Noyau 1 à 10 |
+
+Le robot rattrape quatre chaussettes sur cinq, et ouvre autant de paquets dans les dernières vagues que dans les premières.
 
 ### Tenues
 Une tenue change l'apparence d'un personnage, rien d'autre. Décrites dans `data/tenues.json` (personnage, nom, modèle ; le modèle suivi de « -2 » pour la forme évoluée), possédées pour toujours (`Profile.outfits`), portées ou retirées dans sa fiche (`Profile.worn`).

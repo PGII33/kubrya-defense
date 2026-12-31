@@ -9,8 +9,12 @@ import { activeRates, pickWeighted, RARITIES, type Rarity } from "./rules";
 import { keepsAll } from "./vows";
 import type { Catalog, GameState, LevelDef, TeamMember, TowerDef } from "./types";
 
-/** Leçons du tutoriel : l'accueil, les quatre niveaux du premier thème, les menus, puis le premier gardien. */
-export const LESSONS = ["debut", "1-1", "1-2", "1-3", "1-4", "menu", "gardien", "socle"] as const;
+/** Leçons des niveaux d'événement, au nom du niveau. Passer le tutoriel ne les passe pas. */
+export const EVENT_LESSONS = ["pate-qui-monte", "bal-des-bibelots", "chasse-aux-oeufs", "plage-de-gloutombre", "nuit-des-encyclopedies", "marche-gele"] as const;
+/** Leçons du tutoriel : l'accueil, les quatre niveaux du premier thème, les menus, le premier gardien, puis les événements. */
+export const LESSONS = ["debut", "1-1", "1-2", "1-3", "1-4", "menu", "gardien", "socle", ...EVENT_LESSONS] as const;
+/** Leçons qu'une sauvegarde d'avant le tutoriel doit encore voir : elles arrivent bien après le début. */
+const isLate = (id: Lesson): boolean => id === "gardien" || id === "socle" || (EVENT_LESSONS as readonly string[]).includes(id);
 export type Lesson = (typeof LESSONS)[number];
 export const TEAM_SIZE = 5;
 export const COPIES_TO_EVOLVE = 5;
@@ -345,7 +349,7 @@ export function parseProfile(catalog: Catalog, text: string | null): Profile | n
     profile.duels = { won: count(raw.duels?.won), lost: count(raw.duels?.lost) };
     profile.coop = count(raw.coop);
     // Une sauvegarde d'avant le tutoriel : ce joueur sait déjà jouer.
-    const seen: unknown = raw.tutorial ?? (Object.keys(profile.cleared).length ? LESSONS.filter((id) => id !== "gardien" && id !== "socle") : []);
+    const seen: unknown = raw.tutorial ?? (Object.keys(profile.cleared).length ? LESSONS.filter((id) => !isLate(id)) : []);
     profile.tutorial = LESSONS.filter((id) => Array.isArray(seen) && seen.includes(id));
     return Object.assign(profile, { prismes: count(raw.prismes), colle: count(raw.colle), pity: count(raw.pity), runiquePity: count(raw.runiquePity ?? (raw as { guardianPity?: unknown }).guardianPity), auto: raw.auto === true, endless: count(raw.endless) });
   } catch {
