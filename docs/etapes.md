@@ -122,4 +122,4 @@ Les chiffres se règlent en construisant ; les règles définitives passent dans
 | Pâques (fait) | La chasse aux œufs, Île mal mâchée | **Les coquilles** : chaque monstre arrive caché dans un œuf, qui cède après quatre coups, quelle que soit leur force, ou éclot tout seul dans un nid |
 | Été | La plage de Gloutombre, Mer sans fond | **Le château de sable** : posé sur le chemin avant chaque vague. Les ennemis au sol s'arrêtent pour le piétiner. S'il tient, il grandit |
 | Halloween | La nuit des Encyclopédies, Grenier des orages | **Le noir** : les tours ne visent que ce qui est éclairé. Elles éclairent peu, les Chandelles ennemies bien mieux |
-| Noël | Le marché gelé, Foire gelée | **Les paquets** : des cadeaux tombent sur des dalles entre les vagues. Poser une tour dessus en ouvre un : amélioration, Gravats, ou une chaussette qui s'enfuit |
+| Noël (fait) | Le marché gelé, Foire gelée | **Les paquets** : des cadeaux tombent sur des dalles entre les vagues. Poser une tour dessus, ou améliorer celle qui s'y trouve, en ouvre un : amélioration, Gravats, ou une chaussette qui s'enfuit |

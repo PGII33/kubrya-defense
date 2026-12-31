@@ -132,6 +132,12 @@ Gloutombre a pondu. Personne ne veut savoir comment. Des œufs roulent sur l'Îl
 Au milieu du chemin, un nid de paille bien chaud. Les Rebâtisseurs cassent les coquilles avant : c'est plus sûr que d'attendre de voir qui en sort.
 Au fond du dernier panier, la Mâchoire de Gloutombre a gardé sa coquille pour faire la surprise.
 
+## Noël : Le marché gelé
+
+Gloutombre a mangé la hotte. Pas les paquets : trop de ficelle. Il les recrache un par un, et ils pleuvent sur les étals de la Foire gelée.
+Les Rebâtisseurs bâtissent là où ça tombe. Dedans, un coup de pouce, quelques Gravats, ou une chaussette qui n'avait pas prévu d'être offerte et qui repart avec la monnaie.
+Les Oursons se sont mal emballés, les Boules sont vexées, les Bocaux se prennent pour des rennes. Le Nez de Gloutombre passe en dernier : il a senti le pain d'épice.
+
 ## Apparences des événements
 
 Chaque apparence remplace le modèle d'un ennemi pendant son événement. Les statistiques et l'identifiant de l'ennemi ne changent pas.
