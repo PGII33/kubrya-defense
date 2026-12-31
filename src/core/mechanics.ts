@@ -1,8 +1,9 @@
+import { aim, copyRomance, meet, newRomance, order, part, pine, stride, type RomanceState } from "./couples";
 import { copySkillet, flip, heat, newSkillet, simmer, type SkilletState } from "./skillet";
 import type { Content, Enemy, GameState } from "./types";
 
 /** Ce que les mécaniques d'événement gardent en mémoire pendant la partie : du JSON, reconnu à son « id ». Une mécanique de plus s'ajoute à l'union. */
-export type MechanicState = SkilletState;
+export type MechanicState = SkilletState | RomanceState;
 /**
  * Points d'accroche des mécaniques d'événement dans sim.ts. Chacune vit dans son fichier et ne prend que ce qu'il lui faut.
  * Un nouveau point d'accroche s'ajoute ici, avec un seul appel dans sim.ts.
@@ -15,16 +16,28 @@ interface Hooks<S extends MechanicState = MechanicState> {
   tick?(content: Content, state: GameState): void;
   /** Le bouton de l'événement : la commande « mecanique ». */
   act?(content: Content, state: GameState): void;
+  /** Un ennemi d'une vague entre sur la carte. Pas ceux qui naissent d'un autre. */
+  arrive?(content: Content, state: GameState, enemy: Enemy): void;
+  /** Des ennemis viennent de tomber pour de bon ; ils sont encore dans state.enemies. Renvoie les Gravats gagnés en plus. */
+  fall?(content: Content, state: GameState, fallen: Enemy[]): number[];
+  /** Range autrement les ennemis à portée d'une tour, du premier visé au dernier. */
+  aim?(content: Content, state: GameState, targets: Enemy[]): void;
   /** Multiplie la vitesse d'un ennemi. */
   pace?(content: Content, state: GameState, enemy: Enemy): number;
 }
 const HOOKS: { [S in MechanicState as S["id"]]: Hooks<S> } = {
   poele: { start: newSkillet, copy: copySkillet, tick: simmer, act: flip, pace: heat },
+  ames: { start: newRomance, copy: copyRomance, arrive: meet, tick: pine, act: order, aim, fall: part, pace: stride },
 };
+/** Une mémoire et ses règles portent le même « id ». */
+const hooksOf = (own: MechanicState) => HOOKS[own.id] as unknown as Hooks;
 
 /** Null pour un niveau ordinaire, et pour une mécanique sans mémoire comme le Cadran. */
 export const startMechanic = (content: Content): MechanicState | null => HOOKS[content.mechanic?.id as MechanicState["id"]]?.start(content) ?? null;
-export const copyMechanic = (own: MechanicState | null): MechanicState | null => own && HOOKS[own.id].copy(own);
-export const tickMechanic = (content: Content, state: GameState) => { if (state.mechanic) HOOKS[state.mechanic.id].tick?.(content, state); };
-export const actMechanic = (content: Content, state: GameState) => { if (state.mechanic) HOOKS[state.mechanic.id].act?.(content, state); };
-export const paceOf = (content: Content, state: GameState, enemy: Enemy): number => (state.mechanic && HOOKS[state.mechanic.id].pace?.(content, state, enemy)) ?? 1;
+export const copyMechanic = (own: MechanicState | null): MechanicState | null => own && hooksOf(own).copy(own);
+export const tickMechanic = (content: Content, state: GameState) => { if (state.mechanic) hooksOf(state.mechanic).tick?.(content, state); };
+export const actMechanic = (content: Content, state: GameState) => { if (state.mechanic) hooksOf(state.mechanic).act?.(content, state); };
+export const greetMechanic = (content: Content, state: GameState, enemy: Enemy) => { if (state.mechanic) hooksOf(state.mechanic).arrive?.(content, state, enemy); };
+export const fallMechanic = (content: Content, state: GameState, fallen: Enemy[]): number[] => (state.mechanic && hooksOf(state.mechanic).fall?.(content, state, fallen)) ?? [];
+export const aimMechanic = (content: Content, state: GameState, targets: Enemy[]) => { if (state.mechanic) hooksOf(state.mechanic).aim?.(content, state, targets); };
+export const paceOf = (content: Content, state: GameState, enemy: Enemy): number => (state.mechanic && hooksOf(state.mechanic).pace?.(content, state, enemy)) ?? 1;

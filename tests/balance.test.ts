@@ -28,10 +28,24 @@ it("la pâte qui monte : bien utiliser la poêle change la partie, la brûler n'
   for (const flip of ["jamais", "cru", "brule"] as const) expect(total({ ...PLANS.depart, flip }), flip).toBeLessThan(golden / 2);
   // Il y a de quoi la faire sauter à chaque vague.
   const { mechanic } = play("pate-qui-monte", PLANS.depart, 1);
-  expect(mechanic!.flips).toBeGreaterThanOrEqual(12);
+  expect(mechanic?.id === "poele" && mechanic.flips).toBeGreaterThanOrEqual(12);
   // Une équipe évoluée s'en passe, mais y gagne encore.
   expect(Math.min(...ends({ ...evolved, flip: "jamais" }))).toBeGreaterThan(0);
   expect(total(evolved)).toBeGreaterThan(total({ ...evolved, flip: "jamais" }));
+}, 120_000);
+it("le bal des Bibelots : affaiblir les deux avant d'achever change la partie", () => {
+  const seeds = [1, 2, 3, 4, 5];
+  const ends = (plan: Parameters<typeof play>[1]) => seeds.map((seed) => play("bal-des-bibelots", plan, seed));
+  const total = (states: ReturnType<typeof ends>) => states.reduce((sum, s) => sum + s.coreHp, 0);
+  const pairs = (states: ReturnType<typeof ends>) => states.reduce((sum, s) => sum + (s.mechanic!.id === "ames" ? s.mechanic!.reunited : 0), 0);
+  const [both, soft, hard] = [ends(PLANS.depart), ends({ ...PLANS.depart, bal: "affaiblir" }), ends({ ...PLANS.depart, bal: "achever" })];
+  // Un joueur qui n'alterne pas s'en sort encore. Celui qui ne touche jamais le bouton perd plus d'une fois sur deux.
+  for (const states of [both, soft]) expect(states.every((s) => s.phase === "victoire")).toBe(true);
+  expect(hard.filter((s) => s.phase === "victoire").length).toBeLessThanOrEqual(2);
+  expect(total(hard)).toBeLessThan(total(both) / 2);
+  expect(pairs(both)).toBeGreaterThan(pairs(soft));
+  // Une équipe évoluée s'en passe, mais y gagne encore des couples.
+  expect(pairs(ends(evolved))).toBeGreaterThan(pairs(ends({ ...evolved, bal: "achever" })));
 }, 120_000);
 it.each(LEVELS)("niveau %s en Indigeste : gagnable avec une équipe évoluée", (id) => {
   expect(play(`${id}+`, evolved).phase).toBe("victoire");

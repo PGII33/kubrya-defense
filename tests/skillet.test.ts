@@ -148,7 +148,7 @@ describe("journal, serveur et reprise", () => {
     const content = levelContent(CATALOG, ID, team);
     const slots = rankSlots(content);
     let state = createGame(content, team, 5);
-    while (!state.mechanic!.flips || cookOf(content, state) !== "dore") state = step(content, state, decide(content, state, PLANS.depart, slots));
+    while ((state.mechanic!.id === "poele" && !state.mechanic!.flips) || cookOf(content, state) !== "dore") state = step(content, state, decide(content, state, PLANS.depart, slots));
     let read: GameState = JSON.parse(JSON.stringify(state));
     expect(read).toEqual(state);
     for (let i = 0; i < 3000 && !isOver(state); i++) [state, read] = [state, read].map((s) => step(content, s, decide(content, s, PLANS.depart, slots))) as [GameState, GameState];

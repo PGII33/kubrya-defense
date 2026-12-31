@@ -103,6 +103,10 @@ export const SOUNDS = {
   "saute-dore": { gap: 100, play: (k: Kit) => { k.tone({ type: "sine", from: 220, to: 1100, time: 0.38, gain: 0.26 }); k.noise({ from: 700, to: 2600, time: 0.3, gain: 0.2 }); boom(k, 0.7); } },
   "saute-brule": { gap: 100, play: (k: Kit) => { k.tone({ type: "sawtooth", from: 420, to: 900, time: 0.22, gain: 0.1 }); k.noise({ filter: "highpass", from: 3000, time: 0.45, gain: 0.16 }); } },
   poubelle: { gap: 100, play: (k: Kit) => { k.tone({ type: "triangle", from: 240, to: 90, time: 0.2, gain: 0.2 }); k.noise({ from: 900, time: 0.1, gain: 0.2, at: 0.08 }); } },
+  // Les âmes sœurs : un battement quand l'un tombe, deux notes s'ils partent ensemble, une fêlure sinon.
+  esseule: { gap: 220, minor: true, play: (k: Kit) => { for (const at of [0, 0.16]) k.tone({ type: "sine", from: 120, to: 62, time: 0.13, gain: 0.24, at }); } },
+  ensemble: { gap: 120, minor: true, play: (k: Kit) => tune(k, [15, 19, 22], 0.07, 0.28, 0.1) },
+  fureur: { gap: 200, play: (k: Kit) => { k.noise({ filter: "highpass", from: 2600, time: 0.09, gain: 0.2 }); tune(k, [-4, -5], 0.09, 0.2, 0.11, "sawtooth", 0.05); } },
   roulement: { gap: 110, play: (k: Kit) => { k.tone({ type: "sine", from: 180, to: 48, time: 0.3, gain: 0.3 }); k.noise({ from: 500, time: 0.08, gain: 0.18 }); } },
   maree: { gap: 300, play: (k: Kit) => { k.tone({ type: "sawtooth", from: 82, time: 0.9, gain: 0.2 }); k.noise({ from: 200, to: 1300, q: 0.6, time: 1.3, gain: 0.3, at: 0.2 }); } },
   trempee: { gap: 120, play: (k: Kit) => { k.noise({ from: 1300, to: 300, time: 0.22, gain: 0.25 }); k.tone({ type: "sine", from: 500, to: 160, time: 0.18, gain: 0.15 }); } },

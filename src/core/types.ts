@@ -395,6 +395,10 @@ export type GameEvent =
   | { type: "cuisson"; cook: Cook }
   | { type: "poubelle" }
   | { type: "saute"; cook: Cook; moved: { id: number; from: { x: number; y: number } }[] }
+  /** Un couple perd l'un des siens : id a peu de temps devant lui. Puis il devient furieux, ou les deux sont tombés ensemble. */
+  | { type: "esseule"; id: number; x: number; y: number }
+  | { type: "fureur"; id: number; x: number; y: number; elite: boolean }
+  | { type: "ensemble"; x: number; y: number; gain: number }
   /** Un ennemi est avalé ; by : par une tour ou par un boss. */
   | { type: "avale"; x: number; y: number; by: "tour" | "boss" }
   /** Une liane attache ces ennemis. */

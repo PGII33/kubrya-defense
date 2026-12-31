@@ -2,6 +2,7 @@ import { BRANCH_LEVEL, canBranch, earlyBonus, isPedestal, upgradeCost } from "..
 import { natureMultiplier, WAVE_INCOME } from "../core/rules";
 import { EVENT_LESSONS, LESSONS, type Lesson, type Profile } from "../core/profile";
 import type { Content, GameState } from "../core/types";
+import { COUPLES_STEPS } from "./couples";
 import { SKILLET_STEPS } from "./skillet";
 
 /** Ce que voit le tutoriel. En dehors d'une partie, game vaut null. */
@@ -127,6 +128,7 @@ export const STEPS: Record<Lesson, Step[]> = {
     read("Chaque ennemi vaincu charge son pouvoir. Quand la jauge est pleine, c'est toi qui choisis le bon moment.", "#power"),
   ],
   "pate-qui-monte": SKILLET_STEPS,
+  "bal-des-bibelots": COUPLES_STEPS,
 };
 
 interface CoachActions {

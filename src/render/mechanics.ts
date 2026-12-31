@@ -1,5 +1,6 @@
 import type { Camera, Group, Vector3 } from "three";
 import type { Content, GameEvent, GameState } from "../core/types";
+import { Couples } from "./couples";
 import { Dial } from "./dial";
 import type { Effects } from "./effects";
 import { Skillet } from "./skillet";
@@ -19,5 +20,5 @@ export interface EventScene {
 /** Une ligne par événement. */
 export const scenesOf = (effects: Effects): { dial: Dial; all: EventScene[] } => {
   const dial = new Dial(effects);
-  return { dial, all: [dial, new Skillet(effects)] };
+  return { dial, all: [dial, new Skillet(effects), new Couples(effects)] };
 };

@@ -669,6 +669,8 @@ function react({ state, content }: Match, all: GameEvent[]) {
   for (const event of events) {
     const words = guide?.says?.(event);
     if (words) hud.toast(words);
+    const rising = guide?.float?.(event);
+    if (rising) float(rising.x, rising.y, rising.text);
     if (event.type === "vaincu") {
       float(event.x, event.y, `+${event.gain}`);
       if (content.enemies[event.enemy]!.boss) shoot({ x: event.x, y: event.y, zoom: 0.7, rate: 0.2, left: 1.7, effects: 0.4 });
