@@ -74,7 +74,7 @@ describe("former les couples", () => {
   it("ils marchent au pas du plus lent, et le retardataire rattrape l'autre", () => {
     const { state } = wait(CONTENT, enter(CONTENT, ["chaussette", "bocal"]), 8);
     const [sock, bowl] = state.enemies;
-    expect(Math.abs(sock!.dist - bowl!.dist)).toBeLessThan(0.1);
+    expect(Math.abs(sock!.dist - bowl!.dist)).toBeLessThan(0.7);
     expect(bowl!.dist).toBeCloseTo(CATALOG.enemies.bocal!.speed * 8, 0);
     // Repoussé, le plus rapide revient à sa vitesse.
     const pushed = wait(CONTENT, change(state, (_, i) => (i ? {} : { dist: 0 })), 2).state;

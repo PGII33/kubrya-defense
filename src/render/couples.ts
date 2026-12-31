@@ -20,7 +20,7 @@ const KNOTS = 22;
 export class Couples implements EventScene {
   readonly group = new Group();
   private strips = new InstancedMesh(new BoxGeometry(1, 1, 0.01), new MeshBasicMaterial({ depthTest: false }), MAX_STRIPS);
-  private knots = new InstancedMesh(new BoxGeometry(0.09, 0.09, 0.09), new MeshBasicMaterial(), MAX_KNOTS);
+  private knots = new InstancedMesh(new BoxGeometry(0.1, 0.1, 0.1), new MeshBasicMaterial({ depthTest: false }), MAX_KNOTS);
   private content: Content | null = null;
   private place!: Place;
   private time = 0;
@@ -43,6 +43,8 @@ export class Couples implements EventScene {
       mesh.count = 0;
       this.group.add(mesh);
     }
+    // Le ruban passe devant les modèles, sinon une foule le cache ; les barres de vie, puis les cœurs, restent devant lui.
+    this.knots.renderOrder = 4;
     this.strips.renderOrder = 6;
   }
 
@@ -73,15 +75,15 @@ export class Couples implements EventScene {
       const steps = Math.min(KNOTS, Math.max(2, Math.ceil(span / 0.2)));
       for (let i = 0; i <= steps && knot < MAX_KNOTS; i++) {
         const t = i / steps;
-        // Il pend un peu entre les deux, et ondule en mesure.
+        // Il part de la tête de chacun, monte jusqu'au cœur et ondule en mesure.
         this.at.lerpVectors(from, to, t);
-        this.at.y += 0.62 - Math.sin(t * Math.PI) * 0.12 + (still ? 0 : Math.sin(this.time * 5 + t * 6 + a) * 0.02);
+        this.at.y += 0.6 + Math.sin(t * Math.PI) * 0.18 + (still ? 0 : Math.sin(this.time * 5 + t * 6 + a) * 0.02);
         this.knots.setMatrixAt(knot, this.matrix.makeTranslation(this.at));
         this.knots.setColorAt(knot++, this.tint.set(i % 3 === 2 ? "#ffffff" : RIBBONS[a % RIBBONS.length]!));
       }
       this.at.lerpVectors(from, to, 0.5);
-      this.at.y += 0.62;
-      this.heart(this.at, 0.042, camera, 1);
+      this.at.y += 0.8;
+      this.heart(this.at, 0.045, camera, 1, RIBBONS[a % RIBBONS.length]);
     }
     for (const { id, ticks } of alone) {
       const [enemy, where] = [enemies.get(id), places.get(id)];
@@ -113,7 +115,7 @@ export class Couples implements EventScene {
   }
 
   /** share : part encore pleine, de bas en haut. null : cœur brisé, en deux moitiés écartées. */
-  private heart(at: Vector3, cell: number, camera: Camera, share: number | null) {
+  private heart(at: Vector3, cell: number, camera: Camera, share: number | null, color = FULL) {
     const { x: ax, y: ay, z: az } = at;
     const put = (x: number, y: number, w: number, h: number, color: string) => {
       if (this.count >= MAX_STRIPS || h <= 0) return;
@@ -141,7 +143,7 @@ export class Couples implements EventScene {
       }
       const fill = Math.min(1, Math.max(0, share * 6 - (y + 2.5)));
       if (fill < 1) put(x, y, w, 1.02, EMPTY);
-      put(x, y - (1 - fill) / 2, w, fill * 1.02, FULL);
+      put(x, y - (1 - fill) / 2, w, fill * 1.02, color);
     }
   }
 

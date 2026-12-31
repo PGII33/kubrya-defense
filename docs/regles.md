@@ -115,7 +115,7 @@ Sept événements reviennent chaque année (`data/evenements.json`, règles dans
 | Halloween | 25 octobre |
 | Noël | 25 décembre |
 
-- Un événement ne se montre que pendant sa fenêtre, et seulement s'il a un niveau. Le Nouvel An et la Chandeleur en ont un. Un événement est ouvert à tous, sans niveau à gagner avant.
+- Un événement ne se montre que pendant sa fenêtre, et seulement s'il a un niveau. Le Nouvel An, la Chandeleur et la Saint-Valentin en ont un. Un événement est ouvert à tous, sans niveau à gagner avant.
 - Ses niveaux restent hors de l'Histoire : ils n'ouvrent rien, n'ont pas d'Indigeste, et ne servent ni au défi du jour, ni au mode infini, ni aux duels.
 - Une victoire paie comme un niveau : ses Prismes et un butin. La première de l'année ajoute 150 Prismes et 1 Colle, une fois par événement. Une défaite paie comme ailleurs.
 - Avec un compte, l'heure du serveur décide. Une partie commencée avant la fin se paie encore 2 h après. Jouée hors ligne, elle doit donc arriver avant ce délai.
@@ -130,9 +130,9 @@ Un niveau peut porter `mechanic` : `{ "id": "…", … }`, transmis à la partie
 
 | Table | Fichier de la poêle | Ce qu'on y branche |
 |---|---|---|
-| `HOOKS`, dans `src/core/mechanics.ts` | `src/core/skillet.ts` | Les règles. `start` et `copy` : la mémoire de la mécanique (`GameState.mechanic`). `tick` : à chaque pas. `act` : le bouton. `pace` : la vitesse d'un ennemi |
+| `HOOKS`, dans `src/core/mechanics.ts` | `src/core/skillet.ts` | Les règles. `start` et `copy` : la mémoire de la mécanique (`GameState.mechanic`). `tick` : à chaque pas. `act` : le bouton. `pace` : la vitesse d'un ennemi. `arrive` : un ennemi d'une vague entre. `fall` : des ennemis viennent de tomber, avec des Gravats en plus à rendre. `aim` : l'ordre des cibles d'une tour |
 | `scenesOf`, dans `src/render/mechanics.ts` | `src/render/skillet.ts` | Le décor animé. `load`, `update`, `handle` (un événement du jeu), `pose` (retouche d'un ennemi). Les modèles vont dans `MODELS` |
-| `GUIDES`, dans `src/ui/mechanics.ts` | `src/ui/skillet.ts` | Les mots. `title` et `text` : la fiche du niveau. `button` : le bouton en bas de la carte. `says` : le message d'un événement du jeu |
+| `GUIDES`, dans `src/ui/mechanics.ts` | `src/ui/skillet.ts` | Les mots. `title` et `text` : la fiche du niveau. `button` : le bouton en bas de la carte. `says` : le message d'un événement du jeu. `float` : un petit texte qui s'envole de la carte |
 
 - **Mémoire** : du JSON, avec un `id`, ajouté à l'union `MechanicState`. Ce qui concerne un ennemi s'y range par son numéro, sans ajouter de champ à `Enemy`. `copy` recopie aussi les listes : un pas ne modifie jamais l'état reçu. Sans mémoire ni bouton, comme le Cadran, il suffit de lire `content.mechanic`.
 - **Autre moment** (arrivée d'un ennemi, coup reçu, visée, pose d'une tour…) : une fonction de plus dans `Hooks`, et un seul appel dans `sim.ts`.
@@ -180,6 +180,26 @@ Dans les Cuisines du volcan, douze vagues de Grille-pain, de Cocottes et de Thé
 | Complète, évoluée | 10, Noyau 13 à 15 | 10, Noyau 8 à 12 | 10, Noyau 9 à 11 | 10, Noyau 7 à 12 |
 
 L'équipe de départ fait sauter la poêle 17 à 20 fois par partie, au moins une fois par vague. Une équipe plus forte abat souvent les premières vagues avant.
+
+### Saint-Valentin : Le bal des Bibelots
+Dans la Bibliothèque, sur un chemin en forme de cœur, douze vagues d'Oursons, de Chandelles, de Bocaux et de quelques invités, puis l'Oreille de Gloutombre (`mechanic` « ames », `src/core/couples.ts`).
+- **Les couples** se forment à l'entrée, deux par deux dans l'ordre d'arrivée, toujours entre deux ennemis différents, sauf les chaussettes. Le plus rapide marche au pas de l'autre ; s'il a du retard, il le rattrape.
+- **L'un tombe** : le cœur de l'autre se vide en 3 s, 7 s pour une élite. Vaincu à temps, ou au même pas, le couple rapporte 60 % de ses Gravats en plus. Trop tard, il devient **furieux** jusqu'au bout : 120 % plus rapide, 40 % pour une élite, et plus de bonus.
+- **La consigne** (bouton ou touche S) vaut pour toutes les tours qui visent. *Affaiblir les deux* : le couple de tête, en commençant par le plus en forme des deux. *Achever* : d'abord les cœurs seuls, le plus pressé en premier, puis le réglage de chaque tour. On alterne autant qu'on veut. Les tours à zone frappent comme d'habitude.
+- **Cas à part** : un Ourson qui se relève n'est pas tombé. Si l'un atteint le Noyau, l'autre redevient célibataire, sans fureur ni bonus. Repoussé ou renvoyé à l'entrée, un couple reste un couple. Un boss n'a pas de partenaire. Ce qui sort d'un boss ou d'un monstre vaincu est célibataire, comme le dernier d'une vague impaire (la chaussette de la vague 4).
+- Un couple ne paie qu'une fois, et les vagues sont comptées : 110 couples par partie, donc un bonus plafonné.
+- **Lisible sans les couleurs** : un ruban et un petit cœur entre les deux ; un grand cœur qui se vide au-dessus de celui qui reste ; un cœur brisé en deux et la tête en avant pour un furieux. Le bouton donne le temps du cœur le plus pressé.
+- **Butin** : Ourson, Chandelle, Bocal ou 2 Colle.
+- Équilibre des robots, sur dix graines (victoires, puis Noyau restant, puis couples vaincus ensemble). Le robot regarde la partie toutes les demi-secondes :
+
+| Équipe | Alterne | Alterne, toutes les 4 s au plus | Toujours « affaiblir » | Jamais le bouton |
+|---|---|---|---|---|
+| Départ | 10, Noyau 3 à 12, 78 | 10, Noyau 4 à 12, 77 | 10, Noyau 4 à 12, 75 | 1, Noyau 4, 69 |
+| Capturée dans l'Histoire | 10, Noyau 20, 102 | 10, Noyau 20, 101 | 10, Noyau 20, 101 | 10, Noyau 20, 101 |
+| Complète, non évoluée | 10, Noyau 15 à 20, 96 | 10, Noyau 10 à 20, 95 | 10, Noyau 18 à 20, 92 | 10, Noyau 4 à 20, 95 |
+| Complète, évoluée | 10, Noyau 20, 105 | 10, Noyau 20, 105 | 10, Noyau 20, 105 | 10, Noyau 17 à 20, 99 |
+
+Une équipe forte gagne sans le bouton : il lui rapporte surtout des Gravats.
 
 ### Tenues
 Une tenue change l'apparence d'un personnage, rien d'autre. Décrites dans `data/tenues.json` (personnage, nom, modèle ; le modèle suivi de « -2 » pour la forme évoluée), possédées pour toujours (`Profile.outfits`), portées ou retirées dans sa fiche (`Profile.worn`).

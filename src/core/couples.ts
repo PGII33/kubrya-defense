@@ -22,6 +22,8 @@ export interface RomanceState {
 
 const TICKS_PER_SECOND = 30;
 const WHOLE = 1e9;
+/** Au bras l'un de l'autre : le plus rapide ne serre pas l'autre de plus près, en cases. On voit ainsi le ruban. */
+const ARM = 0.6;
 export const romanceOf = (level: Pick<Content, "mechanic">): Romance | null => (level.mechanic?.id === "ames" ? (level.mechanic as unknown as Romance) : null);
 export const newRomance = (): RomanceState => ({ id: "ames", waiting: 0, wave: 0, couples: [], alone: [], furious: [], reunited: 0, broken: 0, gentle: false });
 export const copyRomance = (s: RomanceState): RomanceState => ({ ...s, couples: s.couples.map((c) => ({ ...c })), alone: s.alone.map((l) => ({ ...l })), furious: [...s.furious] });
@@ -133,14 +135,14 @@ export function aim(content: Content, state: GameState, targets: Enemy[]) {
   targets.sort((x, y) => lead.get(y.id)! - lead.get(x.id)! || stamina(content, y) - stamina(content, x) || x.id - y.id);
 }
 
-/** Le premier du couple marche au pas de l'autre s'il est plus lent : ils restent ensemble. Un furieux court. */
+/** Le plus rapide marche au pas de l'autre, sauf s'il a du retard : ils restent ensemble. Un furieux court. */
 export function stride(content: Content, state: GameState, enemy: Enemy): number {
   const now = own(state)!;
   const { rush, eliteRush } = romanceOf(content)!;
   if (now.furious.includes(enemy.id)) return 1 + (isElite(content, enemy) ? eliteRush : rush);
   const couple = now.couples.find(({ a, b }) => a === enemy.id || b === enemy.id);
   const mate = couple && state.enemies.find((e) => e.id === (couple.a === enemy.id ? couple.b : couple.a));
-  if (!mate || enemy.dist <= mate.dist) return 1;
+  if (!mate || enemy.dist < mate.dist - ARM) return 1;
   const [mine, slower] = [content.enemies[enemy.type]!.speed, content.enemies[mate.type]!.speed];
   return slower < mine ? slower / mine : 1;
 }
