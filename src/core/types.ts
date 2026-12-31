@@ -402,6 +402,8 @@ export type GameEvent =
   /** Un coup fend une coquille ; left : coups restants. Puis l'œuf éclot ; who : son occupant, vide pour du chocolat. late : resté entier jusqu'au nid. */
   | { type: "fissure"; x: number; y: number; left: number }
   | { type: "eclosion"; x: number; y: number; id: number; who: string; late: boolean }
+  /** Le château de sable : posé, prévu pour la vague suivante, agrandi ou tombé. size : sa taille, avant de tomber pour ce dernier. */
+  | { type: "sable-pose" | "sable-prevu" | "sable-grandit" | "sable-tombe"; x: number; y: number; size: number }
   /** Un ennemi est avalé ; by : par une tour ou par un boss. */
   | { type: "avale"; x: number; y: number; by: "tour" | "boss" }
   /** Une liane attache ces ennemis. */
@@ -492,8 +494,8 @@ export type Command =
   | { type: "lancerVague" }
   /** Déclenche le pouvoir du gardien. */
   | { type: "pouvoir" }
-  /** Le bouton d'un niveau d'événement : fait sauter ce qui est dans la poêle. */
-  | { type: "mecanique" }
+  /** Le geste d'un niveau d'événement : fait sauter ce qui est dans la poêle, ou pose le château. at : case du chemin visée, comptée depuis l'entrée. */
+  | { type: "mecanique"; at?: number }
   /** Coop : donne des Gravats, ou vote pour une relique ou un thème. */
   | { type: "donner"; to: number; amount: number }
   | { type: "voter"; id: string }

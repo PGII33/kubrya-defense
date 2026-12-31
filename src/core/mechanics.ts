@@ -1,10 +1,11 @@
+import { build, copyCastle, holdBack, newCastle, tideOut, trample, type CastleState } from "./castle";
 import { aim, copyRomance, meet, newRomance, order, part, pine, stride, type RomanceState } from "./couples";
 import { copyShells, hatch, layEggs, newShells, shelter, type Harm, type ShellState } from "./shells";
 import { copySkillet, flip, heat, newSkillet, simmer, type SkilletState } from "./skillet";
 import type { Content, Enemy, GameState } from "./types";
 
 /** Ce que les mécaniques d'événement gardent en mémoire pendant la partie : du JSON, reconnu à son « id ». Une mécanique de plus s'ajoute à l'union. */
-export type MechanicState = SkilletState | RomanceState | ShellState;
+export type MechanicState = SkilletState | RomanceState | ShellState | CastleState;
 /**
  * Points d'accroche des mécaniques d'événement dans sim.ts. Chacune vit dans son fichier et ne prend que ce qu'il lui faut.
  * Un nouveau point d'accroche s'ajoute ici, avec un seul appel dans sim.ts.
@@ -17,8 +18,8 @@ interface Hooks<S extends MechanicState = MechanicState> {
   copy(own: S): S;
   /** À chaque pas, une fois tout le monde déplacé et frappé, avant de ramasser les vaincus. */
   tick?(content: Content, state: GameState): void;
-  /** Le bouton de l'événement : la commande « mecanique ». */
-  act?(content: Content, state: GameState): void;
+  /** Le geste de l'événement : la commande « mecanique ». at : la case du chemin visée, si le joueur en vise une. */
+  act?(content: Content, state: GameState, at?: number): void;
   /** Un ennemi d'une vague entre sur la carte. Pas ceux qui naissent d'un autre. */
   arrive?(content: Content, state: GameState, enemy: Enemy): void;
   /** Des ennemis viennent de tomber pour de bon ; ils sont encore dans state.enemies. Renvoie les Gravats gagnés en plus. */
@@ -31,11 +32,14 @@ interface Hooks<S extends MechanicState = MechanicState> {
   parry?(content: Content, state: GameState, enemy: Enemy, harm: Harm): boolean;
   /** À la fin du pas, après « tick » : des ennemis deviennent un autre ennemi, à la même place. */
   turn?(content: Content, state: GameState): { enemy: Enemy; type: string; hp: number }[];
+  /** Une vague vient de finir, et plus aucun ennemi n'est là. */
+  rest?(content: Content, state: GameState): void;
 }
 const HOOKS: { [S in MechanicState as S["id"]]: Hooks<S> } = {
   poele: { start: newSkillet, copy: copySkillet, tick: simmer, act: flip, pace: heat },
   ames: { start: newRomance, copy: copyRomance, arrive: meet, tick: pine, act: order, aim, fall: part, pace: stride },
   coquilles: { stock: layEggs, start: newShells, copy: copyShells, parry: shelter, turn: hatch },
+  chateau: { start: newCastle, copy: copyCastle, tick: trample, act: build, pace: holdBack, rest: tideOut },
 };
 /** Une mémoire et ses règles portent le même « id ». */
 const hooksOf = (own: MechanicState) => HOOKS[own.id] as unknown as Hooks;
@@ -45,7 +49,8 @@ export const stockMechanic = (content: Content): Content => HOOKS[content.mechan
 export const startMechanic = (content: Content): MechanicState | null => HOOKS[content.mechanic?.id as MechanicState["id"]]?.start(content) ?? null;
 export const copyMechanic = (own: MechanicState | null): MechanicState | null => own && hooksOf(own).copy(own);
 export const tickMechanic = (content: Content, state: GameState) => { if (state.mechanic) hooksOf(state.mechanic).tick?.(content, state); };
-export const actMechanic = (content: Content, state: GameState) => { if (state.mechanic) hooksOf(state.mechanic).act?.(content, state); };
+export const actMechanic = (content: Content, state: GameState, at?: number) => { if (state.mechanic) hooksOf(state.mechanic).act?.(content, state, at); };
+export const restMechanic = (content: Content, state: GameState) => { if (state.mechanic) hooksOf(state.mechanic).rest?.(content, state); };
 export const greetMechanic = (content: Content, state: GameState, enemy: Enemy) => { if (state.mechanic) hooksOf(state.mechanic).arrive?.(content, state, enemy); };
 export const fallMechanic = (content: Content, state: GameState, fallen: Enemy[]): number[] => (state.mechanic && hooksOf(state.mechanic).fall?.(content, state, fallen)) ?? [];
 export const aimMechanic = (content: Content, state: GameState, targets: Enemy[]) => { if (state.mechanic) hooksOf(state.mechanic).aim?.(content, state, targets); };

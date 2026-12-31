@@ -2,6 +2,7 @@ import { apparences } from "./apparences";
 import { AIGUILLE, CLOCHE, PORTIQUE } from "./cadran";
 import { NID, OEUFS } from "./oeufs";
 import { CREPE, POELE } from "./poele";
+import { CHATEAUX, SEAU } from "./sable";
 import { ball, bakeModel, type VoxelBox, type VoxelModel } from "./voxel";
 
 // Les modèles regardent vers +z.
@@ -836,6 +837,8 @@ export const MODELS: Record<string, VoxelModel> = {
   crepe: bakeModel(CREPE, 0.125),
   ...Object.fromEntries(OEUFS.map((boxes, i) => [i ? `oeuf-${i}` : "oeuf", bakeModel(boxes, 0.052)])),
   nid: bakeModel(NID, 0.1),
+  ...Object.fromEntries(Object.entries(CHATEAUX).map(([id, boxes]) => [id, bakeModel(boxes, 0.083)])),
+  seau: bakeModel(SEAU, 0.07),
   suc: bakeModel(SUC, 0.125),
   chef: bakeModel(CHEF, 0.048),
   "grand-chef": bakeModel(CHEF, 0.074),

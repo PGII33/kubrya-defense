@@ -130,13 +130,13 @@ Un niveau peut porter `mechanic` : `{ "id": "…", … }`, transmis à la partie
 
 | Table | Fichier de la poêle | Ce qu'on y branche |
 |---|---|---|
-| `HOOKS`, dans `src/core/mechanics.ts` | `src/core/skillet.ts` | Les règles. `start` et `copy` : la mémoire de la mécanique (`GameState.mechanic`). `tick` : à chaque pas. `act` : le bouton. `pace` : la vitesse d'un ennemi. `stock` : prépare vagues et ennemis avant la partie. `parry` : un ennemi va perdre de la vie, vrai s'il est protégé. `turn` : des ennemis en deviennent d'autres, à la même place. `arrive` : un ennemi d'une vague entre. `fall` : des ennemis viennent de tomber, avec des Gravats en plus à rendre. `aim` : l'ordre des cibles d'une tour |
-| `scenesOf`, dans `src/render/mechanics.ts` | `src/render/skillet.ts` | Le décor animé. `load`, `update`, `handle` (un événement du jeu), `pose` (retouche d'un ennemi). Les modèles vont dans `MODELS` |
-| `GUIDES`, dans `src/ui/mechanics.ts` | `src/ui/skillet.ts` | Les mots. `title` et `text` : la fiche du niveau. `button` : le bouton en bas de la carte. `says` : le message d'un événement du jeu. `mystery` : la fiche tait le boss et les vagues de chaque danger. `float` : un petit texte qui s'envole de la carte |
+| `HOOKS`, dans `src/core/mechanics.ts` | `src/core/skillet.ts` | Les règles. `start` et `copy` : la mémoire de la mécanique (`GameState.mechanic`). `tick` : à chaque pas. `act` : le bouton. `pace` : la vitesse d'un ennemi ; 0 l'arrête. `stock` : prépare vagues et ennemis avant la partie. `parry` : un ennemi va perdre de la vie, vrai s'il est protégé. `turn` : des ennemis en deviennent d'autres, à la même place. `arrive` : un ennemi d'une vague entre. `fall` : des ennemis viennent de tomber, avec des Gravats en plus à rendre. `aim` : l'ordre des cibles d'une tour. `rest` : une vague vient de finir, plus personne sur la carte |
+| `scenesOf`, dans `src/render/mechanics.ts` | `src/render/skillet.ts` | Le décor animé. `load`, `update`, `handle` (un événement du jeu), `pose` (retouche d'un ennemi), `aim` (la case du chemin que vise le joueur). Les modèles vont dans `MODELS` |
+| `GUIDES`, dans `src/ui/mechanics.ts` | `src/ui/skillet.ts` | Les mots. `title` et `text` : la fiche du niveau. `button` : le bouton en bas de la carte. `says` : le message d'un événement du jeu. `mystery` : la fiche tait le boss et les vagues de chaque danger. `float` : un petit texte qui s'envole de la carte. `aim` : le bouton ouvre la visée d'une case du chemin |
 
 - **Mémoire** : du JSON, avec un `id`, ajouté à l'union `MechanicState`. Ce qui concerne un ennemi s'y range par son numéro, sans ajouter de champ à `Enemy`. `copy` recopie aussi les listes : un pas ne modifie jamais l'état reçu. Sans mémoire ni bouton, comme le Cadran, il suffit de lire `content.mechanic`.
 - **Autre moment** (arrivée d'un ennemi, coup reçu, visée, pose d'une tour…) : une fonction de plus dans `Hooks`, et un seul appel dans `sim.ts`.
-- **Geste du joueur** : la commande `mecanique`, sans réglage, passe déjà par `parseCommand`, le journal et le serveur. Bouton `#gesture` et touche S. S'il faut viser un endroit, ajoute un champ à la commande et vérifie-le dans `parseCommand`. Le texte de la touche est dans `src/ui/keys.ts`.
+- **Geste du joueur** : la commande `mecanique` passe déjà par `parseCommand`, le journal et le serveur. Bouton `#gesture` et touche S. Son champ facultatif `at` vise une case du chemin, comptée depuis l'entrée : `parseCommand` vérifie que c'est un entier positif, et `act` qu'elle est permise. L'interface de visée s'obtient avec `aim`, dans `GUIDES` ; le château sert d'exemple. Pour viser autre chose, ajoute un champ et vérifie-le dans `parseCommand`. Le texte de la touche est dans `src/ui/keys.ts`.
 - **Sons** : un événement du jeu joue le son qui porte son `type` dans `src/audio.ts` ; s'il a un champ `cook`, `type-cook`.
 - **Aide au premier usage** : une leçon au nom du niveau, dans `EVENT_LESSONS` (`src/core/profile.ts`) et `STEPS` (`src/ui/coach.ts`). `hold` arrête la partie jusqu'au geste attendu.
 - **Place au sol** : `map.hollow` creuse des cases à hauteur du chemin, sans dalle ni décor, pour un grand objet.
@@ -224,6 +224,28 @@ Sur l'Île mal mâchée, douze vagues de Théières, de Chaussettes, de Bottes e
 | Complète, non évoluée | 10, Noyau 12 à 19 | 10, Noyau 3 à 14 |
 | Complète, évoluée | 10, Noyau 8 à 18 | 10, Noyau 5 à 11 |
 | Lente, sans aucune tour rapide | 9, Noyau 2 à 10 | 1, Noyau 3 |
+
+### Été : La plage de Gloutombre
+Dans la Mer sans fond, douze vagues de Bottes, de Bocaux, de Parapluies et de Chaussettes, puis la Main de Gloutombre. Le joueur choisit où elles s'arrêtent, avec un château de sable (`mechanic` « chateau », `src/core/castle.ts`).
+- **La pose** est gratuite, sur n'importe quelle case du chemin sauf les trois premières et les trois dernières. Bouton ou touche S, puis la case. Au doigt, un appui montre et un second pose ; à la souris, un clic suffit ; au clavier, les flèches puis S. « Annuler », Échap ou un appui hors du chemin ne changent rien.
+  Le panneau dit combien de tours frappent la case visée, et la carte les entoure.
+- **Avant une vague**, il se déplace autant qu'on veut. **Pendant**, il ne bouge plus : la case choisie, marquée d'un seau, l'attend pour la vague suivante. Il reste ou se relève tout seul à sa place, sinon : rien à refaire, même avec les départs automatiques.
+- **Piétiné** : les ennemis au sol s'arrêtent à son pied. Chacun l'use par seconde d'autant qu'il croquerait au Noyau : 1, 4 pour une élite, 8 pour un boss, et 2 au moins au total. Un ennemi ralenti l'use moins, un ennemi figé pas du tout.
+- **Quatre tailles** : 20, 32, 48 puis 68 de solidité. Piétiné mais encore debout quand la plage est vide, il gagne une taille et se répare. Si personne ne l'a touché, il ne grandit pas. S'il tombe, il ne protège plus rien jusqu'à la fin de la vague, puis revient à la plus petite taille.
+- **Jamais de blocage** : même la plus grande forteresse cède en 34 s à un seul ennemi.
+- Les volants passent au-dessus, sauf cloués au sol. Un boss garde ses pouvoirs pendant qu'il piétine. Ce qui sort d'une botte tombée au pied du château s'y arrête aussi.
+- Un ennemi repoussé cesse de piétiner, puis revient. Un meneur ne fait ni passer le château, ni l'user plus vite.
+- Lancer une vague en avance ne le répare pas et ne le fait pas grandir : il faut que la plage soit vide.
+- **Lisible sans les couleurs** : chaque taille a sa forme ; ses murs s'écroulent en trois temps. Au-dessus, autant de carrés pleins que sa taille, et la barre de ce qu'il lui reste. Le bouton dit la même chose.
+- **Butin** : Bocal, Botte trouée, Parapluie rageur ou 2 Colle.
+- Équilibre des robots, sur dix graines (victoires, puis Noyau restant). Le robot le pose là où ses tours les plus chères frappent :
+
+| Équipe | Bien placé | Jamais posé | Près de l'entrée | Près du Noyau |
+|---|---|---|---|---|
+| Départ | 10, Noyau 11 à 15 | 4, Noyau 1 à 3 | 0 | 10, Noyau 11 à 16 |
+| Capturée dans l'Histoire | 10, Noyau 16 | 10, Noyau 15 à 16 | 10, Noyau 14 à 16 | 10, Noyau 16 |
+| Complète, non évoluée | 10, Noyau 16 à 20 | 10, Noyau 10 à 16 | 10, Noyau 9 à 14 | 10, Noyau 16 |
+| Complète, évoluée | 10, Noyau 16 à 20 | 10, Noyau 10 à 16 | 10, Noyau 9 à 14 | 10, Noyau 16 |
 
 ### Tenues
 Une tenue change l'apparence d'un personnage, rien d'autre. Décrites dans `data/tenues.json` (personnage, nom, modèle ; le modèle suivi de « -2 » pour la forme évoluée), possédées pour toujours (`Profile.outfits`), portées ou retirées dans sa fiche (`Profile.worn`).

@@ -57,6 +57,14 @@ it("la chasse aux œufs : des tours lourdes après le nid sauvent une équipe le
   expect(ends({ ...slow, hunt: "non" }).filter((hp) => hp > 0).length).toBeLessThanOrEqual(1);
   expect(total(ends(PLANS.complete))).toBeGreaterThan(total(ends({ ...PLANS.complete, hunt: "non" })) * 1.2);
 }, 120_000);
+it("la plage : un château bien placé change la partie, collé à l'entrée il ne sert à rien", () => {
+  const total = (plan: Parameters<typeof play>[1]) => [1, 2, 3].reduce((sum, seed) => sum + play("plage-de-gloutombre", plan, seed).coreHp, 0);
+  const good = total(PLANS.depart);
+  for (const castle of ["jamais", "entree"] as const) expect(total({ ...PLANS.depart, castle }), castle).toBeLessThan(good / 2);
+  expect(total(evolved)).toBeGreaterThan(total({ ...evolved, castle: "jamais" }));
+  // Une équipe complète s'en passe.
+  expect(total({ ...PLANS.complete, castle: "jamais" })).toBeGreaterThan(15);
+}, 120_000);
 it.each(LEVELS)("niveau %s en Indigeste : gagnable avec une équipe évoluée", (id) => {
   expect(play(`${id}+`, evolved).phase).toBe("victoire");
 }, 60_000);

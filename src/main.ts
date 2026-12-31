@@ -43,6 +43,7 @@ import { ROOM_WHY, say } from "./ui/room";
 import { Lobby, showDoor, showDuelEnd, showWaiting } from "./ui/duel";
 import { Hud } from "./ui/hud";
 import { Menu } from "./ui/menu";
+import { stepCell, tapCell, type Aiming } from "./ui/aim";
 import { cardAt, fits, previewRange, tapSlot } from "./ui/placement";
 import { Gestures } from "./ui/gestures";
 import { shortcutOf } from "./ui/keys";
@@ -93,6 +94,8 @@ let selected: number | null = null;
 let hovered: number | null = null;
 /** Carte survolée à la souris, et carte choisie au doigt avant de la poser. */
 let hoveredCard: string | null = null;
+/** Événement : le joueur vise une case du chemin. Null : il ne vise pas. */
+let aiming: Aiming | null = null;
 let armed: string | null = null;
 /** Choisie au clavier, sans dalle : un clic sur une dalle libre la pose. */
 let armedByKey = false;
@@ -126,6 +129,7 @@ const hud = new Hud(faces, {
   preview: (card) => { hoveredCard = card; },
   arm: (card) => { armed = card; },
   choose: () => { if (match?.shared) voting = true; else offer(); },
+  aim: () => aimCell(),
   mate: gift,
   resized: () => reframe(),
 });
@@ -616,6 +620,17 @@ function select(slot: number | null) {
   selected = slot;
   armed = hoveredCard = null;
   armedByKey = false;
+  aiming = null;
+}
+/** Ouvre la visée d'une case du chemin. Déjà ouverte : choisit la case montrée, ou renonce s'il n'y en a pas. */
+function aimCell() {
+  if (!match) return;
+  const at = aiming?.at ?? null;
+  const open = !aiming;
+  select(null);
+  if (open) aiming = { at: null };
+  else if (at !== null) send({ type: "mecanique", at });
+  hovered = null;
 }
 
 /** Inscrit une commande au journal de la partie. */
@@ -958,8 +973,10 @@ const movable = () => !!match && (match.id === ENDLESS || !!match.duel || !!matc
 /** Dernière place de la souris sur la carte, pour le survol. */
 let mouse: { x: number; y: number } | null = null;
 function hover() {
-  hovered = mouse && match && !gestures.dragging ? view.pick(mouse.x, mouse.y) : null;
-  canvas.style.cursor = gestures.dragging ? "grabbing" : hovered !== null ? "pointer" : movable() && view.zoomed ? "grab" : "";
+  const cell = aiming && mouse && match ? view.pickPath(mouse.x, mouse.y) : null;
+  if (aiming) aiming.at = cell !== null && guideOf(match!.content)!.aim!.cells(match!.content).includes(cell) ? cell : null;
+  hovered = !aiming && mouse && match && !gestures.dragging ? view.pick(mouse.x, mouse.y) : null;
+  canvas.style.cursor = gestures.dragging ? "grabbing" : hovered !== null || (aiming && aiming.at !== null) ? "pointer" : movable() && view.zoomed ? "grab" : "";
 }
 /** Zoom ou déplacement : le point sous `from` passe sous `to`. */
 function moveView(factor: number, from?: { x: number; y: number }, to = from) {
@@ -970,8 +987,19 @@ function recenter() {
   view.recenter();
   hover();
 }
-function tapAt(x: number, y: number) {
+function tapAt(x: number, y: number, touch: boolean) {
   if (!match || isOver(match.state)) return;
+  const aim = guideOf(match.content)?.aim;
+  const cell = aim ? view.pickPath(x, y) : null;
+  if (aiming && aim && cell !== null) {
+    if (!aim.cells(match.content).includes(cell)) return hud.toast(aim.refuse);
+    const act = tapCell(aiming, cell, touch);
+    aiming.at = cell;
+    if (act === "pose") aimCell();
+    return;
+  }
+  // Toucher l'objet déjà posé le reprend.
+  if (!aiming && armed === null && cell !== null && cell === aim?.here(match.state)) return hud.gesture();
   const slot = view.pick(x, y);
   const card = armed;
   const byKey = armedByKey;
@@ -996,7 +1024,7 @@ canvas.addEventListener("pointerup", (event) => {
     const tap = gestures.up(event.pointerId);
     // Un appui passe l'entrée d'un boss.
     if (film?.rate === 0) return cut();
-    if (tap) tapAt(event.clientX, event.clientY);
+    if (tap) tapAt(event.clientX, event.clientY, event.pointerType !== "mouse");
     if (event.pointerType === "mouse") hover();
     return;
   }
@@ -1004,7 +1032,7 @@ canvas.addEventListener("pointerup", (event) => {
   const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y);
   down = null;
   if (film?.rate === 0) return cut();
-  if (moved <= 16) tapAt(event.clientX, event.clientY);
+  if (moved <= 16) tapAt(event.clientX, event.clientY, event.pointerType !== "mouse");
 });
 canvas.addEventListener("pointercancel", (event) => { down = null; gestures.cancel(event.pointerId); });
 canvas.addEventListener("lostpointercapture", (event) => gestures.cancel(event.pointerId));
@@ -1015,7 +1043,12 @@ canvas.addEventListener("pointermove", (event) => {
   if (move) moveView(move.factor, move.from, move.to);
   else if (event.pointerType === "mouse") hover();
 });
-canvas.addEventListener("pointerleave", () => { mouse = null; hovered = null; });
+canvas.addEventListener("pointerleave", (event) => {
+  mouse = null;
+  hovered = null;
+  // Un doigt levé quitte aussi la carte : la case qu'il a montrée reste visée.
+  if (aiming && event.pointerType === "mouse") aiming.at = null;
+});
 canvas.addEventListener("wheel", (event) => {
   if (!movable()) return;
   event.preventDefault();
@@ -1056,14 +1089,20 @@ addEventListener("keydown", (event) => {
   if (shortcut === "echap" && escapeSheet()) return;
   if (!match || isOver(match.state)) return;
   if (typeof shortcut === "object" && "vers" in shortcut) {
+    const [x, y] = shortcut.vers;
+    const aim = guideOf(match.content)?.aim;
+    if (aiming && aim) {
+      event.preventDefault();
+      aiming.at = stepCell(aim.cells(match.content), aiming, aim.here(match.state), x || y);
+      return;
+    }
     if (!movable()) return;
     event.preventDefault();
-    const [x, y] = shortcut.vers;
     moveView(1, { x: x * ARROW_STEP, y: y * ARROW_STEP }, { x: 0, y: 0 });
   } else if (shortcut === "zoomer" || shortcut === "dezoomer") { if (movable()) moveView(shortcut === "zoomer" ? 1.25 : 0.8); }
   else if (shortcut === "recentrer") { if (movable()) recenter(); }
   else if (typeof shortcut === "object") pickCard(shortcut.carte);
-  else if (shortcut === "echap" && (selected !== null || armed !== null)) select(null);
+  else if (shortcut === "echap" && (selected !== null || armed !== null || aiming)) select(null);
   else if (shortcut === "echap" || shortcut === "pause") pause(!paused);
   else if (shortcut === "pouvoir") { if (!paused) send({ type: "pouvoir" }); }
   else if (shortcut === "mecanique") { if (!paused) hud.gesture(); }
@@ -1108,7 +1147,7 @@ function frame(now: number) {
   const real = (now - last) / 1000;
   const dt = Math.min(real, 0.1);
   last = now;
-  const held = coach.update({ game: match && { content: match.content, state: match.state, selected }, tab: menu.current });
+  const held = coach.update({ game: match && { content: match.content, state: match.state, selected }, tab: menu.current, aiming: !!aiming });
   listen();
   if (!match) return;
   if (film && !paused && (film.left -= dt) <= 0) film = null;
@@ -1160,8 +1199,9 @@ function frame(now: number) {
   // Sans tour sur la dalle, la portée est celle de la carte survolée ou choisie, et d'elle seule.
   const card = tower || shown === null ? null : [hoveredCard, armed].find((c) => c && fits(content, state, shown, c));
   view.select(shown, tower ? rangeOf(content, state, tower) : card ? previewRange(content, state, shown!, card) : 0,
-    tower ? linkedTo(content, state, tower).map((t) => t.slot) : []);
-  hud.update(state, selected, paused, match.shared ? table?.rate || 1 : speed, armed);
+    tower ? linkedTo(content, state, tower).map((t) => t.slot) : aiming && aiming.at !== null ? guideOf(content)!.aim!.cover(content, state, aiming.at) : []);
+  view.aimPath(aiming);
+  hud.update(state, selected, paused, match.shared ? table?.rate || 1 : speed, armed, aiming);
   view.focus(film);
   view.render(previous, state, isOver(state) ? 1 : accumulator / TICK, paused ? 0 : dt * (film?.effects ?? 1), !paused);
   if (view.stamp !== pinned) {

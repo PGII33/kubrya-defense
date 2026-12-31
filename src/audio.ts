@@ -110,6 +110,11 @@ export const SOUNDS = {
   // Les œufs de Pâques : un petit craquement sec, puis tout cède.
   fissure: { gap: 55, minor: true, play: (k: Kit) => { k.noise({ from: 3200, time: 0.03, gain: 0.16 }); k.tone({ type: "triangle", from: 900, to: 620, time: 0.04, gain: 0.08 }); } },
   eclosion: { gap: 70, minor: true, play: (k: Kit) => { for (const at of [0, 0.04, 0.09]) k.noise({ from: 2600 - at * 9000, time: 0.04, gain: 0.2, at }); k.tone({ type: "sine", from: 380, to: 980, time: 0.14, gain: 0.16, at: 0.06 }); } },
+  // Le château de sable de l'Été : un pâté démoulé, un coup de pelle, des murs qui montent, puis tout s'écroule.
+  "sable-pose": { gap: 100, play: (k: Kit) => { k.noise({ from: 1500, to: 600, time: 0.14, gain: 0.24 }); k.tone({ type: "sine", from: 190, to: 120, time: 0.12, gain: 0.24, at: 0.08 }); } },
+  "sable-prevu": { gap: 100, play: (k: Kit) => k.noise({ filter: "highpass", from: 2400, to: 3600, time: 0.16, gain: 0.12 }) },
+  "sable-grandit": { gap: 200, play: (k: Kit) => { for (const at of [0, 0.1, 0.2]) k.noise({ from: 900 + at * 3000, time: 0.08, gain: 0.18, at }); tune(k, [3, 7, 15], 0.1, 0.35, 0.15); } },
+  "sable-tombe": { gap: 200, play: (k: Kit) => { k.noise({ from: 1600, to: 200, time: 0.6, gain: 0.32 }); k.tone({ type: "triangle", from: 220, to: 70, time: 0.4, gain: 0.2 }); } },
   roulement: { gap: 110, play: (k: Kit) => { k.tone({ type: "sine", from: 180, to: 48, time: 0.3, gain: 0.3 }); k.noise({ from: 500, time: 0.08, gain: 0.18 }); } },
   maree: { gap: 300, play: (k: Kit) => { k.tone({ type: "sawtooth", from: 82, time: 0.9, gain: 0.2 }); k.noise({ from: 200, to: 1300, q: 0.6, time: 1.3, gain: 0.3, at: 0.2 }); } },
   trempee: { gap: 120, play: (k: Kit) => { k.noise({ from: 1300, to: 300, time: 0.22, gain: 0.25 }); k.tone({ type: "sine", from: 500, to: 160, time: 0.18, gain: 0.15 }); } },

@@ -1,7 +1,7 @@
 import { clockHaste, ringTolls } from "./countdown";
 import { fly, ignite, settleChains } from "./fireworks";
 import {
-  actMechanic, aimMechanic, copyMechanic, fallMechanic, greetMechanic, paceOf, parryMechanic, startMechanic, tickMechanic, turnMechanic,
+  actMechanic, aimMechanic, copyMechanic, fallMechanic, greetMechanic, paceOf, parryMechanic, restMechanic, startMechanic, tickMechanic, turnMechanic,
 } from "./mechanics";
 import { nearestDistance, pathLength, pointAt } from "./path";
 import { RELIC } from "./relics";
@@ -246,6 +246,7 @@ export function step(content: Content, previous: GameState, commands: Command[] 
     state.phase = state.wave < content.waves.length ? "preparation" : state.run ? "choix" : "victoire";
     if (!state.duel) state.prepTicks = ticks(content.map.prepTime);
     if (state.phase === "choix" && hasRelic(state, "pansement")) mend(content, state);
+    restMechanic(content, state);
   }
   return state;
 }
@@ -319,7 +320,7 @@ function run(content: Content, state: GameState, command: Command) {
     return;
   }
   if (command.type === "mecanique") {
-    actMechanic(content, state);
+    actMechanic(content, state, command.at);
     return;
   }
   if (command.type === "envoyer") {

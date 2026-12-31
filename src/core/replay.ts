@@ -41,7 +41,11 @@ export function parseCommand(catalog: Catalog, raw: unknown): Command | null {
   if (typeof raw !== "object" || !raw) return null;
   const c = raw as Record<string, unknown>;
   switch (c.type) {
-    case "lancerVague": case "pouvoir": case "mecanique": case "reprise": return { type: c.type };
+    case "lancerVague": case "pouvoir": case "reprise": return { type: c.type };
+    case "mecanique":
+      // Sans case visée, c'est un simple bouton. La règle de l'événement dit ensuite si la case est permise.
+      if (c.at !== undefined && !isCount(c.at)) return null;
+      return { type: "mecanique", ...(c.at !== undefined && { at: c.at }) };
     case "auto": return typeof c.on === "boolean" ? { type: "auto", on: c.on } : null;
     case "poser": return isCount(c.slot) && typeof c.tower === "string" && Object.hasOwn(catalog.towers, c.tower) ? { type: "poser", slot: c.slot, tower: c.tower } : null;
     case "donner": return isCount(c.to) && isCount(c.amount) && c.amount > 0 ? { type: "donner", to: c.to, amount: c.amount } : null;
