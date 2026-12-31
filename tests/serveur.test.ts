@@ -131,6 +131,15 @@ describe.skipIf(!SERVER)("serveur", () => {
     expect(paid.reward).toMatchObject({ won: true, firstClear: true, prismes: 270 });
   }, 200_000);
 
+  it("Saint-Valentin : le serveur rejoue chaque consigne donnée aux tours, et paie", async () => {
+    const { key } = await join({});
+    const { attempt, state } = record("bal-des-bibelots", PLANS.depart, Math.floor(Math.random() * 2 ** 32), { day: Math.floor(Date.now() / 86_400_000) });
+    expect([state.phase, attempt.moves.some((m) => m.command.type === "mecanique")]).toEqual(["victoire", true]);
+    await sleep((state.tick / TICKS_PER_SECOND / MAX_SPEED) * 1000);
+    const { paid } = await ask<Played>("partie", key, { attempt: { ...attempt, version } });
+    expect(paid.reward).toMatchObject({ won: true, firstClear: true, prismes: 270 });
+  }, 300_000);
+
   it("Pâques : le serveur cache les mêmes monstres dans les mêmes œufs, et paie", async () => {
     const { key } = await join({});
     const { attempt, state } = record("chasse-aux-oeufs", PLANS.depart, Math.floor(Math.random() * 2 ** 32), { day: Math.floor(Date.now() / 86_400_000) });

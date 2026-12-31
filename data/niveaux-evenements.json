@@ -58,6 +58,30 @@
     ]
   },
   {
+    "id": "bal-des-bibelots", "theme": "bibliotheque",
+    "name": "Le bal des Bibelots",
+    "story": "Une fois l'an, la Bibliothèque pousse ses rayonnages et ouvre le bal. Les Bibelots viennent au bras de leur âme sœur. C'est touchant. Vise les deux.",
+    "prismes": 120,
+    "drops": [ { "id": "ourson", "weight": 30 }, { "id": "chandelle", "weight": 25 }, { "id": "bocal", "weight": 25 }, { "id": "colle", "weight": 20 } ],
+    "emblem": "ourson",
+    "mechanic": { "id": "ames", "window": 3, "eliteWindow": 7, "rush": 1.2, "eliteRush": 0.4, "bonus": 0.6 },
+    "map": { "width": 11, "height": 7, "coreHp": 20, "startGravats": 210, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 4, 6 ], [ 2, 6 ], [ 2, 4 ], [ 0, 4 ], [ 0, 0 ], [ 4, 0 ], [ 4, 2 ], [ 6, 2 ], [ 6, 0 ], [ 10, 0 ], [ 10, 4 ], [ 8, 4 ], [ 8, 6 ], [ 6, 6 ] ], "slots": [ [ 1, 1 ], [ 3, 1 ], [ 5, 1 ], [ 7, 1 ], [ 9, 1 ], [ 1, 3 ], [ 3, 3 ], [ 5, 3 ], [ 7, 3 ], [ 9, 3 ], [ 3, 5 ], [ 7, 5 ], [ 1, 5 ], [ 9, 5 ], [ 4, 4 ], [ 6, 4 ], [ 5, 5 ] ], "pedestal": 16 },
+    "waves": [
+      { "hp": 1.15, "groups": [{ "enemy": "ourson", "count": 3, "interval": 2.6, "delay": 0 }, { "enemy": "chandelle", "count": 3, "interval": 2.6, "delay": 0.65 }] },
+      { "hp": 1.6, "groups": [{ "enemy": "bocal", "count": 4, "interval": 2.2, "delay": 0 }, { "enemy": "chandelle", "count": 4, "interval": 2.2, "delay": 0.65 }] },
+      { "hp": 2.4, "groups": [{ "enemy": "chaussette", "count": 9, "interval": 1.1, "delay": 0 }, { "enemy": "chaussette", "count": 9, "interval": 1.1, "delay": 0.4 }] },
+      { "hp": 2.95, "groups": [{ "enemy": "ourson", "count": 6, "interval": 1.8, "delay": 0 }, { "enemy": "bocal", "count": 6, "interval": 1.8, "delay": 0.65 }, { "enemy": "chaussette", "count": 1, "interval": 1, "delay": 12 }] },
+      { "hp": 3.4, "groups": [{ "enemy": "encyclopedie", "count": 6, "interval": 1.9, "delay": 0 }, { "enemy": "ourson", "count": 6, "interval": 1.9, "delay": 0.65 }] },
+      { "hp": 4.9, "special": "ruee", "groups": [{ "enemy": "ourson", "count": 9, "interval": 1.4, "delay": 0 }, { "enemy": "chandelle", "count": 9, "interval": 1.4, "delay": 0.65 }] },
+      { "hp": 5.4, "groups": [{ "enemy": "botte", "count": 8, "interval": 1.5, "delay": 0 }, { "enemy": "chandelle", "count": 8, "interval": 1.5, "delay": 0.65 }, { "enemy": "chandelier", "count": 1, "interval": 1, "delay": 13 }, { "enemy": "ourson", "count": 1, "interval": 1, "delay": 13.65 }] },
+      { "hp": 7.1, "groups": [{ "enemy": "chaussette", "count": 16, "interval": 0.75, "delay": 0 }, { "enemy": "chaussette", "count": 16, "interval": 0.75, "delay": 0.35 }] },
+      { "hp": 8.4, "groups": [{ "enemy": "ourson", "count": 10, "interval": 1.4, "delay": 0 }, { "enemy": "bocal", "count": 10, "interval": 1.4, "delay": 0.65 }] },
+      { "hp": 9.4, "groups": [{ "enemy": "ourson", "count": 8, "interval": 1.5, "delay": 0 }, { "enemy": "encyclopedie", "count": 8, "interval": 1.5, "delay": 0.65 }, { "enemy": "ours-foire", "count": 1, "interval": 1, "delay": 6.85 }, { "enemy": "bocal", "count": 1, "interval": 1, "delay": 7.25 }] },
+      { "hp": 11.4, "groups": [{ "enemy": "ourson", "count": 14, "interval": 1.2, "delay": 0 }, { "enemy": "chandelle", "count": 14, "interval": 1.2, "delay": 0.65 }, { "enemy": "reine", "count": 1, "interval": 1, "delay": 6.8 }, { "enemy": "chaussette", "count": 1, "interval": 1, "delay": 7.05 }] },
+      { "hp": 13, "groups": [{ "enemy": "bocal", "count": 6, "interval": 1.6, "delay": 0 }, { "enemy": "ourson", "count": 6, "interval": 1.6, "delay": 0.65 }, { "enemy": "oreille", "count": 1, "interval": 1, "delay": 9.5 }, { "enemy": "chandelle", "count": 8, "interval": 1.8, "delay": 12 }, { "enemy": "ourson", "count": 8, "interval": 1.8, "delay": 12.65 }] }
+    ]
+  },
+  {
     "id": "chasse-aux-oeufs", "theme": "ile",
     "name": "La chasse aux œufs",
     "story": "Gloutombre a pondu. On ne veut pas savoir comment. On veut surtout savoir ce qu'il y a dedans.",

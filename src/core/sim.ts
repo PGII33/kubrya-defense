@@ -1,6 +1,8 @@
 import { clockHaste, ringTolls } from "./countdown";
 import { fly, ignite, settleChains } from "./fireworks";
-import { actMechanic, copyMechanic, paceOf, parryMechanic, startMechanic, tickMechanic, turnMechanic } from "./mechanics";
+import {
+  actMechanic, aimMechanic, copyMechanic, fallMechanic, greetMechanic, paceOf, parryMechanic, startMechanic, tickMechanic, turnMechanic,
+} from "./mechanics";
 import { nearestDistance, pathLength, pointAt } from "./path";
 import { RELIC } from "./relics";
 import { nextRandom } from "./rng";
@@ -428,6 +430,7 @@ function spawn(content: Content, state: GameState) {
     const next = state.spawnQueue.shift()!;
     const route = routeOf(content.map, state.wave, state.spawnQueue.length);
     addEnemy(content, state, next.enemy, next.hp, 0, route);
+    greetMechanic(content, state, state.enemies.at(-1)!);
     const [x, y] = pathOf(content.map, route)[0]!;
     if (content.enemies[next.enemy]!.boss) state.events.push({ type: "boss", enemy: next.enemy, x, y });
   }
@@ -961,6 +964,7 @@ function runTowers(content: Content, state: GameState) {
     const score = (e: Enemy) =>
       tower.target === "premier" ? e.dist : tower.target === "solide" ? e.hp : -distance2(from, positions.get(e.id)!);
     inRange.sort((a, b) => score(b) - score(a) || a.id - b.id);
+    aimMechanic(content, state, inRange);
     if (level.countdown) {
       // D'abord ceux qui n'ont pas de décompte et n'en ont pas un en route.
       const due = new Set(state.projectiles.filter((p) => p.level.countdown).map((p) => p.targetId));
@@ -1160,7 +1164,7 @@ function collectDefeated(content: Content, state: GameState) {
         enemy.burnTicks = Math.max(enemy.burnTicks, ticks(RELIC.allumettes.time));
       }
   const fallen = state.enemies.filter((enemy) => enemy.hp <= 0);
-  for (const gain of ignite(content, state, fallen)) earn(state, gain);
+  for (const gain of [...ignite(content, state, fallen), ...fallMechanic(content, state, fallen)]) earn(state, gain);
   settleChains(state);
   state.enemies = state.enemies.filter((enemy) => {
     if (enemy.hp > 0) return true;

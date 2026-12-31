@@ -338,7 +338,7 @@ export class Hud {
     }).join("");
     const income = waveIncome(this.state.wave + 1);
     const special = CATALOG.specials.find((s) => s.id === next.special);
-    return `<div><h2>${waveTitle(this.content, this.state.wave + 1)}${special ? ` <b class="special" style="--c:${special.color}">${special.name}</b>` : ""}${income ? ` <small>+${income} Gravats</small>` : ""}</h2>${this.wayHtml()}${special ? `<p class="warn">${special.text}</p>` : ""}<div class="foes${special || this.content.map.detour || this.content.map.flood || clockOf(this.content) ? " tight" : ""}">${foes}</div></div>
+    return `<div><h2>${waveTitle(this.content, this.state.wave + 1)}${special ? ` <b class="special" style="--c:${special.color}">${special.name}</b>` : ""}${income ? ` <small>+${income} Gravats</small>` : ""}</h2>${this.wayHtml()}${special ? `<p class="warn">${special.text}</p>` : ""}<div class="foes${special || this.content.map.detour || this.content.map.flood || this.content.mechanic ? " tight" : ""}">${foes}</div></div>
       <div class="launch"><button class="btn go" data-do="launch" title="Lancer la vague (Espace)" aria-keyshortcuts="Space">Lancer la vague<small></small></button>
       <button class="btn auto" data-do="auto" aria-pressed="false" aria-label="Vagues automatiques">Auto<i></i></button></div>`;
   }

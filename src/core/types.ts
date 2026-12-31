@@ -395,6 +395,10 @@ export type GameEvent =
   | { type: "cuisson"; cook: Cook }
   | { type: "poubelle" }
   | { type: "saute"; cook: Cook; moved: { id: number; from: { x: number; y: number } }[] }
+  /** Un couple perd l'un des siens : id a peu de temps devant lui. Puis il devient furieux, ou les deux sont tombés ensemble. */
+  | { type: "esseule"; id: number; x: number; y: number }
+  | { type: "fureur"; id: number; x: number; y: number; elite: boolean }
+  | { type: "ensemble"; x: number; y: number; gain: number }
   /** Un coup fend une coquille ; left : coups restants. Puis l'œuf éclot ; who : son occupant, vide pour du chocolat. late : resté entier jusqu'au nid. */
   | { type: "fissure"; x: number; y: number; left: number }
   | { type: "eclosion"; x: number; y: number; id: number; who: string; late: boolean }

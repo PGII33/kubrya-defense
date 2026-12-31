@@ -21,6 +21,8 @@ export interface Plan {
   guardian?: string;
   /** Cuisson à laquelle il fait sauter la poêle : à point par défaut. */
   flip?: Cook | "jamais";
+  /** Âmes sœurs : il fait affaiblir les couples, et achever dès qu'un cœur est seul. « affaiblir », « achever » : une seule consigne. */
+  bal?: "affaiblir" | "achever";
   /** Pâques : « non » pour jouer comme si les œufs étaient des monstres ordinaires. */
   hunt?: "non";
 }
@@ -74,6 +76,10 @@ export function decide(content: Content, state: GameState, plan: Plan, slots = r
     if (canUsePower(content, state) && state.enemies.length >= 4) commands.push({ type: "pouvoir" });
     // Un coup d'œil toutes les demi-secondes, sans calculer combien sauteront.
     if (state.mechanic && cookOf(content, state) === (plan.flip ?? "dore")) commands.push({ type: "mecanique" });
+    if (state.mechanic?.id === "ames") {
+      const gentle = plan.bal ? plan.bal === "affaiblir" : !state.mechanic.alone.length;
+      if (gentle !== state.mechanic.gentle) commands.push({ type: "mecanique" });
+    }
     const type = plan.order[Math.min(count, plan.order.length - 1)]!;
     const path = plan.path ?? 0;
     const hunts = shellsOf(content) && plan.hunt !== "non";

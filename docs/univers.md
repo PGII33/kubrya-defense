@@ -120,6 +120,12 @@ Gloutombre a commandé mille crêpes d'un coup. Dans les Cuisines du volcan, la 
 Le chemin passe au milieu de la plus grande poêle du monde. Les Rebâtisseurs tiennent le manche : tout client qui grésille finit par sauter.
 Au dernier service, la Langue de Gloutombre vient goûter en personne.
 
+## La Saint-Valentin : Le bal des Bibelots
+
+Une fois l'an, la Bibliothèque pousse ses rayonnages et dessine un cœur sur le parquet. Les Bibelots abandonnés viennent y danser au bras de leur âme sœur : les Oursons avec les Chandelles, les Bocaux avec qui veut bien, et les chaussettes, enfin, par paires.
+Une seule arrive toujours sans cavalière. Gloutombre, lui, n'a pas été invité : il a envoyé son Oreille écouter les déclarations.
+Les Rebâtisseurs n'ont rien contre l'amour. Mais un cœur brisé court vite, et droit sur le Noyau : mieux vaut qu'ils partent ensemble.
+
 ## Pâques : La chasse aux œufs
 
 Gloutombre a pondu. Personne ne veut savoir comment. Des œufs roulent sur l'Île mal mâchée, et tout ce qu'il a avalé s'est caché dedans : des monstres, un peu de chocolat, et un œuf qui grogne.

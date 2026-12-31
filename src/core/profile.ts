@@ -10,7 +10,7 @@ import { keepsAll } from "./vows";
 import type { Catalog, GameState, LevelDef, TeamMember, TowerDef } from "./types";
 
 /** Leçons des niveaux d'événement, au nom du niveau. Passer le tutoriel ne les passe pas. */
-export const EVENT_LESSONS = ["pate-qui-monte", "chasse-aux-oeufs"] as const;
+export const EVENT_LESSONS = ["pate-qui-monte", "bal-des-bibelots", "chasse-aux-oeufs"] as const;
 /** Leçons du tutoriel : l'accueil, les quatre niveaux du premier thème, les menus, le premier gardien, puis les événements. */
 export const LESSONS = ["debut", "1-1", "1-2", "1-3", "1-4", "menu", "gardien", "socle", ...EVENT_LESSONS] as const;
 /** Leçons qu'une sauvegarde d'avant le tutoriel doit encore voir : elles arrivent bien après le début. */

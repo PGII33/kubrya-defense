@@ -599,10 +599,19 @@ button.keeper:hover { filter: brightness(1.1); }
 #gesture[data-look=dore] { background: var(--gold); color: #35260a; animation: ready .35s ease-in-out infinite alternate; }
 #gesture[data-look=dore] small { color: inherit; }
 #gesture[data-look=brule] { box-shadow: 0 4px 0 var(--edge), inset 0 0 0 3px var(--red); }
+/* Les âmes sœurs : la consigne donnée aux tours */
+#gesture svg { flex: none; width: 48px; height: 34px; fill: #ff7a9c; stroke: var(--ink); stroke-width: 1.5; }
+#gesture .sword { fill: #fff6df; }
+#gesture .end, #gesture[data-look=achever] .both { display: none; }
+#gesture[data-look=achever] .end { display: inline; }
+#gesture svg + span small { display: block; float: none; line-height: 1.2; }
+#gesture[data-look=vite] { background: var(--gold); color: #35260a; animation: ready .35s ease-in-out infinite alternate; }
+#gesture[data-look=vite] small { color: inherit; }
 @media (max-width: 480px), (orientation: landscape) and (max-height: 500px) {
   #power:not([hidden]) + #gesture { padding: 4px 8px 4px 6px; gap: 6px; }
   #power:not([hidden]) + #gesture b { display: block; font-size: 16px; white-space: nowrap; }
   #power:not([hidden]) + #gesture small { display: none; }
+  #power:not([hidden]) + #gesture svg { width: 32px; height: 24px; }
   #stage:has(#gesture:not([hidden])) #power { padding: 4px 8px 4px 4px; gap: 5px; }
   #stage:has(#gesture:not([hidden])) #power img { width: 38px; height: 38px; }
   #stage:has(#gesture:not([hidden])) #power b { display: block; overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
