@@ -130,6 +130,30 @@
     ]
   },
   {
+    "id": "nuit-des-encyclopedies", "theme": "grenier",
+    "name": "La nuit des Encyclopédies",
+    "story": "Quelqu'un a éteint la lumière du grenier. Dans le noir, ça tourne des pages. Et ça mâche.",
+    "prismes": 120,
+    "drops": [ { "id": "chandelle", "weight": 30 }, { "id": "encyclopedie", "weight": 25 }, { "id": "parapluie", "weight": 25 }, { "id": "colle", "weight": 20 } ],
+    "emblem": "encyclopedie",
+    "mechanic": { "id": "noir", "tower": 1.3, "core": 2, "lamps": { "chandelle": 2.6, "chandelier": 3.2, "oeil": 2 }, "burn": 0.7, "glass": [ "chandelle", "chandelier" ], "near": 14 },
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 210, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 0, 1 ], [ 4, 1 ], [ 4, 3 ], [ 1, 3 ], [ 1, 6 ], [ 6, 6 ], [ 6, 1 ], [ 10, 1 ], [ 10, 6 ], [ 8, 6 ] ], "slots": [ [ 3, 2 ], [ 5, 2 ], [ 5, 4 ], [ 3, 4 ], [ 2, 5 ], [ 4, 5 ], [ 7, 2 ], [ 9, 2 ], [ 7, 4 ], [ 9, 4 ], [ 2, 0 ], [ 8, 0 ], [ 0, 4 ], [ 11, 3 ], [ 7, 7 ], [ 1, 2 ], [ 8, 3 ] ], "pedestal": 16 },
+    "waves": [
+      { "hp": 1, "groups": [{ "enemy": "encyclopedie", "count": 5, "interval": 2, "delay": 0 }, { "enemy": "chandelle", "count": 2, "interval": 4, "delay": 2 }] },
+      { "hp": 1.3, "groups": [{ "enemy": "parapluie", "count": 8, "interval": 1.2, "delay": 0 }, { "enemy": "chandelle", "count": 2, "interval": 4, "delay": 1 }] },
+      { "hp": 1.7, "groups": [{ "enemy": "encyclopedie", "count": 8, "interval": 1.5, "delay": 0 }, { "enemy": "chandelle", "count": 2, "interval": 5, "delay": 2 }] },
+      { "hp": 2.2, "groups": [{ "enemy": "parapluie", "count": 13, "interval": 0.8, "delay": 0 }, { "enemy": "chandelle", "count": 3, "interval": 3, "delay": 1 }] },
+      { "hp": 2.8, "groups": [{ "enemy": "encyclopedie", "count": 8, "interval": 1.3, "delay": 0 }, { "enemy": "parapluie", "count": 7, "interval": 1.3, "delay": 3 }, { "enemy": "chandelle", "count": 3, "interval": 3.5, "delay": 1 }] },
+      { "hp": 3.5, "groups": [{ "enemy": "encyclopedie", "count": 13, "interval": 1, "delay": 0 }, { "enemy": "chandelle", "count": 3, "interval": 4, "delay": 1 }] },
+      { "hp": 4.3, "groups": [{ "enemy": "parapluie", "count": 15, "interval": 0.7, "delay": 0 }, { "enemy": "ouragan", "count": 1, "interval": 1, "delay": 4 }, { "enemy": "chandelle", "count": 3, "interval": 3, "delay": 1 }] },
+      { "hp": 5.2, "groups": [{ "enemy": "encyclopedie", "count": 12, "interval": 1, "delay": 0 }, { "enemy": "chandelier", "count": 1, "interval": 1, "delay": 4 }, { "enemy": "dictionnaire", "count": 1, "interval": 1, "delay": 5 }, { "enemy": "chandelle", "count": 2, "interval": 4, "delay": 1 }] },
+      { "hp": 6.3, "groups": [{ "enemy": "encyclopedie", "count": 9, "interval": 1.1, "delay": 0 }, { "enemy": "parapluie", "count": 14, "interval": 0.8, "delay": 2 }, { "enemy": "chandelle", "count": 4, "interval": 3, "delay": 1 }] },
+      { "hp": 7.5, "groups": [{ "enemy": "encyclopedie", "count": 15, "interval": 0.9, "delay": 0 }, { "enemy": "ouragan", "count": 1, "interval": 1, "delay": 4 }, { "enemy": "chandelle", "count": 4, "interval": 3, "delay": 1 }] },
+      { "hp": 8.8, "groups": [{ "enemy": "parapluie", "count": 18, "interval": 0.6, "delay": 0 }, { "enemy": "chandelier", "count": 1, "interval": 1, "delay": 3 }, { "enemy": "dictionnaire", "count": 1, "interval": 1, "delay": 4 }, { "enemy": "chandelle", "count": 3, "interval": 3, "delay": 1 }] },
+      { "hp": 10.2, "groups": [{ "enemy": "encyclopedie", "count": 12, "interval": 1.1, "delay": 0 }, { "enemy": "oeil", "count": 1, "interval": 1, "delay": 5 }, { "enemy": "chandelle", "count": 6, "interval": 3, "delay": 1 }] }
+    ]
+  },
+  {
     "id": "marche-gele", "theme": "foire",
     "name": "Le marché gelé",
     "story": "Gloutombre a mangé la hotte, mais pas les paquets. Ils pleuvent sur les étals, et certains ont des jambes.",

@@ -138,6 +138,12 @@ Gloutombre a bu la mer pour avoir la plage à lui seul. Ses invités arrivent pa
 Heureusement, aucun Bibelot ne sait passer devant un château de sable sans sauter dessus. Les Rebâtisseurs ont donc sorti le seau et la pelle.
 En fin de journée, la Main de Gloutombre vient aplatir la plage elle-même.
 
+## Halloween : La nuit des Encyclopédies
+
+Quelqu'un a éteint la lumière du grenier. Gloutombre dit que ce n'est pas lui, la bouche pleine d'ampoules.
+Dans le noir, les livres ont faim, et les parapluies pendent la tête en bas. Seules les Chandelles y voient clair : les Rebâtisseurs les mettent sous globe, le temps de compter les dents des autres.
+À la dernière page, l'Œil de Gloutombre s'ouvre en grand. C'est la seule lampe qu'il n'a pas mangée.
+
 ## Noël : Le marché gelé
 
 Gloutombre a mangé la hotte. Pas les paquets : trop de ficelle. Il les recrache un par un, et ils pleuvent sur les étals de la Foire gelée.

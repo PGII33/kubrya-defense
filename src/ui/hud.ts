@@ -278,6 +278,8 @@ export class Hud {
   /** Met à jour prix, bonus et boutons sans recréer les éléments sous le doigt. */
   private refresh(slot: number | null, tower: Tower | undefined) {
     const { state, content } = this;
+    const about = slot === null ? undefined : guideOf(content)?.about?.(content, state, slot);
+    if (about !== undefined) this.text("#about", about, this.panel);
     if (state.duel && slot === null) {
       this.text("#next", `${Math.ceil(state.prepTicks / TICKS_PER_SECOND)} s`, this.panel);
       this.text("#income", `+${waveIncome(state.wave + 1) + state.duel.income} Gravats`, this.panel);
@@ -390,6 +392,8 @@ export class Hud {
     if (isDrowned(content, state, slot)) return "Sous le suc jusqu'à la fin de la vague";
     return state.wave < content.waves.length && floodOf(content.map, state.wave + 1).includes(slot) ? `Noyée pendant la vague ${state.wave + 1}` : "";
   }
+  /** Place de la ligne de l'événement : son texte change sans refaire le panneau. */
+  private about = () => (guideOf(this.content)?.about ? '<p class="warn turn" id="about"></p>' : "");
   private price(cost: number): string {
     return nextIsFree(this.state) ? "Gratuit" : String(cost);
   }
@@ -406,7 +410,7 @@ export class Hud {
     }
     const juice = this.juice(slot);
     const clock = this.clock(slot) || this.event(slot);
-    return `${juice ? `<p class="warn juice">${juice}</p>` : clock ? `<p class="warn turn">${clock}</p>` : ""}<div class="cards" style="--n:${team.length}">${team.map(({ id, evolved }) => {
+    return `${juice ? `<p class="warn juice">${juice}</p>` : clock ? `<p class="warn turn">${clock}</p>` : this.about()}<div class="cards" style="--n:${team.length}">${team.map(({ id, evolved }) => {
       const def = this.content.towers[id]!;
       return `<button class="card" data-do="place" data-slot="${slot}" data-tower="${id}" title="${def.summary} (${this.keyOf(id)})" aria-keyshortcuts="${this.keyOf(id)}">
         <img src="${this.faces[evolved ? `${id}-2` : id]}" alt="" /><b>${def.short}</b><span>${def.tag}</span><em class="price">${this.price(def.base[0]!.cost)}</em>
@@ -481,7 +485,7 @@ export class Hud {
     const sell = def.power || !mine ? "" : `<button class="btn sell" data-do="sell" data-id="${tower.id}" title="Revendre (Suppr)" aria-keyshortcuts="Delete"><b>Revendre</b><small>+${sellValue(this.content, tower)}</small></button>`;
     const head = `<div class="row"><img class="face" src="${this.faces[branched && tower.path === 1 ? `${def.id}-2` : def.id]}" alt="" />
         <div class="grow"><h2>${title}<span class="levels" role="img" aria-label="Niveau ${tower.level + 1} sur ${levelCount(def)}">${pips}</span></h2><p class="stats">${stats}</p></div>
-        ${sell}<button class="btn close" data-do="close" aria-label="Fermer" title="Fermer (Échap)" aria-keyshortcuts="Escape">✕</button></div>${this.auraHtml(tower)}`;
+        ${sell}<button class="btn close" data-do="close" aria-label="Fermer" title="Fermer (Échap)" aria-keyshortcuts="Escape">✕</button></div>${this.about()}${this.auraHtml(tower)}`;
     if (!mine) return `${head}<p class="whose" style="--seat:${SEAT_COLORS[tower.owner]}">La tour de ${escape(this.names[tower.owner] ?? "")}</p>`;
     if (choosing)
       return `${head}<div class="actions choose">${def.paths.map((path, i) => upgrade(i as PathIndex, `${path.name} : ${this.price(path.levels[0]!.cost)}`, path.summary)).join("")}</div>`;

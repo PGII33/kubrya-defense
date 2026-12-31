@@ -307,6 +307,7 @@ export class View {
     this.placeShelves(content.map);
     this.placeJuice(content.map);
     for (const scene of this.scenes) scene.load(content, (x, y, height) => this.world(x, y, height));
+    for (const scene of this.scenes) scene.paint?.(this.island.material);
     this.focusZoom = this.zoom = 0;
     this.coreHit = this.shake = 0;
   }
@@ -577,6 +578,7 @@ export class View {
 
   /** linked : dalles des tours qui aident la tour choisie, ou qu'elle aide. */
   select(slot: number | null, range: number, linked: number[] = []) {
+    for (const scene of this.scenes) scene.select?.(slot, range);
     this.links.forEach((mesh, i) => {
       mesh.visible = i < linked.length;
       if (mesh.visible) mesh.position.copy(this.world(...this.content.map.slots[linked[i]!]!, PAD_Y + 0.02));

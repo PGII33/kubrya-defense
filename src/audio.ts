@@ -122,6 +122,8 @@ export const SOUNDS = {
   "cadeau-chaussette": { gap: 100, play: (k: Kit) => { for (const at of [0, 0.05, 0.11]) k.noise({ from: 2800 + at * 9000, time: 0.05, gain: 0.2, at }); for (const at of [0.16, 0.28, 0.4]) k.tone({ type: "sine", from: 320, to: 760, time: 0.1, gain: 0.2, at }); } },
   filee: { gap: 100, play: (k: Kit) => tune(k, [7, 6, 5, 3], 0.1, 0.2, 0.1, "triangle") },
   rattrapee: { gap: 100, play: (k: Kit) => { tune(k, [15, 22], 0.07, 0.3, 0.14); k.noise({ filter: "highpass", from: 5000, time: 0.12, gain: 0.1, at: 0.05 }); } },
+  // Halloween : un globe de verre qu'on pose, ou qu'on enlève.
+  verre: { gap: 80, play: (k: Kit) => { for (const [at, from] of [[0, 2100], [0.07, 2800], [0.13, 3500]] as const) k.tone({ type: "sine", from, to: from * 0.98, time: 0.28, gain: 0.12, at }); k.noise({ filter: "highpass", from: 5000, time: 0.04, gain: 0.1 }); } },
   roulement: { gap: 110, play: (k: Kit) => { k.tone({ type: "sine", from: 180, to: 48, time: 0.3, gain: 0.3 }); k.noise({ from: 500, time: 0.08, gain: 0.18 }); } },
   maree: { gap: 300, play: (k: Kit) => { k.tone({ type: "sawtooth", from: 82, time: 0.9, gain: 0.2 }); k.noise({ from: 200, to: 1300, q: 0.6, time: 1.3, gain: 0.3, at: 0.2 }); } },
   trempee: { gap: 120, play: (k: Kit) => { k.noise({ from: 1300, to: 300, time: 0.22, gain: 0.25 }); k.tone({ type: "sine", from: 500, to: 160, time: 0.18, gain: 0.15 }); } },

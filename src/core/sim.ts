@@ -1,7 +1,8 @@
 import { clockHaste, ringTolls } from "./countdown";
 import { fly, ignite, settleChains } from "./fireworks";
 import {
-  actMechanic, aimMechanic, buyMechanic, copyMechanic, fallMechanic, greetMechanic, paceOf, parryMechanic, restMechanic, startMechanic, tickMechanic, turnMechanic,
+  actMechanic, aimMechanic, buyMechanic, copyMechanic, fallMechanic, greetMechanic, isHushed, paceOf, parryMechanic, restMechanic, sightMechanic, startMechanic,
+  tickMechanic, turnMechanic,
 } from "./mechanics";
 import { nearestDistance, pathLength, pointAt } from "./path";
 import { RELIC } from "./relics";
@@ -573,7 +574,7 @@ function swallow(content: Content, state: GameState, enemy: Enemy, by: "tour" | 
 function healEnemies(content: Content, state: GameState) {
   const healers = state.enemies
     .map((e) => ({ enemy: e, heal: content.enemies[e.type]!.heal, at: enemyPosition(content, e) }))
-    .filter(({ enemy, heal }) => heal > 0 && enemy.freezeTicks === 0);
+    .filter(({ enemy, heal }) => heal > 0 && enemy.freezeTicks === 0 && !isHushed(content, state, enemy));
   if (!healers.length) return;
   for (const enemy of state.enemies) {
     // Un boss ne se laisse pas soigner, et deux soigneurs ne se cumulent pas : sinon un groupe deviendrait invincible.
@@ -893,6 +894,7 @@ function runTowers(content: Content, state: GameState) {
   const positions = new Map(state.enemies.map((e) => [e.id, enemyPosition(content, e)]));
   if (state.frenzyTicks > 0) state.frenzyTicks--;
   else state.frenzy = 0;
+  const seen = sightMechanic(content, state);
   const wakers = state.towers.filter((t) => t.stun === 0 && !isDrowned(content, state, t.slot) && levelOf(content, t).wake);
   for (const tower of state.towers) {
     if (tower.stun > 0) {
@@ -941,9 +943,12 @@ function runTowers(content: Content, state: GameState) {
       state.events.push({ type: "invocation", tower: tower.id });
       continue;
     }
-    const inRange = state.enemies.filter((e) =>
+    const near = state.enemies.filter((e) =>
       e.hp > 0 && distance2(from, positions.get(e.id)!) <= sq(level.range * (1 + reach)) && !(def.groundOnly && isAloft(content, e)));
-    if (!inRange.length) continue;
+    const visible = near.filter(seen);
+    if (!visible.length) continue;
+    // Une onde ne vise personne : il lui faut quelqu'un en vue pour partir, puis elle touche tout son cercle.
+    const inRange = attack === "onde" || attack === "attroupement" ? near : visible;
     if (attack === "attroupement") {
       strike();
       for (const enemy of inRange) hurt(content, state, enemy, damage, def.nature);
@@ -1069,6 +1074,7 @@ function moveProjectiles(content: Content, state: GameState) {
     if (shot.bounces-- <= 0) return false;
     const next = state.enemies
       .filter((e) => e.hp > 0 && !shot.hit.includes(e.id))
+      .filter(sightMechanic(content, state))
       .map((e) => ({ id: e.id, d: distance2(shot, enemyPosition(content, e)) }))
       .filter((e) => e.d <= sq(BOUNCE_RANGE))
       .sort((a, b) => a.d - b.d)[0];
@@ -1101,7 +1107,7 @@ function moveSwarms(content: Content, state: GameState) {
     let prey = state.enemies.find((e) => e.id === swarm.prey && e.hp > 0);
     if (!prey) {
       if (swarm.hops-- <= 0) return false;
-      prey = state.enemies.filter((e) => e.hp > 0).map((e) => ({ e, d: distance2(swarm, enemyPosition(content, e)) }))
+      prey = state.enemies.filter((e) => e.hp > 0).filter(sightMechanic(content, state)).map((e) => ({ e, d: distance2(swarm, enemyPosition(content, e)) }))
         .filter(({ d }) => d <= sq(SWARM_REACH)).sort((a, b) => a.d - b.d || a.e.id - b.e.id)[0]?.e;
       if (!prey) return false;
       Object.assign(swarm, { prey: prey.id, ticks: swarm.time, damage: swarm.damage * (1 + swarm.grow) });

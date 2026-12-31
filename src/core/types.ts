@@ -410,6 +410,8 @@ export type GameEvent =
   | { type: "cadeau"; tower: number; slot: number; x: number; y: number; what: Surprise; gain: number }
   | { type: "filee"; x: number; y: number }
   | { type: "rattrapee"; x: number; y: number; gain: number }
+  /** Les Chandelles passent sous verre, ou en sortent. */
+  | { type: "verre"; on: boolean }
   /** Un ennemi est avalé ; by : par une tour ou par un boss. */
   | { type: "avale"; x: number; y: number; by: "tour" | "boss" }
   /** Une liane attache ces ennemis. */

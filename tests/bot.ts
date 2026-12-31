@@ -3,6 +3,7 @@ import { chooseRelic, chooseTheme, createEndless, offerOf, relicOffer } from "..
 import { ballot, createCoop, stepCoop, type Order } from "../src/core/coop";
 import { dailyContent, dailyOf } from "../src/core/daily";
 import { createDuel, loanOf, TRAVEL } from "../src/core/duel";
+import { darkOf, isCandle, timeToLift, type DarkState } from "../src/core/dark";
 import { hasGift } from "../src/core/gifts";
 import { pathLength, pointAt } from "../src/core/path";
 import { floodOf } from "../src/core/route";
@@ -31,6 +32,8 @@ export interface Plan {
   castle?: "jamais" | "entree" | "noyau";
   /** Noël : par défaut, il ouvre un paquet si la place ou la tour est bonne. « tous » : n'importe où, à n'importe quel prix. « non » : sans les regarder. « jamais » : il les évite. */
   gifts?: "tous" | "non" | "jamais";
+  /** Halloween : le verre au bon moment par défaut, sinon jamais, ou posé une fois pour toutes. */
+  glass?: "jamais" | "toujours";
 }
 
 /** Emplacements triés du plus utile au moins utile : longueur de chemin à portée, moins le temps passé sous le suc. */
@@ -105,6 +108,11 @@ export function decide(content: Content, state: GameState, plan: Plan, slots = r
     }
     const spot = state.phase === "preparation" ? castleSpot(content, state, plan.castle) : null;
     if (spot !== null && spot !== castleIn(state)!.at) commands.push({ type: "mecanique", at: spot });
+    // Sous verre tant qu'il reste quelqu'un d'autre à voir, sauf quand l'une d'elles approche du Noyau.
+    if (darkOf(content) && plan.glass !== "jamais" && state.enemies.some((e) => isCandle(content, e))) {
+      const want = plan.glass === "toujours" || !timeToLift(content, state);
+      if ((state.mechanic as DarkState).glass !== want) commands.push({ type: "mecanique" });
+    }
     const type = plan.order[Math.min(count, plan.order.length - 1)]!;
     const path = plan.path ?? 0;
     const hunts = shellsOf(content) && plan.hunt !== "non";
