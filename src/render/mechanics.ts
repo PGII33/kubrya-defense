@@ -4,6 +4,7 @@ import { Castle } from "./castle";
 import { Couples } from "./couples";
 import { Dial } from "./dial";
 import type { Effects } from "./effects";
+import { Gifts } from "./gifts";
 import { Shells } from "./shells";
 import { Skillet } from "./skillet";
 
@@ -26,5 +27,5 @@ export interface EventScene {
 /** Une ligne par événement. */
 export const scenesOf = (effects: Effects): { dial: Dial; all: EventScene[] } => {
   const dial = new Dial(effects);
-  return { dial, all: [dial, new Skillet(effects), new Couples(effects), new Shells(effects), new Castle(effects)] };
+  return { dial, all: [dial, new Skillet(effects), new Couples(effects), new Shells(effects), new Castle(effects), new Gifts(effects)] };
 };

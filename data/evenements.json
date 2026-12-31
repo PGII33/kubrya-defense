@@ -20,5 +20,8 @@
     "noms": { "bocal": "Bocal en vacances", "botte": "Botte palmée", "parapluie": "Parasol rageur" },
     "recompense": { "prismes": 150, "colle": 1 } },
   { "id": "halloween", "nom": "Halloween", "debut": "10-25", "duree": 7, "niveaux": [], "reskins": { "chandelle": "hal-chandelle", "parapluie": "hal-parapluie", "encyclopedie": "hal-encyclopedie" },"recompense": { "prismes": 150, "colle": 1 } },
-  { "id": "noel", "nom": "Noël", "debut": "12-25", "duree": 7, "niveaux": [], "reskins": { "ourson": "noel-ourson", "boule": "noel-boule", "bocal": "noel-bocal" },"recompense": { "prismes": 150, "colle": 1 } }
+  { "id": "noel", "nom": "Noël", "debut": "12-25", "duree": 7, "niveaux": ["marche-gele"],
+    "reskins": { "ourson": "noel-ourson", "boule": "noel-boule", "bocal": "noel-bocal" },
+    "noms": { "ourson": "Ourson mal emballé", "boule": "Boule vexée", "bocal": "Renne d'aquarium" },
+    "recompense": { "prismes": 150, "colle": 1 } }
 ]

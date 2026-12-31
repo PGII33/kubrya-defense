@@ -3,6 +3,7 @@ import { chooseRelic, chooseTheme, createEndless, offerOf, relicOffer } from "..
 import { ballot, createCoop, stepCoop, type Order } from "../src/core/coop";
 import { dailyContent, dailyOf } from "../src/core/daily";
 import { createDuel, loanOf, TRAVEL } from "../src/core/duel";
+import { hasGift } from "../src/core/gifts";
 import { pathLength, pointAt } from "../src/core/path";
 import { floodOf } from "../src/core/route";
 import { castleCells, castleIn } from "../src/core/castle";
@@ -28,6 +29,8 @@ export interface Plan {
   hunt?: "non";
   /** Où il pose le château de sable : là où le plus de tours frappent par défaut. */
   castle?: "jamais" | "entree" | "noyau";
+  /** Noël : par défaut, il ouvre un paquet si la place ou la tour est bonne. « tous » : n'importe où, à n'importe quel prix. « non » : sans les regarder. « jamais » : il les évite. */
+  gifts?: "tous" | "non" | "jamais";
 }
 
 /** Emplacements triés du plus utile au moins utile : longueur de chemin à portée, moins le temps passé sous le suc. */
@@ -82,6 +85,8 @@ function castleSpot(content: Content, state: GameState, where: Plan["castle"]): 
   return own.at !== null && worth(best) <= worth(own.at) * 1.15 ? null : best;
 }
 
+/** Un paquet vaut d'attendre un peu, ou une moins bonne place : prix accepté par rapport à l'achat ordinaire, et part des dalles, les meilleures d'abord. */
+const GREED = 1.6, WORTH = 2 / 3;
 /** Joueur automatique simple : pose dans l'ordre, puis améliore la tour la moins chère à améliorer. */
 export function decide(content: Content, state: GameState, plan: Plan, slots = rankSlots(content)): Command[] {
   const commands: Command[] = [];
@@ -111,6 +116,26 @@ export function decide(content: Content, state: GameState, plan: Plan, slots = r
       .sort((a, b) => a.cost - b.cost)[0];
     const price = content.towers[type]!.base[0]!.cost;
     const free = (type === "boulon" ? [...slots].reverse() : hunts ? huntSlots(content, type, slots) : slots).filter((s) => !state.towers.some((t) => t.slot === s));
+    if (state.mechanic?.id === "paquets" && plan.gifts !== "non") {
+      const wrapped = (slot: number) => hasGift(state, slot);
+      if (plan.gifts === "jamais") {
+        const shy = free.filter((s) => !wrapped(s));
+        free.splice(0, free.length, ...shy);
+        if (cheapest && wrapped(own.find((t) => t.id === cheapest.id)!.slot)) return commands;
+      } else {
+        // L'achat le moins cher qui ouvre un paquet, sauf s'il coûte bien plus que l'achat ordinaire.
+        const all = plan.gifts === "tous";
+        const greed = all ? Infinity : GREED;
+        const good = (slot: number) => all || slots.indexOf(slot) < slots.length * WORTH;
+        const spot = free.find((s) => wrapped(s) && good(s));
+        const upgrades = own.filter((t) => wrapped(t.slot) && good(t.slot)).map((t) => ({ id: t.id, cost: upgradeCost(content, t, t.level + 1 === BRANCH_LEVEL ? path : t.path)! })).sort((a, b) => a.cost - b.cost);
+        const usual = count < plan.towers ? price : cheapest?.cost ?? Infinity;
+        const up = upgrades[0];
+        const build = spot !== undefined && (!up || price <= up.cost) && price <= usual * greed;
+        if (build && canPlace(content, state, spot, type)) return [...commands, { type: "poser", slot: spot, tower: type }];
+        if (up && !build && up.cost <= usual * greed) return state.gravats >= up.cost ? [...commands, { type: "ameliorer", id: up.id, path }] : commands;
+      }
+    }
     if (count < plan.towers && free.length && (!cheapest || price <= cheapest.cost + 20)) {
       if (canPlace(content, state, free[0]!, type)) commands.push({ type: "poser", slot: free[0]!, tower: type });
     } else if (cheapest && state.gravats >= cheapest.cost) commands.push({ type: "ameliorer", id: cheapest.id, path: cheapest.guard ? 0 : path });

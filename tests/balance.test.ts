@@ -65,6 +65,18 @@ it("la plage : un château bien placé change la partie, collé à l'entrée il 
   // Une équipe complète s'en passe.
   expect(total({ ...PLANS.complete, castle: "jamais" })).toBeGreaterThan(15);
 }, 120_000);
+it("le marché gelé : ouvrir les paquets change la partie, jusqu'à la dernière vague, sans devoir tous les ouvrir", () => {
+  const ends = (plan: Parameters<typeof play>[1]) => [1, 2, 3, 4, 5].map((seed) => play("marche-gele", plan, seed).coreHp);
+  const total = (plan: Parameters<typeof play>[1]) => ends(plan).reduce((a, b) => a + b);
+  for (const plan of [PLANS.depart, PLANS.complete, evolved]) {
+    const [picky, blind, never] = [total(plan), total({ ...plan, gifts: "non" }), total({ ...plan, gifts: "jamais" })];
+    expect(Math.min(...ends(plan))).toBeGreaterThan(0);
+    expect(picky).toBeGreaterThan(blind * 1.3);
+    expect(blind).toBeGreaterThan(never);
+    // Se jeter sur chaque paquet, où qu'il soit, ne fait pas nettement mieux que choisir.
+    expect(total({ ...plan, gifts: "tous" })).toBeLessThan(picky * 1.15);
+  }
+}, 120_000);
 it.each(LEVELS)("niveau %s en Indigeste : gagnable avec une équipe évoluée", (id) => {
   expect(play(`${id}+`, evolved).phase).toBe("victoire");
 }, 60_000);

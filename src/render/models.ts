@@ -1,5 +1,6 @@
 import { apparences } from "./apparences";
 import { AIGUILLE, CLOCHE, PORTIQUE } from "./cadran";
+import { COUVERCLE_PAQUET, PAQUET } from "./cadeaux";
 import { NID, OEUFS } from "./oeufs";
 import { CREPE, POELE } from "./poele";
 import { CHATEAUX, SEAU } from "./sable";
@@ -839,6 +840,8 @@ export const MODELS: Record<string, VoxelModel> = {
   nid: bakeModel(NID, 0.1),
   ...Object.fromEntries(Object.entries(CHATEAUX).map(([id, boxes]) => [id, bakeModel(boxes, 0.083)])),
   seau: bakeModel(SEAU, 0.07),
+  paquet: bakeModel(PAQUET, 0.05),
+  "paquet-couvercle": bakeModel(COUVERCLE_PAQUET, 0.05),
   suc: bakeModel(SUC, 0.125),
   chef: bakeModel(CHEF, 0.048),
   "grand-chef": bakeModel(CHEF, 0.074),

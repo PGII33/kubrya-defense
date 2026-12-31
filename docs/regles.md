@@ -130,9 +130,9 @@ Un niveau peut porter `mechanic` : `{ "id": "…", … }`, transmis à la partie
 
 | Table | Fichier de la poêle | Ce qu'on y branche |
 |---|---|---|
-| `HOOKS`, dans `src/core/mechanics.ts` | `src/core/skillet.ts` | Les règles. `start` et `copy` : la mémoire de la mécanique (`GameState.mechanic`). `tick` : à chaque pas. `act` : le bouton. `pace` : la vitesse d'un ennemi ; 0 l'arrête. `stock` : prépare vagues et ennemis avant la partie. `parry` : un ennemi va perdre de la vie, vrai s'il est protégé. `turn` : des ennemis en deviennent d'autres, à la même place. `arrive` : un ennemi d'une vague entre. `fall` : des ennemis viennent de tomber, avec des Gravats en plus à rendre. `aim` : l'ordre des cibles d'une tour. `rest` : une vague vient de finir, plus personne sur la carte |
+| `HOOKS`, dans `src/core/mechanics.ts` | `src/core/skillet.ts` | Les règles. `start` et `copy` : la mémoire de la mécanique (`GameState.mechanic`). `tick` : à chaque pas. `act` : le bouton. `pace` : la vitesse d'un ennemi ; 0 l'arrête, négatif il recule. `stock` : prépare vagues et ennemis avant la partie. `parry` : un ennemi va perdre de la vie, vrai s'il est protégé. `turn` : des ennemis en deviennent d'autres, à la même place. `arrive` : un ennemi d'une vague entre. `fall` : des ennemis viennent de tomber, avec des Gravats en plus à rendre. `aim` : l'ordre des cibles d'une tour. `rest` : une vague vient de finir, plus personne sur la carte. `buy` : une tour vient d'être posée ou améliorée, avec des Gravats à rendre |
 | `scenesOf`, dans `src/render/mechanics.ts` | `src/render/skillet.ts` | Le décor animé. `load`, `update`, `handle` (un événement du jeu), `pose` (retouche d'un ennemi), `aim` (la case du chemin que vise le joueur). Les modèles vont dans `MODELS` |
-| `GUIDES`, dans `src/ui/mechanics.ts` | `src/ui/skillet.ts` | Les mots. `title` et `text` : la fiche du niveau. `button` : le bouton en bas de la carte. `says` : le message d'un événement du jeu. `mystery` : la fiche tait le boss et les vagues de chaque danger. `float` : un petit texte qui s'envole de la carte. `aim` : le bouton ouvre la visée d'une case du chemin |
+| `GUIDES`, dans `src/ui/mechanics.ts` | `src/ui/skillet.ts` | Les mots. `title` et `text` : la fiche du niveau. `button` : le bouton en bas de la carte. `says` : le message d'un événement du jeu. `mystery` : la fiche tait le boss et les vagues de chaque danger. `float` : un petit texte qui s'envole de la carte. `aim` : le bouton ouvre la visée d'une case du chemin. `slot` : une ligne dans le panneau d'une dalle ou de sa tour |
 
 - **Mémoire** : du JSON, avec un `id`, ajouté à l'union `MechanicState`. Ce qui concerne un ennemi s'y range par son numéro, sans ajouter de champ à `Enemy`. `copy` recopie aussi les listes : un pas ne modifie jamais l'état reçu. Sans mémoire ni bouton, comme le Cadran, il suffit de lire `content.mechanic`.
 - **Autre moment** (arrivée d'un ennemi, coup reçu, visée, pose d'une tour…) : une fonction de plus dans `Hooks`, et un seul appel dans `sim.ts`.
@@ -246,6 +246,35 @@ Dans la Mer sans fond, douze vagues de Bottes, de Bocaux, de Parapluies et de Ch
 | Capturée dans l'Histoire | 10, Noyau 16 | 10, Noyau 15 à 16 | 10, Noyau 14 à 16 | 10, Noyau 16 |
 | Complète, non évoluée | 10, Noyau 16 à 20 | 10, Noyau 10 à 16 | 10, Noyau 9 à 14 | 10, Noyau 16 |
 | Complète, évoluée | 10, Noyau 16 à 20 | 10, Noyau 10 à 16 | 10, Noyau 9 à 14 | 10, Noyau 16 |
+
+### Noël : Le marché gelé
+Dans la Foire gelée, douze vagues d'Oursons, de Boules à neige et de Bocaux, deux de Chaussettes, puis le Nez de Gloutombre (`mechanic` « paquets », `src/core/gifts.ts`).
+- **La livraison** : deux paquets tombent avant chaque vague, la première comprise, sur des dalles au hasard. Jamais sur le socle, ni sous une tour au maximum. Ceux qu'on n'ouvre pas repartent quand les suivants arrivent, donc après la vague.
+- **Ouvrir** : poser une tour sur la dalle, ou améliorer celle qui s'y trouve. C'est la réponse à une carte pleine : plus il y a de tours, plus il tombe de paquets à leur pied, et la question devient « ma meilleure tour, ou celle qui a un paquet ? ». Revendre la tour laisse le paquet sur la dalle.
+- **Dedans**, tiré avec la graine de la partie au moment où il tombe :
+
+| Contenu | Chances | Effet |
+|---|---|---|
+| Amélioration | 3 sur 10 | La tour gagne un niveau de plus |
+| Gravats | 3 sur 10 | La moitié du prix de l'achat est rendue |
+| Chaussette | 4 sur 10 | Elle file vers l'entrée avec tout le prix. Vaincue à temps, elle le rend. Échappée, elle garde tout |
+
+- **La chaussette** a quatre fois la vie d'une Chaussette perdue, à la solidité de la vague, et sa vitesse. Elle sort sur le chemin au pied de la dalle, ne touche jamais le Noyau, et rien ne la fige ni ne la repousse ; la ralentir aide. Mieux vaut l'ouvrir entre deux vagues : pendant une vague, les tours visent d'abord les autres.
+- **Amélioration, cas à part** : une tour qui vient d'atteindre son maximum reçoit les Gravats à la place. Devant un choix de branche, un personnage évolué reçoit le prix de la première branche, et le joueur choisit ; sinon la tour prend sa seule branche.
+- **Pas d'abus** : un achat qui ouvre un paquet ne se revend pas (0 Gravat pour lui, le reste de la tour se revend comme d'habitude). Poser, ouvrir et revendre ne rapporte donc jamais rien.
+- **Neuf bonnes dalles, neuf moins bonnes**, dont cinq qui ne voient presque pas le chemin.
+- **Lisible sans les couleurs** : une boîte à nœud sur la dalle, ou plus petite au pied de la tour ; la voleuse court à l'envers, son paquet sur la tête. Le panneau de la dalle le dit aussi.
+- **Butin** : Ourson, Boule à neige, Bocal ou 2 Colle.
+- Équilibre des robots, sur dix graines (victoires, puis Noyau restant, puis paquets ouverts par partie, sur 24). « Choisit » : il ouvre ceux des deux tiers de dalles les meilleures, sans trop payer. « Sans regarder » : il bâtit comme ailleurs et en ouvre par hasard :
+
+| Équipe | Choisit | Tous, n'importe où | Sans regarder | Les évite |
+|---|---|---|---|---|
+| Départ | 10, Noyau 8 à 12, 15 | 10, Noyau 8 à 12, 24 | 8, Noyau 3 à 8, 4 | 0 |
+| Capturée dans l'Histoire | 10, Noyau 12 à 16, 15 | 10, Noyau 12 à 16, 24 | 10, Noyau 1 à 14, 4 | 5, Noyau 1 à 6 |
+| Complète, non évoluée | 10, Noyau 16 à 20, 15 | 10, Noyau 12 à 20, 22 | 10, Noyau 8 à 16, 4 | 6, Noyau 2 à 10 |
+| Complète, évoluée | 10, Noyau 20, 13 | 10, Noyau 20, 22 | 10, Noyau 4 à 16, 3 | 7, Noyau 1 à 10 |
+
+Le robot rattrape quatre chaussettes sur cinq, et ouvre autant de paquets dans les dernières vagues que dans les premières.
 
 ### Tenues
 Une tenue change l'apparence d'un personnage, rien d'autre. Décrites dans `data/tenues.json` (personnage, nom, modèle ; le modèle suivi de « -2 » pour la forme évoluée), possédées pour toujours (`Profile.outfits`), portées ou retirées dans sa fiche (`Profile.worn`).

@@ -1,3 +1,4 @@
+import type { Surprise } from "./gifts";
 import type { MechanicState } from "./mechanics";
 import type { Route, Way } from "./route";
 import type { Faction, Nature, Rarity, Role } from "./rules";
@@ -404,6 +405,11 @@ export type GameEvent =
   | { type: "eclosion"; x: number; y: number; id: number; who: string; late: boolean }
   /** Le château de sable : posé, prévu pour la vague suivante, agrandi ou tombé. size : sa taille, avant de tomber pour ce dernier. */
   | { type: "sable-pose" | "sable-prevu" | "sable-grandit" | "sable-tombe"; x: number; y: number; size: number }
+  /** Des paquets tombent sur ces dalles, puis une tour en ouvre un. gain : Gravats reçus tout de suite. Une voleuse s'échappe par l'entrée, ou rend son butin. */
+  | { type: "livraison"; slots: number[] }
+  | { type: "cadeau"; tower: number; slot: number; x: number; y: number; what: Surprise; gain: number }
+  | { type: "filee"; x: number; y: number }
+  | { type: "rattrapee"; x: number; y: number; gain: number }
   /** Un ennemi est avalé ; by : par une tour ou par un boss. */
   | { type: "avale"; x: number; y: number; by: "tour" | "boss" }
   /** Une liane attache ces ennemis. */

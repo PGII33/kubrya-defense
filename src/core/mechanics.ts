@@ -1,11 +1,12 @@
 import { build, copyCastle, holdBack, newCastle, tideOut, trample, type CastleState } from "./castle";
 import { aim, copyRomance, meet, newRomance, order, part, pine, stride, type RomanceState } from "./couples";
+import { backwards, bolt, copyGifts, giveBack, hireThief, newGifts, unwrap, wander, type GiftState } from "./gifts";
 import { copyShells, hatch, layEggs, newShells, shelter, type Harm, type ShellState } from "./shells";
 import { copySkillet, flip, heat, newSkillet, simmer, type SkilletState } from "./skillet";
-import type { Content, Enemy, GameState } from "./types";
+import type { Content, Enemy, GameState, Tower } from "./types";
 
 /** Ce que les mécaniques d'événement gardent en mémoire pendant la partie : du JSON, reconnu à son « id ». Une mécanique de plus s'ajoute à l'union. */
-export type MechanicState = SkilletState | RomanceState | ShellState | CastleState;
+export type MechanicState = SkilletState | RomanceState | ShellState | CastleState | GiftState;
 /**
  * Points d'accroche des mécaniques d'événement dans sim.ts. Chacune vit dans son fichier et ne prend que ce qu'il lui faut.
  * Un nouveau point d'accroche s'ajoute ici, avec un seul appel dans sim.ts.
@@ -26,7 +27,9 @@ interface Hooks<S extends MechanicState = MechanicState> {
   fall?(content: Content, state: GameState, fallen: Enemy[]): number[];
   /** Range autrement les ennemis à portée d'une tour, du premier visé au dernier. */
   aim?(content: Content, state: GameState, targets: Enemy[]): void;
-  /** Multiplie la vitesse d'un ennemi. */
+  /** Une tour vient d'être posée ou améliorée, pour « cost » Gravats. Renvoie les Gravats gagnés. */
+  buy?(content: Content, state: GameState, tower: Tower, cost: number): number;
+  /** Multiplie la vitesse d'un ennemi. Négatif : il marche vers l'entrée. */
   pace?(content: Content, state: GameState, enemy: Enemy): number;
   /** Un ennemi va perdre de la vie. Vrai : il est protégé et n'en perd pas. */
   parry?(content: Content, state: GameState, enemy: Enemy, harm: Harm): boolean;
@@ -40,6 +43,7 @@ const HOOKS: { [S in MechanicState as S["id"]]: Hooks<S> } = {
   ames: { start: newRomance, copy: copyRomance, arrive: meet, tick: pine, act: order, aim, fall: part, pace: stride },
   coquilles: { stock: layEggs, start: newShells, copy: copyShells, parry: shelter, turn: hatch },
   chateau: { start: newCastle, copy: copyCastle, tick: trample, act: build, pace: holdBack, rest: tideOut },
+  paquets: { stock: hireThief, start: newGifts, copy: copyGifts, buy: unwrap, arrive: bolt, pace: backwards, tick: wander, fall: giveBack },
 };
 /** Une mémoire et ses règles portent le même « id ». */
 const hooksOf = (own: MechanicState) => HOOKS[own.id] as unknown as Hooks;
@@ -54,6 +58,7 @@ export const restMechanic = (content: Content, state: GameState) => { if (state.
 export const greetMechanic = (content: Content, state: GameState, enemy: Enemy) => { if (state.mechanic) hooksOf(state.mechanic).arrive?.(content, state, enemy); };
 export const fallMechanic = (content: Content, state: GameState, fallen: Enemy[]): number[] => (state.mechanic && hooksOf(state.mechanic).fall?.(content, state, fallen)) ?? [];
 export const aimMechanic = (content: Content, state: GameState, targets: Enemy[]) => { if (state.mechanic) hooksOf(state.mechanic).aim?.(content, state, targets); };
+export const buyMechanic = (content: Content, state: GameState, tower: Tower, cost: number): number => (state.mechanic && hooksOf(state.mechanic).buy?.(content, state, tower, cost)) ?? 0;
 export const paceOf = (content: Content, state: GameState, enemy: Enemy): number => (state.mechanic && hooksOf(state.mechanic).pace?.(content, state, enemy)) ?? 1;
 export const parryMechanic = (content: Content, state: GameState, enemy: Enemy, harm: Harm): boolean => (state.mechanic && hooksOf(state.mechanic).parry?.(content, state, enemy, harm)) ?? false;
 export const turnMechanic = (content: Content, state: GameState) => (state.mechanic && hooksOf(state.mechanic).turn?.(content, state)) ?? [];

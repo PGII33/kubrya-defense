@@ -138,6 +138,12 @@ Gloutombre a bu la mer pour avoir la plage à lui seul. Ses invités arrivent pa
 Heureusement, aucun Bibelot ne sait passer devant un château de sable sans sauter dessus. Les Rebâtisseurs ont donc sorti le seau et la pelle.
 En fin de journée, la Main de Gloutombre vient aplatir la plage elle-même.
 
+## Noël : Le marché gelé
+
+Gloutombre a mangé la hotte. Pas les paquets : trop de ficelle. Il les recrache un par un, et ils pleuvent sur les étals de la Foire gelée.
+Les Rebâtisseurs bâtissent là où ça tombe. Dedans, un coup de pouce, quelques Gravats, ou une chaussette qui n'avait pas prévu d'être offerte et qui repart avec la monnaie.
+Les Oursons se sont mal emballés, les Boules sont vexées, les Bocaux se prennent pour des rennes. Le Nez de Gloutombre passe en dernier : il a senti le pain d'épice.
+
 ## Apparences des événements
 
 Chaque apparence remplace le modèle d'un ennemi pendant son événement. Les statistiques et l'identifiant de l'ennemi ne changent pas.

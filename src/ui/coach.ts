@@ -4,6 +4,7 @@ import { EVENT_LESSONS, LESSONS, type Lesson, type Profile } from "../core/profi
 import type { Content, GameState } from "../core/types";
 import { CASTLE_STEPS } from "./castle";
 import { COUPLES_STEPS } from "./couples";
+import { GIFTS_STEPS } from "./gifts";
 import { SHELLS_STEPS } from "./shells";
 import { SKILLET_STEPS } from "./skillet";
 
@@ -133,6 +134,7 @@ export const STEPS: Record<Lesson, Step[]> = {
   "bal-des-bibelots": COUPLES_STEPS,
   "chasse-aux-oeufs": SHELLS_STEPS,
   "plage-de-gloutombre": CASTLE_STEPS,
+  "marche-gele": GIFTS_STEPS,
 };
 
 interface CoachActions {

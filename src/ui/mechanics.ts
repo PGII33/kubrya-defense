@@ -1,6 +1,7 @@
 import type { Content, GameEvent, GameState, LevelDef } from "../core/types";
 import { CASTLE } from "./castle";
 import { COUPLES } from "./couples";
+import { GIFTS } from "./gifts";
 import { SHELLS } from "./shells";
 import { SKILLET } from "./skillet";
 
@@ -24,11 +25,13 @@ export interface Guide {
     /** Panneau pendant la visée. ok : le bouton qui confirme, ou null si rien n'est visé. */
     panel(content: Content, state: GameState, at: number | null): { title: string; text: string; ok: string | null };
   };
+  /** Ce que la mécanique réserve à une dalle, dans son panneau et celui de sa tour. Vide : rien. */
+  slot?(content: Content, state: GameState, slot: number): string;
   /** Message affiché quand il se passe quelque chose. */
   says?(event: GameEvent): string | null;
   /** Petit texte qui s'envole d'un point de la carte. */
   float?(event: GameEvent): { x: number; y: number; text: string } | null;
 }
 /** Une ligne par mécanique, reconnue à l'« id » de « mechanic ». */
-const GUIDES: Record<string, Guide> = { poele: SKILLET, ames: COUPLES, coquilles: SHELLS, chateau: CASTLE };
+const GUIDES: Record<string, Guide> = { poele: SKILLET, ames: COUPLES, coquilles: SHELLS, chateau: CASTLE, paquets: GIFTS };
 export const guideOf = ({ mechanic }: Pick<Content | LevelDef, "mechanic">): Guide | null => GUIDES[mechanic?.id ?? ""] ?? null;
