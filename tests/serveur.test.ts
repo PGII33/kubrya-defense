@@ -131,6 +131,18 @@ describe.skipIf(!SERVER)("serveur", () => {
     expect(paid.reward).toMatchObject({ won: true, firstClear: true, prismes: 270 });
   }, 200_000);
 
+  it("Été : le serveur rejoue chaque pose du château, et paie", async () => {
+    const { key } = await join({});
+    const { attempt, state } = record("plage-de-gloutombre", PLANS.depart, Math.floor(Math.random() * 2 ** 32), { day: Math.floor(Date.now() / 86_400_000) });
+    expect([state.phase, attempt.moves.some((m) => m.command.type === "mecanique" && m.command.at !== undefined)]).toEqual(["victoire", true]);
+    const game: Attempt = { ...attempt, version };
+    // Une case illisible fait refuser toute la partie.
+    expect(await ask("partie", key, { attempt: { ...game, moves: [{ at: 0, command: { type: "mecanique", at: "3" } }, ...game.moves] } })).toEqual({ error: "partie" });
+    await sleep((state.tick / TICKS_PER_SECOND / MAX_SPEED) * 1000);
+    const { paid } = await ask<Played>("partie", key, { attempt: game });
+    expect(paid.reward).toMatchObject({ won: true, firstClear: true, prismes: 270 });
+  }, 200_000);
+
   it("mode infini : vérifié en route, classé, et payé même si le jeu change de version", async () => {
     const { key, name } = await join({ cleared: { "1-4": 20 } });
     const { attempt, state } = record("infini", { ...PLANS.depart }, Math.floor(Math.random() * 2 ** 32), { until: 8000 });

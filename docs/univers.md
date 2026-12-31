@@ -120,6 +120,12 @@ Gloutombre a commandé mille crêpes d'un coup. Dans les Cuisines du volcan, la 
 Le chemin passe au milieu de la plus grande poêle du monde. Les Rebâtisseurs tiennent le manche : tout client qui grésille finit par sauter.
 Au dernier service, la Langue de Gloutombre vient goûter en personne.
 
+## L'Été : La plage de Gloutombre
+
+Gloutombre a bu la mer pour avoir la plage à lui seul. Ses invités arrivent par vagues, serviette sous le bras, et le Noyau est la dernière place au soleil.
+Heureusement, aucun Bibelot ne sait passer devant un château de sable sans sauter dessus. Les Rebâtisseurs ont donc sorti le seau et la pelle.
+En fin de journée, la Main de Gloutombre vient aplatir la plage elle-même.
+
 ## Apparences des événements
 
 Chaque apparence remplace le modèle d'un ennemi pendant son événement. Les statistiques et l'identifiant de l'ennemi ne changent pas.

@@ -619,6 +619,7 @@ button.keeper:hover { filter: brightness(1.1); }
   #power:not([hidden]) + #gesture { padding: 4px 8px 4px 6px; gap: 6px; }
   #power:not([hidden]) + #gesture b { display: block; font-size: 16px; white-space: nowrap; }
   #power:not([hidden]) + #gesture small { display: none; }
+  #power:not([hidden]) + #gesture .keep-text b { font-size: 14px; white-space: normal; }
   #stage:has(#gesture:not([hidden])) #power { padding: 4px 8px 4px 4px; gap: 5px; }
   #stage:has(#gesture:not([hidden])) #power img { width: 38px; height: 38px; }
   #stage:has(#gesture:not([hidden])) #power b { display: block; overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }

@@ -74,8 +74,8 @@ export const CASTLE: Guide = {
 };
 
 const placed = (state: GameState) => castleIn(state)?.at !== null;
-/** Deux bulles : le poser, puis ce qu'il devient. La première s'efface pendant qu'on vise. */
+/** Deux bulles : le poser, puis ce qu'il devient. Elles s'effacent pendant qu'on vise. */
 export const CASTLE_STEPS: Step[] = [
   { text: () => "Un château arrête les monstres au sol : ils le piétinent au lieu d'avancer. Touche ce bouton, puis une case du chemin.", target: () => "#gesture", when: ({ aiming }) => !aiming, done: ({ game }) => placed(game!.state) },
-  { text: () => "Entoure-le de tours. Piétiné mais debout à la fin de la vague, il grandit. S'il tombe, il repart tout petit. Déplace-le quand tu veux entre deux vagues.", target: () => "#gesture" },
+  { text: () => "Entoure-le de tours. Piétiné mais debout à la fin de la vague, il grandit. S'il tombe, il repart tout petit. Déplace-le quand tu veux entre deux vagues.", target: () => "#gesture", when: ({ aiming }) => !aiming },
 ];
