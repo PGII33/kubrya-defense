@@ -93,6 +93,7 @@ const COLORS: Record<string, string[]> = {
   "an-parapluie": ["#1d2352", "#ffd24d", "#ff7ac0"],
   "an-reveil": ["#29213c", "#efbf46", "#e24d6b"],
   luette: ["#e0708a", "#ffd24d", "#563873", "#fff3d2"],
+  oeuf: ["#6b3f26", "#8a5534", "#ffd24d"],
   // Apparences d'événements.
   "noel-ourson": ["#c8402f", "#ffd24d", "#b98052"],
   "noel-boule": ["#c4283c", "#ffd24d", "#2f6b3f"],

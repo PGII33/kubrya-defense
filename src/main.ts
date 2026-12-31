@@ -174,7 +174,8 @@ const menu = new Menu(CATALOG, faces, {
 /** Événements ouverts. Leurs apparences sont dessinées à la première demande, toujours depuis les menus. */
 function seasons() {
   const open = seasonsNow();
-  const missing = open.flatMap((s) => Object.values(s.event.reskins)).filter((id) => !(id in faces));
+  const hidden = open.flatMap((s) => s.event.niveaux).flatMap((id) => guideOf(CATALOG.eventLevels.find((l) => l.id === id)!)?.mystery?.face ?? []);
+  const missing = [...hidden, ...open.flatMap((s) => Object.values(s.event.reskins))].filter((id) => !(id in faces));
   if (missing.length) Object.assign(faces, view.portraits([...new Set(missing)]));
   return open;
 }

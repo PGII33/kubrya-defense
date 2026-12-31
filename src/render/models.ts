@@ -1,5 +1,6 @@
 import { apparences } from "./apparences";
 import { AIGUILLE, CLOCHE, PORTIQUE } from "./cadran";
+import { NID, OEUFS } from "./oeufs";
 import { CREPE, POELE } from "./poele";
 import { ball, bakeModel, type VoxelBox, type VoxelModel } from "./voxel";
 
@@ -833,6 +834,8 @@ export const MODELS: Record<string, VoxelModel> = {
   aiguille: bakeModel(AIGUILLE, 0.1),
   poele: bakeModel(POELE, 0.125),
   crepe: bakeModel(CREPE, 0.125),
+  ...Object.fromEntries(OEUFS.map((boxes, i) => [i ? `oeuf-${i}` : "oeuf", bakeModel(boxes, 0.052)])),
+  nid: bakeModel(NID, 0.1),
   suc: bakeModel(SUC, 0.125),
   chef: bakeModel(CHEF, 0.048),
   "grand-chef": bakeModel(CHEF, 0.074),
