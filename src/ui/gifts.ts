@@ -5,13 +5,13 @@ import type { Guide } from "./mechanics";
 
 export const GIFTS: Guide = {
   title: "Les paquets",
-  text: "Avant chaque vague, deux paquets tombent sur des dalles. Pose une tour dessus, ou améliore celle qui s'y trouve, pour l'ouvrir : une amélioration offerte, des Gravats, ou une chaussette qui s'enfuit avec tes sous. Rattrape-la, elle rend tout ! Un achat fait sur un paquet ne se revend pas.",
+  text: "Deux paquets tombent avant chaque vague. Pose une tour dessus, ou améliore celle qui s'y trouve : tu gagnes un niveau, des Gravats… ou une chaussette qui file avec tes sous. Rattrape-la, elle rend tout ! Un achat fait sur un paquet ne se revend pas.",
   slot: (_, state, slot) => (!hasGift(state, slot) ? "" : state.towers.some((t) => t.slot === slot) ? "Un paquet ! Améliore pour l'ouvrir" : "Un paquet ! Pose une tour pour l'ouvrir"),
   says(event: GameEvent) {
     if (event.type === "filee") return "La chaussette s'est échappée. Elle te remercie.";
     if (event.type === "rattrapee") return `Rattrapée ! Elle rend ${event.gain} Gravats.`;
     if (event.type !== "cadeau") return null;
-    if (event.what === "chaussette") return "Une chaussette ! Elle file avec tes sous !";
+    if (event.what === "chaussette") return "Une chaussette ! Arrête-la !";
     if (event.what === "gravats") return `Des Gravats ! +${event.gain}`;
     return event.gain ? `Une amélioration ! À toi de choisir la branche : +${event.gain} Gravats` : "Une amélioration offerte !";
   },

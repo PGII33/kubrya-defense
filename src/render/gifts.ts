@@ -1,4 +1,4 @@
-import { Group, Vector3, type Camera } from "three";
+import { Group, InstancedMesh, Vector3, type Camera, type MeshLambertMaterial } from "three";
 import { giftsOf, hasGift, type GiftState } from "../core/gifts";
 import type { Content, GameEvent, GameState } from "../core/types";
 import { motion } from "../settings";
@@ -49,11 +49,16 @@ export class Gifts implements EventScene {
     return { group, lid };
   }
 
+  private drop(group: Group) {
+    this.group.remove(group);
+    group.traverse((part) => { if (part instanceof InstancedMesh) (part.material as MeshLambertMaterial).dispose(); });
+  }
+
   load(content: Content, place: Place) {
     this.content = giftsOf(content) && content;
     this.group.visible = !!this.content;
     this.place = place;
-    this.group.clear();
+    for (const group of [...this.boxes.map((b) => b.group), ...this.packs]) this.drop(group);
     this.boxes = [];
     this.packs = [];
     this.spots = [];
@@ -76,7 +81,7 @@ export class Gifts implements EventScene {
       }
       if (box.open >= 0) box.open += dt;
       if (box.open < (calm ? 0.2 : OPEN)) return true;
-      this.group.remove(box.group);
+      this.drop(box.group);
       return false;
     });
     for (const box of this.boxes) this.settle(box, state, dt, camera, calm);
