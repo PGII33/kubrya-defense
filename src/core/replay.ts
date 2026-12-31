@@ -5,6 +5,7 @@ import { findLevel } from "./levels";
 import { TEAM_SIZE } from "./profile";
 import { parseVows, withVows } from "./vows";
 import { applyCommands, createGame, isOver, step, TICKS_PER_SECOND } from "./sim";
+import { stockMechanic } from "./mechanics";
 import { withSpecials } from "./specials";
 import type { Catalog, Command, Content, GameState, TeamMember } from "./types";
 
@@ -31,7 +32,7 @@ const MAX_TICKS = 6 * 60 * 60 * TICKS_PER_SECOND;
 export function levelContent(catalog: Catalog, id: string, team: TeamMember[], vows: string[] = []): Content {
   const level = findLevel(catalog, id)!;
   const { waves, map, mechanic } = level;
-  return withSpecials(catalog, withFactions(withVows({ towers: catalog.towers, enemies: catalog.enemies, waves, map, ...(mechanic && { mechanic }) }, level, vows), team));
+  return stockMechanic(withSpecials(catalog, withFactions(withVows({ towers: catalog.towers, enemies: catalog.enemies, waves, map, ...(mechanic && { mechanic }) }, level, vows), team)));
 }
 
 export const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;

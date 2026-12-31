@@ -8,7 +8,10 @@
     "noms": { "grillepain": "Crêpière contrariée", "cocotte": "Cocotte qui saute", "theiere": "Théière au sirop" },
     "recompense": { "prismes": 150, "colle": 1 } },
   { "id": "saint-valentin", "nom": "Saint-Valentin", "debut": "02-14", "duree": 7, "niveaux": [], "reskins": { "chandelle": "val-chandelle", "ourson": "val-ourson", "bocal": "val-bocal" },"recompense": { "prismes": 150, "colle": 1 } },
-  { "id": "paques", "nom": "Pâques", "debut": "paques", "duree": 7, "niveaux": [], "reskins": { "theiere": "paq-theiere", "chaussette": "paq-chaussette", "botte": "paq-botte" },"recompense": { "prismes": 150, "colle": 1 } },
+  { "id": "paques", "nom": "Pâques", "debut": "paques", "duree": 7, "niveaux": ["chasse-aux-oeufs"],
+    "reskins": { "theiere": "paq-theiere", "chaussette": "paq-chaussette", "botte": "paq-botte" },
+    "noms": { "theiere": "Théière poussin", "chaussette": "Chaussette de garenne", "botte": "Nid botté" },
+    "recompense": { "prismes": 150, "colle": 1 } },
   { "id": "ete", "nom": "Été", "debut": "06-21", "duree": 7, "niveaux": [], "reskins": { "bocal": "ete-bocal", "botte": "ete-botte", "parapluie": "ete-parapluie" },"recompense": { "prismes": 150, "colle": 1 } },
   { "id": "halloween", "nom": "Halloween", "debut": "10-25", "duree": 7, "niveaux": [], "reskins": { "chandelle": "hal-chandelle", "parapluie": "hal-parapluie", "encyclopedie": "hal-encyclopedie" },"recompense": { "prismes": 150, "colle": 1 } },
   { "id": "noel", "nom": "Noël", "debut": "12-25", "duree": 7, "niveaux": [], "reskins": { "ourson": "noel-ourson", "boule": "noel-boule", "bocal": "noel-bocal" },"recompense": { "prismes": 150, "colle": 1 } }

@@ -1,6 +1,6 @@
 import { clockHaste, ringTolls } from "./countdown";
 import { fly, ignite, settleChains } from "./fireworks";
-import { actMechanic, copyMechanic, paceOf, startMechanic, tickMechanic } from "./mechanics";
+import { actMechanic, copyMechanic, paceOf, parryMechanic, startMechanic, tickMechanic, turnMechanic } from "./mechanics";
 import { nearestDistance, pathLength, pointAt } from "./path";
 import { RELIC } from "./relics";
 import { nextRandom } from "./rng";
@@ -232,6 +232,7 @@ export function step(content: Content, previous: GameState, commands: Command[] 
   changePhases(content, state);
   ringTolls(content, state);
   tickMechanic(content, state);
+  for (const next of turnMechanic(content, state)) become(content, state, next);
   collectDefeated(content, state);
   if (state.phase === "vague" && !state.enemies.length && !state.spawnQueue.length && !state.rockets.length) {
     state.projectiles = [];
@@ -409,6 +410,19 @@ function addEnemy(content: Content, state: GameState, type: string, hpScale: num
   });
 }
 
+/** Un ennemi devient un autre, intact. Il garde son numéro, sa place et ce qu'on lui avait posé, dans la mesure de ses résistances. */
+function become(content: Content, state: GameState, { enemy, type, hp }: { enemy: Enemy; type: string; hp: number }) {
+  const def = content.enemies[type]!;
+  const { slow, slowTicks, burn, burnTicks, mark, markTicks, freezeTicks, immuneTicks, bond, bondTicks, bondShare, pinTicks, rust, rustTicks, rerouted, count, countTime, stash, countShare, countMax, countRange, countEcho } = enemy;
+  addEnemy(content, state, type, hp, enemy.dist, enemy.route);
+  Object.assign(enemy, state.enemies.pop(), {
+    id: enemy.id, lane: def.boss ? 0 : enemy.lane, mark, markTicks, immuneTicks, bond, bondTicks, bondShare, pinTicks, rust, rustTicks, rerouted, count, countTime, stash, countShare, countMax, countRange, countEcho,
+    freezeTicks: Math.round(freezeTicks * (1 - def.slowResist)), ...(def.slowResist < 1 && { slow, slowTicks }), ...(!def.fireproof && { burn, burnTicks }),
+  });
+  const { x, y } = enemyPosition(content, enemy);
+  if (def.boss) state.events.push({ type: "boss", enemy: type, x, y });
+}
+
 function spawn(content: Content, state: GameState) {
   while (state.spawnQueue[0] && state.spawnQueue[0].at <= state.tick) {
     const next = state.spawnQueue.shift()!;
@@ -471,7 +485,7 @@ function moveEnemies(content: Content, state: GameState) {
     else enemy.rust = 0;
     if (enemy.burnTicks > 0) {
       enemy.burnTicks--;
-      wound(enemy, enemy.burn * DT * (1 + enemy.mark) * (enemy.shieldTicks > 0 ? SHIELD : 1));
+      if (!parryMechanic(content, state, enemy, "continu")) wound(enemy, enemy.burn * DT * (1 + enemy.mark) * (enemy.shieldTicks > 0 ? SHIELD : 1));
     } else enemy.burn = 0;
     if (leaps(content, state, enemy, end)) continue;
     if (enemy.freezeTicks > 0) {
@@ -544,6 +558,7 @@ function mendBoss(content: Content, enemy: Enemy, share: number) {
 const isOrdinary = (content: Content, enemy: Enemy): boolean => content.enemies[enemy.type]!.coreDamage === 1;
 /** Avale un ennemi : ses Gravats restent dus, mais rien n'en ressort, pas même un décompte. */
 function swallow(content: Content, state: GameState, enemy: Enemy, by: "tour" | "boss") {
+  if (parryMechanic(content, state, enemy, "avale")) return;
   Object.assign(enemy, { hp: 0, eaten: true, count: 0 });
   const { x, y } = enemyPosition(content, enemy);
   state.events.push({ type: "avale", x, y, by });
@@ -711,6 +726,7 @@ function wound(enemy: Enemy, dealt: number) {
 }
 
 function hurt(content: Content, state: GameState, enemy: Enemy, damage: number, nature: Nature) {
+  if (parryMechanic(content, state, enemy, "coup")) return;
   const def = content.enemies[enemy.type]!;
   const raw = damage * natureMultiplier(nature, def.nature) * (1 + enemy.mark) * (enemy.freezeTicks > 0 && hasRelic(state, "glacon") ? 1 + RELIC.glacon : 1);
   const dealt = Math.max(raw * ARMOR_FLOOR, raw - def.armor * (1 - enemy.rust) * enemy.maxHp) * (enemy.shieldTicks > 0 ? SHIELD : 1) * (1 - guardOn(content, state, enemy));
@@ -718,7 +734,7 @@ function hurt(content: Content, state: GameState, enemy: Enemy, damage: number, 
   // La liane transmet une part du coup. Une part transmise ne repart pas plus loin.
   if (enemy.bondTicks > 0)
     for (const mate of state.enemies)
-      if (mate !== enemy && mate.hp > 0 && mate.bondTicks > 0 && mate.bond === enemy.bond) wound(mate, dealt * enemy.bondShare * (mate.shieldTicks > 0 ? SHIELD : 1));
+      if (mate !== enemy && mate.hp > 0 && mate.bondTicks > 0 && mate.bond === enemy.bond && !parryMechanic(content, state, mate, "partage")) wound(mate, dealt * enemy.bondShare * (mate.shieldTicks > 0 ? SHIELD : 1));
   const { x, y } = enemyPosition(content, enemy);
   state.events.push({ type: "touche", x, y, enemy: enemy.type, gain: 0 });
 }
@@ -748,7 +764,7 @@ function burst(content: Content, state: GameState, source: Enemy) {
   if (stash <= 0) return;
   const center = enemyPosition(content, source);
   const touched = state.enemies.filter((e) => e.hp > 0 && distance2(center, enemyPosition(content, e)) <= sq(radius));
-  for (const enemy of touched) enemy.hp -= stash * (enemy.shieldTicks > 0 ? SHIELD : 1);
+  for (const enemy of touched) if (!parryMechanic(content, state, enemy, "coup")) enemy.hp -= stash * (enemy.shieldTicks > 0 ? SHIELD : 1);
   state.events.push({ type: "echeance", x: center.x, y: center.y, radius });
   // Une seule génération : le décompte transmis n'en transmet pas.
   if (echo) for (const enemy of touched)
@@ -1065,7 +1081,7 @@ function moveClouds(content: Content, state: GameState) {
     const at = enemyPosition(content, enemy);
     for (const cloud of state.clouds) {
       if (distance2(at, cloud) > sq(cloud.radius)) continue;
-      wound(enemy, cloud.damage * DT * natureMultiplier(cloud.nature, def.nature) * (1 + enemy.mark) * (enemy.shieldTicks > 0 ? SHIELD : 1));
+      if (!parryMechanic(content, state, enemy, "continu")) wound(enemy, cloud.damage * DT * natureMultiplier(cloud.nature, def.nature) * (1 + enemy.mark) * (enemy.shieldTicks > 0 ? SHIELD : 1));
       if (cloud.slow) afflict(def, enemy, { cost: 0, range: 0, cooldown: 0, slow: cloud.slow, slowTime: 0.3 });
     }
   }
@@ -1091,7 +1107,7 @@ function moveSwarms(content: Content, state: GameState) {
     } else [swarm.x, swarm.y] = [to.x, to.y];
     // Il ne mord qu'une fois arrivé. Trop petit pour les cuirasses : il passe au travers.
     if (gap > 0.35) return true;
-    wound(prey, swarm.damage * DT * natureMultiplier(swarm.nature, content.enemies[prey.type]!.nature) * (1 + prey.mark) * (prey.shieldTicks > 0 ? SHIELD : 1));
+    if (!parryMechanic(content, state, prey, "continu")) wound(prey, swarm.damage * DT * natureMultiplier(swarm.nature, content.enemies[prey.type]!.nature) * (1 + prey.mark) * (prey.shieldTicks > 0 ? SHIELD : 1));
     return --swarm.ticks > 0 || prey.hp <= 0;
   });
 }

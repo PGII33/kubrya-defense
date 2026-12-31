@@ -5,6 +5,7 @@ import { dailyContent, dailyOf } from "../src/core/daily";
 import { createDuel, loanOf, TRAVEL } from "../src/core/duel";
 import { pathLength, pointAt } from "../src/core/path";
 import { floodOf } from "../src/core/route";
+import { shellsOf } from "../src/core/shells";
 import { cookOf, type Cook } from "../src/core/skillet";
 import { BRANCH_LEVEL, canPlace, canSend, canUsePower, contentAs, createGame, isOver, isPedestal, seatOf, step, upgradeCost, asSeat } from "../src/core/sim";
 import type { Command, Content, GameState, PathIndex, TeamMember } from "../src/core/types";
@@ -20,6 +21,8 @@ export interface Plan {
   guardian?: string;
   /** Cuisson à laquelle il fait sauter la poêle : à point par défaut. */
   flip?: Cook | "jamais";
+  /** Pâques : « non » pour jouer comme si les œufs étaient des monstres ordinaires. */
+  hunt?: "non";
 }
 
 /** Emplacements triés du plus utile au moins utile : longueur de chemin à portée, moins le temps passé sous le suc. */
@@ -36,6 +39,29 @@ export function rankSlots({ map, waves }: Content): number[] {
   return map.slots.map((_, i) => i).filter((i) => !isPedestal(map, i)).sort((a, b) => cover[b]! - cover[a]! || a - b);
 }
 
+/** Une tour qui frappe rarement et une seule cible : forte contre un monstre, perdue contre une coquille. */
+const isHeavy = (content: Content, type: string): boolean => {
+  const { attack, base } = content.towers[type]!;
+  return attack === "tir" && base[0]!.cooldown >= 1.2 && !base[0]!.bounces && (base[0]!.targets ?? 1) === 1;
+};
+/** Longueur de chemin à portée de cette dalle, après le nid. */
+function beyond({ map }: Content, slot: number, nest: number): number {
+  const [x, y] = map.slots[slot]!;
+  let n = 0;
+  for (let d = nest; d < pathLength(map.path); d += 0.25) {
+    const p = pointAt(map.path, d);
+    if ((p.x - x) ** 2 + (p.y - y) ** 2 <= 2.3 ** 2) n++;
+  }
+  return n;
+}
+/** Chasse aux œufs : une tour lourde se pose après le nid, là où tout le monde est sorti de sa coquille. */
+function huntSlots(content: Content, type: string, slots: number[]): number[] {
+  if (!isHeavy(content, type)) return slots;
+  const { nest } = shellsOf(content)!;
+  const cover = new Map(slots.map((s) => [s, beyond(content, s, nest)]));
+  return [...slots].sort((a, b) => cover.get(b)! - cover.get(a)!);
+}
+
 /** Joueur automatique simple : pose dans l'ordre, puis améliore la tour la moins chère à améliorer. */
 export function decide(content: Content, state: GameState, plan: Plan, slots = rankSlots(content)): Command[] {
   const commands: Command[] = [];
@@ -50,12 +76,15 @@ export function decide(content: Content, state: GameState, plan: Plan, slots = r
     if (state.mechanic && cookOf(content, state) === (plan.flip ?? "dore")) commands.push({ type: "mecanique" });
     const type = plan.order[Math.min(count, plan.order.length - 1)]!;
     const path = plan.path ?? 0;
+    const hunts = shellsOf(content) && plan.hunt !== "non";
+    // Une tour lourde garde ses coups pour les monstres éclos.
+    if (hunts) for (const t of own) if (t.target === "premier" && isHeavy(content, t.type)) commands.push({ type: "cibler", id: t.id, target: "solide" });
     const cheapest = own
       .map((t) => ({ id: t.id, guard: socles.includes(t.slot), cost: upgradeCost(content, t, t.level + 1 === BRANCH_LEVEL && !socles.includes(t.slot) ? path : t.path) }))
       .filter((t): t is { id: number; guard: boolean; cost: number } => t.cost !== null)
       .sort((a, b) => a.cost - b.cost)[0];
     const price = content.towers[type]!.base[0]!.cost;
-    const free = (type === "boulon" ? [...slots].reverse() : slots).filter((s) => !state.towers.some((t) => t.slot === s));
+    const free = (type === "boulon" ? [...slots].reverse() : hunts ? huntSlots(content, type, slots) : slots).filter((s) => !state.towers.some((t) => t.slot === s));
     if (count < plan.towers && free.length && (!cheapest || price <= cheapest.cost + 20)) {
       if (canPlace(content, state, free[0]!, type)) commands.push({ type: "poser", slot: free[0]!, tower: type });
     } else if (cheapest && state.gravats >= cheapest.cost) commands.push({ type: "ameliorer", id: cheapest.id, path: cheapest.guard ? 0 : path });
