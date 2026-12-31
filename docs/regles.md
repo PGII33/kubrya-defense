@@ -115,7 +115,7 @@ Sept événements reviennent chaque année (`data/evenements.json`, règles dans
 | Halloween | 25 octobre |
 | Noël | 25 décembre |
 
-- Un événement ne se montre que pendant sa fenêtre, et seulement s'il a un niveau. Le Nouvel An et la Chandeleur en ont un. Un événement est ouvert à tous, sans niveau à gagner avant.
+- Un événement ne se montre que pendant sa fenêtre, et seulement s'il a un niveau. Le Nouvel An, la Chandeleur et Pâques en ont un. Un événement est ouvert à tous, sans niveau à gagner avant.
 - Ses niveaux restent hors de l'Histoire : ils n'ouvrent rien, n'ont pas d'Indigeste, et ne servent ni au défi du jour, ni au mode infini, ni aux duels.
 - Une victoire paie comme un niveau : ses Prismes et un butin. La première de l'année ajoute 150 Prismes et 1 Colle, une fois par événement. Une défaite paie comme ailleurs.
 - Avec un compte, l'heure du serveur décide. Une partie commencée avant la fin se paie encore 2 h après. Jouée hors ligne, elle doit donc arriver avant ce délai.
@@ -130,9 +130,9 @@ Un niveau peut porter `mechanic` : `{ "id": "…", … }`, transmis à la partie
 
 | Table | Fichier de la poêle | Ce qu'on y branche |
 |---|---|---|
-| `HOOKS`, dans `src/core/mechanics.ts` | `src/core/skillet.ts` | Les règles. `start` et `copy` : la mémoire de la mécanique (`GameState.mechanic`). `tick` : à chaque pas. `act` : le bouton. `pace` : la vitesse d'un ennemi |
+| `HOOKS`, dans `src/core/mechanics.ts` | `src/core/skillet.ts` | Les règles. `start` et `copy` : la mémoire de la mécanique (`GameState.mechanic`). `tick` : à chaque pas. `act` : le bouton. `pace` : la vitesse d'un ennemi. `stock` : prépare vagues et ennemis avant la partie. `parry` : un ennemi va perdre de la vie, vrai s'il est protégé. `turn` : des ennemis en deviennent d'autres, à la même place |
 | `scenesOf`, dans `src/render/mechanics.ts` | `src/render/skillet.ts` | Le décor animé. `load`, `update`, `handle` (un événement du jeu), `pose` (retouche d'un ennemi). Les modèles vont dans `MODELS` |
-| `GUIDES`, dans `src/ui/mechanics.ts` | `src/ui/skillet.ts` | Les mots. `title` et `text` : la fiche du niveau. `button` : le bouton en bas de la carte. `says` : le message d'un événement du jeu |
+| `GUIDES`, dans `src/ui/mechanics.ts` | `src/ui/skillet.ts` | Les mots. `title` et `text` : la fiche du niveau. `button` : le bouton en bas de la carte. `says` : le message d'un événement du jeu. `mystery` : la fiche tait le boss et les vagues de chaque danger |
 
 - **Mémoire** : du JSON, avec un `id`, ajouté à l'union `MechanicState`. Ce qui concerne un ennemi s'y range par son numéro, sans ajouter de champ à `Enemy`. `copy` recopie aussi les listes : un pas ne modifie jamais l'état reçu. Sans mémoire ni bouton, comme le Cadran, il suffit de lire `content.mechanic`.
 - **Autre moment** (arrivée d'un ennemi, coup reçu, visée, pose d'une tour…) : une fonction de plus dans `Hooks`, et un seul appel dans `sim.ts`.
@@ -180,6 +180,30 @@ Dans les Cuisines du volcan, douze vagues de Grille-pain, de Cocottes et de Thé
 | Complète, évoluée | 10, Noyau 13 à 15 | 10, Noyau 8 à 12 | 10, Noyau 9 à 11 | 10, Noyau 7 à 12 |
 
 L'équipe de départ fait sauter la poêle 17 à 20 fois par partie, au moins une fois par vague. Une équipe plus forte abat souvent les premières vagues avant.
+
+### Pâques : La chasse aux œufs
+Sur l'Île mal mâchée, douze vagues de Théières, de Chaussettes, de Bottes et de Parapluies, quelques élites, puis la Mâchoire de Gloutombre. Tout ce qui passe l'entrée est caché dans un œuf (`mechanic` « coquilles », `src/core/shells.ts`).
+- **La coquille** cède après 4 coups, forts ou faibles. Le monstre en sort avec toute sa vie. Les coups en trop du même instant sont perdus.
+- **Ce qui compte pour un coup** : un tir, un rebond, un passage d'allié, une vague ou un train, un pouvoir de gardien qui blesse, un éclat de décompte ou de fusée. Une attaque de zone vaut un coup pour chaque œuf touché.
+  Brûlures, nuages et essaims comptent, tous ensemble, pour un coup par seconde. La part transmise par une liane ne compte pas. Rien n'avale un œuf.
+- **Le nid**, à 18 cases de l'entrée sur 32 : un œuf resté entier y éclot tout seul. Une équipe sans tour rapide est donc gênée, pas condamnée : elle garde ses tours lourdes pour après.
+- **Le secret** : tous les œufs ont la même vitesse (0,9), la même allure et le même poids, volants, élites et boss compris. Leur teinte vient de leur numéro. Le contenu d'une vague est mélangé avec la graine de la partie.
+  L'annonce ne compte que des œufs. La fiche donne la liste des monstres possibles, sans leurs vagues, et tait le boss, qui ne s'annonce qu'à l'éclosion.
+- **Chocolat** : deux œufs de plus par vague. Cassés à temps, ils donnent 12 Gravats chacun. Au nid, ils fondent.
+- Un œuf ralentit, se fige, recule et repart à l'entrée comme un ennemi ordinaire. Un volant y roule au sol. Ce qu'on a posé sur l'œuf (gel, brûlure, fragilité, décompte…) continue sur le monstre, selon ses résistances. Un décompte ne met rien de côté tant que la coquille tient.
+- **« Plus solide »** vise d'abord les monstres éclos, selon leur vie, puis l'œuf le moins fendu. C'est le bon réglage d'une tour lourde.
+- Ce qui sort d'un monstre éclos n'a pas de coquille : chaussettes d'une Botte, d'une Reine ou de la Mâchoire.
+- **Lisible sans les couleurs** : une fissure de plus par coup, puis le sommet qui tombe. Au-dessus, une encoche par coup : un carré plein reste à donner, un tiret est déjà donné. Un œuf intact n'affiche rien.
+- **Butin** : Chaussette, Botte, Théière ou 2 Colle.
+- Équilibre des robots, sur dix graines (victoires, puis Noyau restant). « Avec » : les tours lourdes se posent après le nid et visent « Plus solide ». « Sans » : comme sur une carte ordinaire :
+
+| Équipe | Avec | Sans |
+|---|---|---|
+| Départ (aucune tour lourde : rien à changer) | 10, Noyau 20 | 10, Noyau 20 |
+| Capturée dans l'Histoire (de même) | 10, Noyau 4 à 16 | 10, Noyau 4 à 16 |
+| Complète, non évoluée | 10, Noyau 12 à 19 | 10, Noyau 3 à 14 |
+| Complète, évoluée | 10, Noyau 8 à 18 | 10, Noyau 5 à 11 |
+| Lente, sans aucune tour rapide | 9, Noyau 2 à 10 | 1, Noyau 3 |
 
 ### Tenues
 Une tenue change l'apparence d'un personnage, rien d'autre. Décrites dans `data/tenues.json` (personnage, nom, modèle ; le modèle suivi de « -2 » pour la forme évoluée), possédées pour toujours (`Profile.outfits`), portées ou retirées dans sa fiche (`Profile.worn`).

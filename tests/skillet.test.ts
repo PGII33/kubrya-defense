@@ -9,7 +9,7 @@ import { levelContent, parseAttempt, parseCommand, replay } from "../src/core/re
 import { parseRun, serializeRun } from "../src/core/resume";
 import { createEndless } from "../src/core/endless";
 import { applyCommands, createGame, isOver, step, TICKS_PER_SECOND } from "../src/core/sim";
-import { cookOf, jumpers, skilletOf, type Cook } from "../src/core/skillet";
+import { cookOf, jumpers, skilletOf, type Cook, type SkilletState } from "../src/core/skillet";
 import type { Content, Enemy, GameEvent, GameState } from "../src/core/types";
 import { dress } from "../src/render/looks";
 import { STEPS } from "../src/ui/coach";
@@ -148,7 +148,7 @@ describe("journal, serveur et reprise", () => {
     const content = levelContent(CATALOG, ID, team);
     const slots = rankSlots(content);
     let state = createGame(content, team, 5);
-    while (!state.mechanic!.flips || cookOf(content, state) !== "dore") state = step(content, state, decide(content, state, PLANS.depart, slots));
+    while (!(state.mechanic as SkilletState).flips || cookOf(content, state) !== "dore") state = step(content, state, decide(content, state, PLANS.depart, slots));
     let read: GameState = JSON.parse(JSON.stringify(state));
     expect(read).toEqual(state);
     for (let i = 0; i < 3000 && !isOver(state); i++) [state, read] = [state, read].map((s) => step(content, s, decide(content, s, PLANS.depart, slots))) as [GameState, GameState];

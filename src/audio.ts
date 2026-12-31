@@ -103,6 +103,9 @@ export const SOUNDS = {
   "saute-dore": { gap: 100, play: (k: Kit) => { k.tone({ type: "sine", from: 220, to: 1100, time: 0.38, gain: 0.26 }); k.noise({ from: 700, to: 2600, time: 0.3, gain: 0.2 }); boom(k, 0.7); } },
   "saute-brule": { gap: 100, play: (k: Kit) => { k.tone({ type: "sawtooth", from: 420, to: 900, time: 0.22, gain: 0.1 }); k.noise({ filter: "highpass", from: 3000, time: 0.45, gain: 0.16 }); } },
   poubelle: { gap: 100, play: (k: Kit) => { k.tone({ type: "triangle", from: 240, to: 90, time: 0.2, gain: 0.2 }); k.noise({ from: 900, time: 0.1, gain: 0.2, at: 0.08 }); } },
+  // Les œufs de Pâques : un petit craquement sec, puis tout cède.
+  fissure: { gap: 55, minor: true, play: (k: Kit) => { k.noise({ from: 3200, time: 0.03, gain: 0.16 }); k.tone({ type: "triangle", from: 900, to: 620, time: 0.04, gain: 0.08 }); } },
+  eclosion: { gap: 70, minor: true, play: (k: Kit) => { for (const at of [0, 0.04, 0.09]) k.noise({ from: 2600 - at * 9000, time: 0.04, gain: 0.2, at }); k.tone({ type: "sine", from: 380, to: 980, time: 0.14, gain: 0.16, at: 0.06 }); } },
   roulement: { gap: 110, play: (k: Kit) => { k.tone({ type: "sine", from: 180, to: 48, time: 0.3, gain: 0.3 }); k.noise({ from: 500, time: 0.08, gain: 0.18 }); } },
   maree: { gap: 300, play: (k: Kit) => { k.tone({ type: "sawtooth", from: 82, time: 0.9, gain: 0.2 }); k.noise({ from: 200, to: 1300, q: 0.6, time: 1.3, gain: 0.3, at: 0.2 }); } },
   trempee: { gap: 120, play: (k: Kit) => { k.noise({ from: 1300, to: 300, time: 0.22, gain: 0.25 }); k.tone({ type: "sine", from: 500, to: 160, time: 0.18, gain: 0.15 }); } },

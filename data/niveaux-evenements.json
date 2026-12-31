@@ -56,5 +56,29 @@
       { "hp": 11, "groups": [{ "enemy": "grillepain", "count": 18, "interval": 0.65, "delay": 0 }, { "enemy": "carbonisateur", "count": 1, "interval": 1, "delay": 4 }, { "enemy": "theiere", "count": 6, "interval": 1.3, "delay": 6 }] },
       { "hp": 12.9, "groups": [{ "enemy": "grillepain", "count": 10, "interval": 0.9, "delay": 0 }, { "enemy": "langue", "count": 1, "interval": 1, "delay": 6 }, { "enemy": "cocotte", "count": 8, "interval": 1.5, "delay": 10 }] }
     ]
+  },
+  {
+    "id": "chasse-aux-oeufs", "theme": "ile",
+    "name": "La chasse aux œufs",
+    "story": "Gloutombre a pondu. On ne veut pas savoir comment. On veut surtout savoir ce qu'il y a dedans.",
+    "prismes": 120,
+    "drops": [ { "id": "chaussette", "weight": 30 }, { "id": "botte", "weight": 30 }, { "id": "theiere", "weight": 20 }, { "id": "colle", "weight": 20 } ],
+    "emblem": "theiere",
+    "mechanic": { "id": "coquilles", "hits": 4, "nest": 18, "speed": 0.9, "sweets": 2, "gift": 12 },
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 200, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 11, 1 ], [ 7, 1 ], [ 7, 3 ], [ 10, 3 ], [ 10, 6 ], [ 1, 6 ], [ 1, 3 ], [ 4, 3 ], [ 4, 1 ], [ 1, 1 ] ], "slots": [ [ 8, 2 ], [ 9, 4 ], [ 6, 2 ], [ 6, 4 ], [ 8, 5 ], [ 3, 4 ], [ 3, 2 ], [ 5, 5 ], [ 2, 5 ], [ 11, 2 ], [ 11, 5 ], [ 0, 2 ], [ 0, 5 ], [ 4, 7 ], [ 8, 7 ], [ 5, 2 ], [ 5, 4 ] ], "pedestal": 16 },
+    "waves": [
+      { "hp": 1, "groups": [{ "enemy": "theiere", "count": 4, "interval": 1.4, "delay": 0 }, { "enemy": "chaussette", "count": 3, "interval": 1.4, "delay": 0 }] },
+      { "hp": 1.3, "groups": [{ "enemy": "chaussette", "count": 8, "interval": 1.2, "delay": 0 }, { "enemy": "theiere", "count": 3, "interval": 1.2, "delay": 0 }] },
+      { "hp": 1.7, "groups": [{ "enemy": "botte", "count": 5, "interval": 1.2, "delay": 0 }, { "enemy": "theiere", "count": 5, "interval": 1.2, "delay": 0 }] },
+      { "hp": 2.2, "groups": [{ "enemy": "chaussette", "count": 10, "interval": 1, "delay": 0 }, { "enemy": "parapluie", "count": 5, "interval": 1, "delay": 0 }] },
+      { "hp": 2.8, "groups": [{ "enemy": "theiere", "count": 8, "interval": 1, "delay": 0 }, { "enemy": "botte", "count": 5, "interval": 1, "delay": 0 }, { "enemy": "ebouillanteuse", "count": 1, "interval": 1, "delay": 0 }] },
+      { "hp": 3.6, "groups": [{ "enemy": "chaussette", "count": 12, "interval": 0.9, "delay": 0 }, { "enemy": "parapluie", "count": 6, "interval": 0.9, "delay": 0 }, { "enemy": "botte", "count": 2, "interval": 0.9, "delay": 0 }] },
+      { "hp": 4.5, "groups": [{ "enemy": "botte", "count": 9, "interval": 0.9, "delay": 0 }, { "enemy": "theiere", "count": 7, "interval": 0.9, "delay": 0 }, { "enemy": "reine", "count": 1, "interval": 0.9, "delay": 0 }] },
+      { "hp": 5.6, "groups": [{ "enemy": "chaussette", "count": 14, "interval": 0.8, "delay": 0 }, { "enemy": "theiere", "count": 8, "interval": 0.8, "delay": 0 }, { "enemy": "parapluie", "count": 3, "interval": 0.8, "delay": 0 }] },
+      { "hp": 6.8, "groups": [{ "enemy": "botte", "count": 10, "interval": 0.8, "delay": 0 }, { "enemy": "parapluie", "count": 10, "interval": 0.8, "delay": 0 }, { "enemy": "cuissarde", "count": 1, "interval": 0.8, "delay": 0 }] },
+      { "hp": 8.3, "groups": [{ "enemy": "theiere", "count": 14, "interval": 0.75, "delay": 0 }, { "enemy": "chaussette", "count": 12, "interval": 0.75, "delay": 0 }, { "enemy": "ebouillanteuse", "count": 1, "interval": 0.75, "delay": 0 }] },
+      { "hp": 9.9, "groups": [{ "enemy": "botte", "count": 12, "interval": 0.7, "delay": 0 }, { "enemy": "chaussette", "count": 12, "interval": 0.7, "delay": 0 }, { "enemy": "parapluie", "count": 6, "interval": 0.7, "delay": 0 }, { "enemy": "reine", "count": 1, "interval": 0.7, "delay": 0 }] },
+      { "hp": 12, "groups": [{ "enemy": "theiere", "count": 10, "interval": 0.9, "delay": 0 }, { "enemy": "chaussette", "count": 10, "interval": 0.9, "delay": 0 }, { "enemy": "botte", "count": 6, "interval": 0.9, "delay": 0 }, { "enemy": "machoire", "count": 1, "interval": 0.9, "delay": 0 }] }
+    ]
   }
 ]

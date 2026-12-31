@@ -1,3 +1,4 @@
+import { parryMechanic } from "./mechanics";
 import { pointAt } from "./path";
 import { pathOf } from "./route";
 import type { Content, Enemy, GameState } from "./types";
@@ -49,7 +50,7 @@ export function fly(content: Content, state: GameState) {
     for (const enemy of state.enemies) {
       if (enemy.hp <= 0) continue;
       const at = placeOf(content, enemy);
-      if ((at.x - x) * (at.x - x) + (at.y - y) * (at.y - y) > burst.radius * burst.radius) continue;
+      if ((at.x - x) * (at.x - x) + (at.y - y) * (at.y - y) > burst.radius * burst.radius || parryMechanic(content, state, enemy, "coup")) continue;
       enemy.hp -= power * (content.enemies[enemy.type]!.coreDamage > 1 ? burst.elite : 1) * (enemy.shieldTicks > 0 ? SHIELD : 1);
       if (enemy.hp <= 0) enemy.chain = chain;
       const { type } = enemy;

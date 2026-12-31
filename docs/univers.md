@@ -120,6 +120,12 @@ Gloutombre a commandé mille crêpes d'un coup. Dans les Cuisines du volcan, la 
 Le chemin passe au milieu de la plus grande poêle du monde. Les Rebâtisseurs tiennent le manche : tout client qui grésille finit par sauter.
 Au dernier service, la Langue de Gloutombre vient goûter en personne.
 
+## Pâques : La chasse aux œufs
+
+Gloutombre a pondu. Personne ne veut savoir comment. Des œufs roulent sur l'Île mal mâchée, et tout ce qu'il a avalé s'est caché dedans : des monstres, un peu de chocolat, et un œuf qui grogne.
+Au milieu du chemin, un nid de paille bien chaud. Les Rebâtisseurs cassent les coquilles avant : c'est plus sûr que d'attendre de voir qui en sort.
+Au fond du dernier panier, la Mâchoire de Gloutombre a gardé sa coquille pour faire la surprise.
+
 ## Apparences des événements
 
 Chaque apparence remplace le modèle d'un ennemi pendant son événement. Les statistiques et l'identifiant de l'ennemi ne changent pas.

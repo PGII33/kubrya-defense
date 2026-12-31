@@ -1,4 +1,4 @@
-import { cookOf, isOnSkillet, skilletOf, type Cook } from "../core/skillet";
+import { cookOf, isOnSkillet, skilletOf, type Cook, type SkilletState } from "../core/skillet";
 import type { Content, GameEvent, GameState } from "../core/types";
 import type { Step } from "./coach";
 import type { Guide } from "./mechanics";
@@ -17,7 +17,7 @@ export const SKILLET: Guide = {
     html: '<em aria-hidden="true"></em><span><b></b><small></small><i><s></s><s></s><s></s><u></u></i></span>',
     update(button, content, state) {
       const pan = skilletOf(content)!;
-      const now = state.mechanic!;
+      const now = state.mechanic as SkilletState;
       const cook = cookOf(content, state);
       const look = cook ?? (now.rest ? "froid" : "vide");
       if (button.dataset.look !== look) button.dataset.look = look;

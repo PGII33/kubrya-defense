@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { CATALOG } from "../src/content";
+import type { SkilletState } from "../src/core/skillet";
 import { LEVELS, PLANS, play } from "./bot";
 
 const evolved = { ...PLANS.complete, path: 1 } as const;
@@ -28,10 +29,19 @@ it("la pâte qui monte : bien utiliser la poêle change la partie, la brûler n'
   for (const flip of ["jamais", "cru", "brule"] as const) expect(total({ ...PLANS.depart, flip }), flip).toBeLessThan(golden / 2);
   // Il y a de quoi la faire sauter à chaque vague.
   const { mechanic } = play("pate-qui-monte", PLANS.depart, 1);
-  expect(mechanic!.flips).toBeGreaterThanOrEqual(12);
+  expect((mechanic as SkilletState).flips).toBeGreaterThanOrEqual(12);
   // Une équipe évoluée s'en passe, mais y gagne encore.
   expect(Math.min(...ends({ ...evolved, flip: "jamais" }))).toBeGreaterThan(0);
   expect(total(evolved)).toBeGreaterThan(total({ ...evolved, flip: "jamais" }));
+}, 120_000);
+it("la chasse aux œufs : des tours lourdes après le nid sauvent une équipe lente, qui s'en sort alors", () => {
+  const slow = { order: ["botte", "cocotte", "boulon", "encyclopedie", "boulon", "cocotte", "mini-machoire", "botte", "encyclopedie", "cocotte"], towers: 11 };
+  const ends = (plan: Parameters<typeof play>[1]) => [1, 2, 3, 4, 5].map((seed) => play("chasse-aux-oeufs", plan, seed).coreHp);
+  const total = (list: number[]) => list.reduce((a, b) => a + b);
+  // Sans une seule tour rapide : gênée, pas condamnée.
+  expect(ends(slow).filter((hp) => hp > 0).length).toBeGreaterThanOrEqual(4);
+  expect(ends({ ...slow, hunt: "non" }).filter((hp) => hp > 0).length).toBeLessThanOrEqual(1);
+  expect(total(ends(PLANS.complete))).toBeGreaterThan(total(ends({ ...PLANS.complete, hunt: "non" })) * 1.2);
 }, 120_000);
 it.each(LEVELS)("niveau %s en Indigeste : gagnable avec une équipe évoluée", (id) => {
   expect(play(`${id}+`, evolved).phase).toBe("victoire");
