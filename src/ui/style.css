@@ -573,3 +573,38 @@ button.keeper:hover { filter: brightness(1.1); }
 .outfit > div { flex: 1; min-width: 0; }
 .outfit span { font-size: 14px; }
 .sheet .outfit .btn { flex: none; width: auto; }
+
+/* Bouton d'un niveau d'événement, à côté du pouvoir du gardien */
+#gesture { position: absolute; left: 50%; bottom: 6px; translate: -50% 0; width: min(330px, 100% - 16px); height: 56px; padding: 4px 12px 4px 8px; display: flex; align-items: center; gap: 10px; border-radius: 8px; background: var(--panel); box-shadow: 0 4px 0 var(--edge); text-align: left; pointer-events: auto; }
+#gesture[hidden] { display: none; }
+#gesture[aria-disabled=true] { filter: none !important; }
+#gesture span { flex: 1; min-width: 0; }
+#gesture b { font: 19px/1.1 var(--title); }
+#gesture small { float: right; font-size: 13px; font-weight: 700; color: var(--soft); line-height: 21px; }
+#power:not([hidden]) + #gesture { left: calc(50% + 3px); translate: none; width: min(300px, 50% - 9px); }
+#stage:has(#gesture:not([hidden])) #power { left: auto; right: calc(50% + 3px); translate: none; width: min(300px, 50% - 9px); }
+/* La poêle : une crêpe qui change de forme autant que de couleur, et trois zones qu'un curseur parcourt */
+#gesture em { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 4px solid #6f6a7c; border-radius: 50%; background: #29262f; font: 24px/1 var(--title); }
+#gesture em::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: #fff3cf; }
+#gesture[data-look=vide] em::before, #gesture[data-look=froid] em::before { display: none; }
+#gesture[data-look=dore] em::before { content: "↑"; width: 32px; height: 32px; display: grid; place-items: center; background: #ffb93a; color: #35260a; }
+#gesture[data-look=brule] em::before { content: "✕"; width: 28px; height: 28px; display: grid; place-items: center; background: #1a1012; color: #ff8a70; font-size: 20px; }
+#gesture i { position: relative; clear: both; display: flex; align-items: flex-end; gap: 2px; height: 14px; margin-top: 4px; }
+#gesture s { height: 7px; border-radius: 3px; background: #d8cdb0; text-decoration: none; }
+#gesture s:nth-of-type(2) { height: 14px; background: #ffb93a; box-shadow: inset 0 0 0 2px #fff6df; }
+#gesture s:nth-of-type(3) { background: repeating-linear-gradient(115deg, #ff7a66 0 4px, #1a1012 4px 8px); }
+#gesture u { position: absolute; top: -2px; bottom: -2px; width: 5px; margin-left: -2px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 2px var(--ink); }
+#gesture[data-look=vide] u, #gesture[data-look=froid] u { visibility: hidden; }
+#gesture[data-look=froid] i { opacity: .4; }
+#gesture[data-look=dore] { background: var(--gold); color: #35260a; animation: ready .35s ease-in-out infinite alternate; }
+#gesture[data-look=dore] small { color: inherit; }
+#gesture[data-look=brule] { box-shadow: 0 4px 0 var(--edge), inset 0 0 0 3px var(--red); }
+@media (max-width: 480px), (orientation: landscape) and (max-height: 500px) {
+  #power:not([hidden]) + #gesture { padding: 4px 8px 4px 6px; gap: 6px; }
+  #power:not([hidden]) + #gesture b { display: block; font-size: 16px; white-space: nowrap; }
+  #power:not([hidden]) + #gesture small { display: none; }
+  #stage:has(#gesture:not([hidden])) #power { padding: 4px 8px 4px 4px; gap: 5px; }
+  #stage:has(#gesture:not([hidden])) #power img { width: 38px; height: 38px; }
+  #stage:has(#gesture:not([hidden])) #power b { display: block; overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+  #stage:has(#gesture:not([hidden])) #power small { font-size: 11px; line-height: 1.1; }
+}

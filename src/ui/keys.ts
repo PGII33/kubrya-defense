@@ -1,4 +1,4 @@
-export type Shortcut = "echap" | "pause" | "pouvoir" | "lancer" | "vitesse" | "ameliorer" | "revendre" | "zoomer" | "dezoomer" | "recentrer"
+export type Shortcut = "echap" | "pause" | "pouvoir" | "mecanique" | "lancer" | "vitesse" | "ameliorer" | "revendre" | "zoomer" | "dezoomer" | "recentrer"
   | { carte: number } | { vers: [x: number, y: number] };
 
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -6,7 +6,7 @@ const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRigh
 /** Liste montrée dans les réglages. */
 export const SHORTCUTS: [keys: string, action: string][] = [
   ["Espace", "Lancer la vague"], ["V", "Changer la vitesse"], ["A", "Améliorer la tour choisie"], ["Suppr", "Revendre la tour choisie (deux fois)"],
-  ["1 à 5", "Choisir une tour, puis cliquer sur une dalle libre"], ["6", "Choisir le gardien"], ["E", "Pouvoir du gardien"],
+  ["1 à 5", "Choisir une tour, puis cliquer sur une dalle libre"], ["6", "Choisir le gardien"], ["E", "Pouvoir du gardien"], ["S", "Faire sauter la poêle (Chandeleur)"],
   ["+ et -, molette", "Zoomer (infini, coop, duel). En AZERTY : « = » et « ) », ou le pavé numérique"], ["Flèches, glisser", "Se déplacer sur la carte zoomée"], ["0", "Revoir toute l'île"], ["P", "Pause"], ["Échap", "Fermer, ou pause"],
 ];
 
@@ -36,5 +36,5 @@ export function shortcutOf(press: Press, { typing, sheet }: { typing: boolean; s
   if (press.code === "Digit0" || press.code === "Numpad0") return "recentrer";
   if (press.code === "Space") return "lancer";
   if (press.key === "Delete") return "revendre";
-  return ({ p: "pause", e: "pouvoir", v: "vitesse", a: "ameliorer" } as const)[press.key.toLowerCase() as "p" | "e" | "v" | "a"] ?? null;
+  return ({ p: "pause", e: "pouvoir", s: "mecanique", v: "vitesse", a: "ameliorer" } as const)[press.key.toLowerCase() as "p" | "e" | "s" | "v" | "a"] ?? null;
 }

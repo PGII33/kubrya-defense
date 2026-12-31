@@ -9,9 +9,10 @@ import { floodOf, pathOf, routeOf, wayOf, type Route } from "../core/route";
 import { attackOf, AURAS, auraOn, enemyPosition, isAloft, isDrowned, isPedestal, LEAP_TIME, levelCount, lookOf, rangeOf, TICKS_PER_SECOND, type AuraKind } from "../core/sim";
 import type { Content, Enemy, GameEvent, GameState, PowerDef, Scenery, Tower, TowerLevel } from "../core/types";
 import { BLAST_STYLES, SHOT_STYLES, WAVE_STYLES, type Brush } from "./attacks";
-import { Dial, swing } from "./dial";
+import { swing, type Dial } from "./dial";
 import { Effects } from "./effects";
 import { bakeIsland } from "./island";
+import { scenesOf, type EventScene } from "./mechanics";
 import { MODELS, PARTS } from "./models";
 import { clampLens, isZoomed, maxZoom, moveLens, wholeView, windowOf, type Bounds, type Box, type Lens, type Point } from "./viewport";
 import { meshOf } from "./voxel";
@@ -161,6 +162,8 @@ export class View {
   private camera = new PerspectiveCamera(32, 1, 0.5, 120);
   private effects: Effects;
   private dial: Dial;
+  /** Décors animés des mécaniques d'événement, le Cadran compris. */
+  private scenes: EventScene[];
   /** Tenue portée par personnage : le modèle qui remplace le sien. */
   private outfits: Record<string, string> = {};
   private content!: Content;
@@ -263,8 +266,10 @@ export class View {
       this.scene.add(mesh);
     }
     this.effects = new Effects(this.scene);
-    this.dial = new Dial(this.effects);
-    this.world3d.add(this.dial.group);
+    const { dial, all } = scenesOf(this.effects);
+    this.dial = dial;
+    this.scenes = all;
+    this.world3d.add(...all.map((scene) => scene.group));
     this.brush = { effects: this.effects, prop: (...args) => this.prop(...args) };
   }
 
@@ -300,7 +305,7 @@ export class View {
     this.rooted.clear();
     this.placeShelves(content.map);
     this.placeJuice(content.map);
-    this.dial.load(content, (x, y, height) => this.world(x, y, height));
+    for (const scene of this.scenes) scene.load(content, (x, y, height) => this.world(x, y, height));
     this.focusZoom = this.zoom = 0;
     this.coreHit = this.shake = 0;
   }
@@ -558,6 +563,7 @@ export class View {
 
   handle(state: GameState, events: GameEvent[]) {
     for (const event of events) {
+      for (const scene of this.scenes) scene.handle?.(event);
       if (event.type === "boss") {
         // Le sol tremble sous ses pas.
         const p = this.world(event.x, event.y, 0.1);
@@ -888,6 +894,7 @@ export class View {
       actor.group.position.copy(position);
       this.pose(actor, enemy, dist, Math.atan2(at.dx, at.dy), dt, moving);
       if (enemy.leap > 0) actor.group.position.y += Math.sin((enemy.leap / (LEAP_TIME * TICKS_PER_SECOND)) * Math.PI) * LEAP_HEIGHT;
+      for (const scene of this.scenes) scene.pose?.(enemy.id, actor.group, position);
       this.roots.get(enemy.id)?.group.position.copy(position).setY(ROAD_Y);
       bar = this.bar(enemy, position, bar);
       if (enemy.count > 0) digit = this.digit(enemy, position, digit);
@@ -903,7 +910,7 @@ export class View {
     this.drawGnats(previous, state, alpha);
     this.moveJuice(state, dt);
     this.moveShelves(state, dt);
-    this.dial.update(state, dt);
+    for (const scene of this.scenes) scene.update(state, dt, this.camera);
     this.digits.count = digit;
     this.digits.instanceMatrix.needsUpdate = true;
     this.digits.instanceColor!.needsUpdate = true;

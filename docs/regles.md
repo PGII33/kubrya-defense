@@ -115,7 +115,7 @@ Sept événements reviennent chaque année (`data/evenements.json`, règles dans
 | Halloween | 25 octobre |
 | Noël | 25 décembre |
 
-- Un événement ne se montre que pendant sa fenêtre, et seulement s'il a un niveau. Le Nouvel An est le premier à en avoir un. Il est ouvert à tous, sans niveau à gagner avant.
+- Un événement ne se montre que pendant sa fenêtre, et seulement s'il a un niveau. Le Nouvel An et la Chandeleur en ont un. Un événement est ouvert à tous, sans niveau à gagner avant.
 - Ses niveaux restent hors de l'Histoire : ils n'ouvrent rien, n'ont pas d'Indigeste, et ne servent ni au défi du jour, ni au mode infini, ni aux duels.
 - Une victoire paie comme un niveau : ses Prismes et un butin. La première de l'année ajoute 150 Prismes et 1 Colle, une fois par événement. Une défaite paie comme ailleurs.
 - Avec un compte, l'heure du serveur décide. Une partie commencée avant la fin se paie encore 2 h après. Jouée hors ligne, elle doit donc arriver avant ce délai.
@@ -124,9 +124,23 @@ Sept événements reviennent chaque année (`data/evenements.json`, règles dans
 
 **Ajouter un événement** : le niveau va dans `data/niveaux-evenements.json`, au format de `data/levels.json`, avec un `id` à lui et un butin. Son `id` s'ajoute à `niveaux` dans `data/evenements.json`.
 `reskins` associe un ennemi à un modèle de `src/render/models.ts` : `{ "theiere": "theiere-fete" }`. Ses éclats prennent les couleurs de `COLORS` (`src/render/view.ts`), sinon celles de l'ennemi d'origine. Un boss n'en a pas.
-Le décor du niveau (`theme`) va dans `data/themes-evenements.json`, hors du mode infini et du défi du jour, avec un air du même nom dans `src/score.ts`.
+Le décor du niveau (`theme`) est celui d'un thème de l'Histoire, avec son air, ou un nouveau dans `data/themes-evenements.json`, hors du mode infini et du défi du jour, avec un air du même nom dans `src/score.ts`.
 `trophy` : butin assuré tant que le joueur ne l'a pas, n'importe quel personnage. Il doit aussi figurer dans `drops`, où il se tire ensuite.
-Un niveau peut porter `mechanic` : `{ "id": "…", … }`, transmis à la partie dans `Content.mechanic`. Une nouvelle mécanique s'écrit dans son propre fichier, comme `src/core/countdown.ts`, que `sim.ts` appelle.
+Un niveau peut porter `mechanic` : `{ "id": "…", … }`, transmis à la partie dans `Content.mechanic`. Une nouvelle mécanique s'écrit dans ses propres fichiers, puis s'inscrit d'une ligne dans trois tables. `sim.ts`, `view.ts`, `hud.ts` et `main.ts` lisent ces tables : on n'y touche que pour un point d'accroche qui n'existe pas encore. La poêle sert d'exemple.
+
+| Table | Fichier de la poêle | Ce qu'on y branche |
+|---|---|---|
+| `HOOKS`, dans `src/core/mechanics.ts` | `src/core/skillet.ts` | Les règles. `start` et `copy` : la mémoire de la mécanique (`GameState.mechanic`). `tick` : à chaque pas. `act` : le bouton. `pace` : la vitesse d'un ennemi |
+| `scenesOf`, dans `src/render/mechanics.ts` | `src/render/skillet.ts` | Le décor animé. `load`, `update`, `handle` (un événement du jeu), `pose` (retouche d'un ennemi). Les modèles vont dans `MODELS` |
+| `GUIDES`, dans `src/ui/mechanics.ts` | `src/ui/skillet.ts` | Les mots. `title` et `text` : la fiche du niveau. `button` : le bouton en bas de la carte. `says` : le message d'un événement du jeu |
+
+- **Mémoire** : du JSON, avec un `id`, ajouté à l'union `MechanicState`. Ce qui concerne un ennemi s'y range par son numéro, sans ajouter de champ à `Enemy`. `copy` recopie aussi les listes : un pas ne modifie jamais l'état reçu. Sans mémoire ni bouton, comme le Cadran, il suffit de lire `content.mechanic`.
+- **Autre moment** (arrivée d'un ennemi, coup reçu, visée, pose d'une tour…) : une fonction de plus dans `Hooks`, et un seul appel dans `sim.ts`.
+- **Geste du joueur** : la commande `mecanique`, sans réglage, passe déjà par `parseCommand`, le journal et le serveur. Bouton `#gesture` et touche S. S'il faut viser un endroit, ajoute un champ à la commande et vérifie-le dans `parseCommand`. Le texte de la touche est dans `src/ui/keys.ts`.
+- **Sons** : un événement du jeu joue le son qui porte son `type` dans `src/audio.ts` ; s'il a un champ `cook`, `type-cook`.
+- **Aide au premier usage** : une leçon au nom du niveau, dans `EVENT_LESSONS` (`src/core/profile.ts`) et `STEPS` (`src/ui/coach.ts`). `hold` arrête la partie jusqu'au geste attendu.
+- **Place au sol** : `map.hollow` creuse des cases à hauteur du chemin, sans dalle ni décor, pour un grand objet.
+- **Équilibre** : le robot de `tests/bot.ts` doit se servir de la mécanique, simplement. Mesure aussi sans.
 
 ### Nouvel An : Le compte à rebours
 Sur le Cadran, une carte à part : douze dalles d'heure autour du Noyau, quatre dalles libres et le socle. Elle garde midi en haut, même sur un téléphone tenu droit (`upright`).
@@ -145,6 +159,27 @@ Sur le Cadran, une carte à part : douze dalles d'heure autour du Noyau, quatre 
 | Départ | 10, Noyau 9 à 14 | 6, Noyau 1 à 8 |
 | Complète, non évoluée | 10, Noyau 12 à 20 | 10, Noyau 3 à 6 |
 | Complète, évoluée | 10, Noyau 20 | 10, Noyau 7 à 20 |
+
+### Chandeleur : La pâte qui monte
+Dans les Cuisines du volcan, douze vagues de Grille-pain, de Cocottes et de Théières, puis la Langue de Gloutombre. Le chemin traverse une poêle de quatre cases (`mechanic` « poele », `src/core/skillet.ts`).
+- **La cuisson** part dès qu'un ennemi qui peut sauter entre dans la poêle, et s'arrête si elle se vide. Trop tôt jusqu'à 1,5 s, à point jusqu'à 3,1 s, puis ça brûle. À 5,5 s, la crêpe part à la poubelle, sans punir personne.
+- **Le saut** (bouton ou touche S) emporte tous ceux qui sont dans la poêle, d'un coup. Trop tôt, ils reculent de 0,8 case. À point, de 7 cases, presque jusqu'à l'entrée. Trop tard, ils ne reculent pas et vont 60 % plus vite pendant 3 s.
+- Ensuite, 7 s pour remettre de la pâte, poubelle comprise. À vide, le bouton ne fait rien et ne coûte rien.
+- **Un seul saut par ennemi**, réussi ou non : rien ne recule sans fin. Ceux qui repassent ne relancent pas la cuisson.
+- Une élite recule de 70 % de la distance, un boss de 40 % ; brûlés, ils accélèrent moins, dans la même proportion. Le saut passe outre la résistance laissée par un gel ou un recul.
+- Les volants passent au-dessus, sauf cloués au sol. Boules à neige et vagues savonneuses restent collées.
+- **Lisible sans les couleurs** : crue, la crêpe s'étale ; à point, elle remplit la poêle et bat ; brûlée, elle se racornit et fume. Au bout du manche, trois points qui se remplissent, une flèche, puis une croix. Le bouton dit la même chose, avec un curseur sur trois zones.
+- **Butin** : Grille-pain, Cocotte-minute, Théière ou 2 Colle.
+- Équilibre des robots, sur dix graines (victoires, puis Noyau restant). Le robot regarde la poêle toutes les demi-secondes, sans compter les ennemis :
+
+| Équipe | Saute à point | Jamais | Toujours trop tôt | Toujours trop tard |
+|---|---|---|---|---|
+| Départ | 10, Noyau 5 à 16 | 10, Noyau 2 à 6 | 10, Noyau 1 à 6 | 10, Noyau 2 à 13 |
+| Capturée dans l'Histoire | 10, Noyau 5 à 16 | 5, Noyau 4 à 11 | 7, Noyau 4 | 3, Noyau 4 à 11 |
+| Complète, non évoluée | 10, Noyau 13 à 15 | 10, Noyau 5 à 12 | 10, Noyau 9 à 11 | 10, Noyau 4 à 15 |
+| Complète, évoluée | 10, Noyau 13 à 15 | 10, Noyau 8 à 12 | 10, Noyau 9 à 11 | 10, Noyau 7 à 12 |
+
+L'équipe de départ fait sauter la poêle 17 à 20 fois par partie, au moins une fois par vague. Une équipe plus forte abat souvent les premières vagues avant.
 
 ### Tenues
 Une tenue change l'apparence d'un personnage, rien d'autre. Décrites dans `data/tenues.json` (personnage, nom, modèle ; le modèle suivi de « -2 » pour la forme évoluée), possédées pour toujours (`Profile.outfits`), portées ou retirées dans sa fiche (`Profile.worn`).

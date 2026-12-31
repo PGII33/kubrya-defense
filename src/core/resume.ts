@@ -61,7 +61,7 @@ export function parseRun(catalog: Catalog, text: string | null): { content: Cont
 
     const base = createGame(content, team, 0);
     const state: GameState = {
-      ...fill(base, raw), run: kept, coop: null, duel: null, team, projectiles: [], rockets: [], chains: [], events: [],
+      ...fill(base, raw), run: kept, coop: null, duel: null, mechanic: null, team, projectiles: [], rockets: [], chains: [], events: [],
       towers: list(raw.towers).map((t) => fill(TOWER, t)).map((t) => (saved.version === 1 ? { ...t, slot: slotSince(t.slot) } : t)),
       enemies: list(raw.enemies).map((e) => fill(ENEMY, e)),
       allies: list(raw.allies).map((a) => fill(ALLY, a)),

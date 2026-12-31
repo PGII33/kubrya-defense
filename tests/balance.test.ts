@@ -21,6 +21,18 @@ it("le compte à rebours : les trois résolutions se tiennent avec une équipe �
   expect(wins(evolved)).toBe(3);
   expect(wins(PLANS.depart)).toBeLessThan(3);
 }, 120_000);
+it("la pâte qui monte : bien utiliser la poêle change la partie, la brûler n'aide pas", () => {
+  const ends = (plan: Parameters<typeof play>[1]) => [1, 2, 3].map((seed) => play("pate-qui-monte", plan, seed).coreHp);
+  const total = (plan: Parameters<typeof play>[1]) => ends(plan).reduce((a, b) => a + b);
+  const golden = total(PLANS.depart);
+  for (const flip of ["jamais", "cru", "brule"] as const) expect(total({ ...PLANS.depart, flip }), flip).toBeLessThan(golden / 2);
+  // Il y a de quoi la faire sauter à chaque vague.
+  const { mechanic } = play("pate-qui-monte", PLANS.depart, 1);
+  expect(mechanic!.flips).toBeGreaterThanOrEqual(12);
+  // Une équipe évoluée s'en passe, mais y gagne encore.
+  expect(Math.min(...ends({ ...evolved, flip: "jamais" }))).toBeGreaterThan(0);
+  expect(total(evolved)).toBeGreaterThan(total({ ...evolved, flip: "jamais" }));
+}, 120_000);
 it.each(LEVELS)("niveau %s en Indigeste : gagnable avec une équipe évoluée", (id) => {
   expect(play(`${id}+`, evolved).phase).toBe("victoire");
 }, 60_000);

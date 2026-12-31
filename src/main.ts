@@ -10,6 +10,7 @@ import { BLOCK, chooseRelic, chooseTheme, createEndless, ENDLESS, relicOffer } f
 import { evolve, isUnlocked, LESSONS, membersOf, newProfile, pull, settle, settleDaily, settleEndless, settleEvent, teamOf, type EndlessReward, type Profile, type Reward } from "./core/profile";
 import { isEventLevel } from "./core/events";
 import { clockOf, waveTitle } from "./core/countdown";
+import { guideOf } from "./ui/mechanics";
 import { floodOf, turnsAt } from "./core/route";
 import { baseId, findLevel, isHard, isTrial, nextLevelId } from "./core/levels";
 import { BOUQUET } from "./core/fireworks";
@@ -664,7 +665,10 @@ function react({ state, content }: Match, all: GameEvent[]) {
   view.follow(state);
   view.handle(state, events);
   playEvents(content, state, events);
+  const guide = guideOf(content);
   for (const event of events) {
+    const words = guide?.says?.(event);
+    if (words) hud.toast(words);
     if (event.type === "vaincu") {
       float(event.x, event.y, `+${event.gain}`);
       if (content.enemies[event.enemy]!.boss) shoot({ x: event.x, y: event.y, zoom: 0.7, rate: 0.2, left: 1.7, effects: 0.4 });
@@ -1059,6 +1063,7 @@ addEventListener("keydown", (event) => {
   else if (shortcut === "echap" && (selected !== null || armed !== null)) select(null);
   else if (shortcut === "echap" || shortcut === "pause") pause(!paused);
   else if (shortcut === "pouvoir") { if (!paused) send({ type: "pouvoir" }); }
+  else if (shortcut === "mecanique") { if (!paused) hud.gesture(); }
   else if (shortcut === "lancer") { if (canLaunch(match.content, match.state)) send({ type: "lancerVague" }); }
   else if (shortcut === "vitesse") toggleSpeed();
   else if (shortcut === "ameliorer") hud.upgrade();
@@ -1072,12 +1077,13 @@ document.addEventListener("visibilitychange", () => {
 addEventListener("pagehide", keep);
 
 const powerButton = document.querySelector<HTMLElement>("#power")!;
+const gestureButton = document.querySelector<HTMLElement>("#gesture")!;
 function reframe() {
   if (!match) return;
   const { left, top, width, height } = stage.getBoundingClientRect();
   // En coop, la bande des joueurs occupe le haut.
   const strip = match.shared ? 48 : 0;
-  view.frame({ left, top: top + strip, width, height: height - strip - (powerButton.hidden ? 0 : 60) });
+  view.frame({ left, top: top + strip, width, height: height - strip - (powerButton.hidden && gestureButton.hidden ? 0 : 60) });
 }
 new ResizeObserver(reframe).observe(stage);
 addEventListener("resize", reframe);

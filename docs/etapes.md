@@ -117,7 +117,7 @@ Les chiffres se règlent en construisant ; les règles définitives passent dans
 | Événement | Niveau et carte | Mécanique |
 |---|---|---|
 | Nouvel An | Le compte à rebours, sur le Cadran | L'aiguille réveille trois dalles par vague, les ennemis partent en fusées, la Luette sonne minuit. Trois bonnes résolutions facultatives |
-| Chandeleur | La pâte qui monte, Cuisines du volcan | **La poêle** : une partie du chemin. Un bouton fait sauter les ennemis en arrière : trop tôt, tout près ; à point, très loin ; trop tard, ils accélèrent |
+| Chandeleur (fait) | La pâte qui monte, Cuisines du volcan | **La poêle** : une partie du chemin. Un bouton fait sauter les ennemis en arrière : trop tôt, tout près ; à point, très loin ; trop tard, ils accélèrent |
 | Saint-Valentin | Le bal des Bibelots, Bibliothèque | **Les âmes sœurs** : les ennemis vont par deux. Si l'un tombe seul, l'autre devient furieux et accélère. Vaincus presque ensemble, ils rapportent un bonus |
 | Pâques | La chasse aux œufs, Île mal mâchée | **Les coquilles** : chaque monstre arrive caché dans un œuf, qui cède après un nombre de coups, quelle que soit leur force |
 | Été | La plage de Gloutombre, Mer sans fond | **Le château de sable** : posé sur le chemin avant chaque vague. Les ennemis au sol s'arrêtent pour le piétiner. S'il tient, il grandit |

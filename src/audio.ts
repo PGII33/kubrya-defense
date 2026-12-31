@@ -95,6 +95,14 @@ export const SOUNDS = {
   petard: { gap: 70, minor: true, play: (k: Kit) => { k.noise({ from: 1200, to: 300, time: 0.16, gain: 0.22 }); for (const at of [0.08, 0.13, 0.19]) k.noise({ filter: "highpass", from: 4200, time: 0.03, gain: 0.08, at }); } },
   bouquet: { gap: 200, play: (k: Kit) => { boom(k, 1.1); sparkle(k, 0.06, 8); } },
   coup: { gap: 90, play: (k: Kit) => { for (const [from, gain] of [[147, 0.3], [294, 0.16], [353, 0.1], [441, 0.07], [588, 0.05]] as const) k.tone({ type: "sine", from, time: 1.5, gain }); k.noise({ from: 1600, time: 0.04, gain: 0.16 }); } },
+  // La poêle de la Chandeleur : ça grésille, ça tinte à point, ça fume, puis ça saute.
+  "cuisson-cru": { gap: 200, play: (k: Kit) => k.noise({ filter: "highpass", from: 3600, to: 5200, time: 0.7, gain: 0.1, attack: 0.1 }) },
+  "cuisson-dore": { gap: 200, play: (k: Kit) => tune(k, [15, 22], 0.09, 0.4, 0.17) },
+  "cuisson-brule": { gap: 200, play: (k: Kit) => { for (const at of [0, 0.16]) k.tone({ type: "square", from: 190, time: 0.1, gain: 0.09, at }); k.noise({ filter: "highpass", from: 2400, time: 0.5, gain: 0.12 }); } },
+  "saute-cru": { gap: 100, play: (k: Kit) => k.tone({ type: "sine", from: 260, to: 420, time: 0.14, gain: 0.26 }) },
+  "saute-dore": { gap: 100, play: (k: Kit) => { k.tone({ type: "sine", from: 220, to: 1100, time: 0.38, gain: 0.26 }); k.noise({ from: 700, to: 2600, time: 0.3, gain: 0.2 }); boom(k, 0.7); } },
+  "saute-brule": { gap: 100, play: (k: Kit) => { k.tone({ type: "sawtooth", from: 420, to: 900, time: 0.22, gain: 0.1 }); k.noise({ filter: "highpass", from: 3000, time: 0.45, gain: 0.16 }); } },
+  poubelle: { gap: 100, play: (k: Kit) => { k.tone({ type: "triangle", from: 240, to: 90, time: 0.2, gain: 0.2 }); k.noise({ from: 900, time: 0.1, gain: 0.2, at: 0.08 }); } },
   roulement: { gap: 110, play: (k: Kit) => { k.tone({ type: "sine", from: 180, to: 48, time: 0.3, gain: 0.3 }); k.noise({ from: 500, time: 0.08, gain: 0.18 }); } },
   maree: { gap: 300, play: (k: Kit) => { k.tone({ type: "sawtooth", from: 82, time: 0.9, gain: 0.2 }); k.noise({ from: 200, to: 1300, q: 0.6, time: 1.3, gain: 0.3, at: 0.2 }); } },
   trempee: { gap: 120, play: (k: Kit) => { k.noise({ from: 1300, to: 300, time: 0.22, gain: 0.25 }); k.tone({ type: "sine", from: 500, to: 160, time: 0.18, gain: 0.15 }); } },
@@ -228,6 +236,7 @@ export function playEvents(content: Content, state: GameState, events: GameEvent
       const tower = state.towers.find((t) => t.id === event.tower);
       if (tower) sfx(`tir-${tower.type}` in SOUNDS ? `tir-${tower.type}` : `tir-${content.towers[tower.type]!.faction}`);
     } else if (event.type === "pouvoir") sfx(`pouvoir-${event.kind}`);
+    else if ("cook" in event) sfx(`${event.type}-${event.cook}`);
     else if (event.type === "maree") sfx(event.look === "train" ? "train" : "maree");
     else sfx(event.type);
   }

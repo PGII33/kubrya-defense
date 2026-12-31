@@ -5,6 +5,7 @@ import { dailyContent, dailyOf } from "../src/core/daily";
 import { createDuel, loanOf, TRAVEL } from "../src/core/duel";
 import { pathLength, pointAt } from "../src/core/path";
 import { floodOf } from "../src/core/route";
+import { cookOf, type Cook } from "../src/core/skillet";
 import { BRANCH_LEVEL, canPlace, canSend, canUsePower, contentAs, createGame, isOver, isPedestal, seatOf, step, upgradeCost, asSeat } from "../src/core/sim";
 import type { Command, Content, GameState, PathIndex, TeamMember } from "../src/core/types";
 
@@ -17,6 +18,8 @@ export interface Plan {
   path?: PathIndex;
   /** Gardien à poser dès la troisième vague ; son pouvoir part dès qu'il touche assez de monde. */
   guardian?: string;
+  /** Cuisson à laquelle il fait sauter la poêle : à point par défaut. */
+  flip?: Cook | "jamais";
 }
 
 /** Emplacements triés du plus utile au moins utile : longueur de chemin à portée, moins le temps passé sous le suc. */
@@ -43,6 +46,8 @@ export function decide(content: Content, state: GameState, plan: Plan, slots = r
     const socle = plan.guardian && state.wave >= 3 ? socles.find((s) => canPlace(content, state, s, plan.guardian!)) : undefined;
     if (socle !== undefined) commands.push({ type: "poser", slot: socle, tower: plan.guardian! });
     if (canUsePower(content, state) && state.enemies.length >= 4) commands.push({ type: "pouvoir" });
+    // Un coup d'œil toutes les demi-secondes, sans calculer combien sauteront.
+    if (state.mechanic && cookOf(content, state) === (plan.flip ?? "dore")) commands.push({ type: "mecanique" });
     const type = plan.order[Math.min(count, plan.order.length - 1)]!;
     const path = plan.path ?? 0;
     const cheapest = own

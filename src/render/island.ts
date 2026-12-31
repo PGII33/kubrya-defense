@@ -25,6 +25,7 @@ export function bakeIsland(map: MapDef, main: Scenery, themes: Scenery[]): Voxel
       const p = pointAt(path, d);
       road.add(key(p.x, p.y));
     }
+  const hollow = new Set(map.hollow?.map(([x, y]) => key(x, y)));
   const slots = new Set(map.slots.map(([x, y]) => key(x, y)));
 
   const pedestals = new Set((map.pedestals ?? [map.pedestal]).map((slot) => key(...map.slots[slot]!)));
@@ -45,6 +46,12 @@ export function bakeIsland(map: MapDef, main: Scenery, themes: Scenery[]): Voxel
           if (along) boxes.push([vx - 1, vx + 2, -2, -2, vz - 1, vz - 1, "#a9b4c2"], [vx - 1, vx + 2, -2, -2, vz + 2, vz + 2, "#a9b4c2"]);
           if (across) boxes.push([vx - 1, vx - 1, -2, -2, vz - 1, vz + 2, "#a9b4c2"], [vx + 2, vx + 2, -2, -2, vz - 1, vz + 2, "#a9b4c2"]);
         }
+        continue;
+      }
+      if (hollow.has(key(x, y))) {
+        boxes.push(cell(x, y, -3, -2, theme.soil[1]!));
+        // Des braises sous la poêle.
+        if (theme.decor === "cuisine") boxes.push([x * N, x * N + 1, -2, -2, y * N, y * N + 1, "#ff7a3d"]);
         continue;
       }
       // Bords grignotés : Gloutombre est passé par là.

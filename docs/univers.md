@@ -114,6 +114,12 @@ Gloutombre a avalé les dernières secondes de l'année. Minuit ne peut plus son
 Sur **le Cadran**, les Rebâtisseurs remontent le temps heure par heure jusqu'à **la Luette de Gloutombre**, une cloche de chair qui a gobé les douze coups. Il faut la frapper pour qu'elle les rende, un par un.
 La Dernière Seconde s'échappe au passage. Les plus résolus en repartent avec un haut-de-forme : **Pip de minuit**.
 
+## La Chandeleur : La pâte qui monte
+
+Gloutombre a commandé mille crêpes d'un coup. Dans les Cuisines du volcan, la pâte déborde, et les ustensiles se sont mis dans la file pour en réclamer une.
+Le chemin passe au milieu de la plus grande poêle du monde. Les Rebâtisseurs tiennent le manche : tout client qui grésille finit par sauter.
+Au dernier service, la Langue de Gloutombre vient goûter en personne.
+
 ## Apparences des événements
 
 Chaque apparence remplace le modèle d'un ennemi pendant son événement. Les statistiques et l'identifiant de l'ennemi ne changent pas.
