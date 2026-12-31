@@ -7,6 +7,18 @@ Convention : `0.ÉTAPE.CORRECTION` tant que le jeu n'est pas complet, puis [SemV
 
 Chaque version a son étiquette git (`v0.2.0`) et s'affiche en bas du menu Histoire. Le numéro vient de `package.json`.
 
+## 1.2.0 (31 décembre)
+- En mode infini, en coop et en duel, on zoome et on se déplace sur la carte : pincer et glisser au doigt, ou molette, souris et clavier. « Recentrer » (ou 0) redonne toute l'île. Quand la carte s'agrandit, on garde sa vue.
+- Six événements rejoignent le Nouvel An, une semaine par an chacun. Chaque première victoire donne 150 Prismes et 1 Colle de plus.
+  - Chandeleur, du 2 au 8 février : « La pâte qui monte ». Le chemin passe dans une poêle. Fais sauter les monstres à point et ils repartent très loin. Trop tard, ça brûle et ils détalent.
+  - Saint-Valentin, du 14 au 20 février : « Le bal des Bibelots ». Les monstres viennent en couple. Si l'un tombe, tu as 3 secondes pour vaincre l'autre et gagner des Gravats ; ensuite, il devient furieux. Un bouton donne la consigne à tes tours : affaiblir les deux, ou achever.
+  - Pâques, 7 jours à partir du dimanche de Pâques : « La chasse aux œufs ». Tout arrive caché dans un œuf, qui cède après quatre coups, forts ou faibles. Certains ne cachent que du chocolat. Un autre grogne.
+  - Été, du 21 au 27 juin : « La plage de Gloutombre ». Pose un château de sable sur le chemin : les monstres au sol s'arrêtent pour le piétiner. S'il tient, il grandit.
+  - Halloween, du 25 au 31 octobre : « La nuit des Encyclopédies ». Tes tours ne visent que ce qui est éclairé, et les Chandelles ennemies éclairent le mieux. Mets-les sous verre, mais pas trop longtemps.
+  - Noël, du 25 au 31 décembre : « Le marché gelé ». Des paquets tombent sur les dalles. Pose une tour dessus, ou améliore celle qui s'y trouve : un niveau offert, des Gravats, ou une chaussette qui s'enfuit avec tes sous.
+- Au clavier, S sert au geste de chaque événement.
+- Les portraits ne sortent plus vides sur certaines cartes graphiques.
+
 ## 1.1.0 (30 décembre)
 - Événements saisonniers : le calendrier est prêt. Chacun dure une semaine et revient chaque année. La première victoire donne 150 Prismes et 1 Colle de plus, une fois par année.
 - Nouvel An, du 1er au 7 janvier : « Le compte à rebours », sur une carte en forme de cadran.
