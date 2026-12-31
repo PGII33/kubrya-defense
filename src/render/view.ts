@@ -401,6 +401,8 @@ export class View {
       camera.position.set(center.x, center.y + distance * 0.16, center.z + distance);
       camera.lookAt(center);
       this.renderer.render(scene, camera);
+      // Sans attendre la carte graphique, certaines rendent une image vide.
+      this.renderer.getContext().finish();
       result[id] = this.canvas.toDataURL();
       scene.remove(actor.group);
     }
