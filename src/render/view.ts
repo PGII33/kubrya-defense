@@ -389,6 +389,8 @@ export class View {
     const camera = new PerspectiveCamera(28, 1, 0.1, 20);
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(size, size, false);
+    const copy = Object.assign(document.createElement("canvas"), { width: size, height: size }).getContext("2d")!;
+    const empty = copy.canvas.toDataURL();
     const result: Record<string, string> = {};
     for (const id of ids) {
       const actor = this.actor(id);
@@ -396,15 +398,20 @@ export class View {
       scene.add(actor.group);
       // Cadre selon la taille réelle du modèle.
       const box = new Box3().setFromObject(actor.group);
-      const size = box.getSize(new Vector3());
+      const bulk = box.getSize(new Vector3());
       const center = box.getCenter(new Vector3());
-      const distance = Math.max(size.y, Math.hypot(size.x, size.z) * 0.85) * 2.25 + size.z / 2;
+      const distance = Math.max(bulk.y, Math.hypot(bulk.x, bulk.z) * 0.85) * 2.25 + bulk.z / 2;
       camera.position.set(center.x, center.y + distance * 0.16, center.z + distance);
       camera.lookAt(center);
-      this.renderer.render(scene, camera);
-      // Sans attendre la carte graphique, certaines rendent une image vide.
-      this.renderer.getContext().finish();
-      result[id] = this.canvas.toDataURL();
+      // Sur certaines cartes graphiques, une image sort parfois vide : on la redessine.
+      for (let tries = 0; tries < 5; tries++) {
+        this.renderer.render(scene, camera);
+        this.renderer.getContext().finish();
+        copy.clearRect(0, 0, size, size);
+        copy.drawImage(this.canvas, 0, 0);
+        result[id] = copy.canvas.toDataURL();
+        if (result[id] !== empty) break;
+      }
       scene.remove(actor.group);
     }
     return result;
