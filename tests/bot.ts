@@ -3,6 +3,7 @@ import { chooseRelic, chooseTheme, createEndless, offerOf, relicOffer } from "..
 import { ballot, createCoop, stepCoop, type Order } from "../src/core/coop";
 import { dailyContent, dailyOf } from "../src/core/daily";
 import { createDuel, loanOf, TRAVEL } from "../src/core/duel";
+import { darkOf, isCandle, timeToLift, type DarkState } from "../src/core/dark";
 import { pathLength, pointAt } from "../src/core/path";
 import { floodOf } from "../src/core/route";
 import { shellsOf } from "../src/core/shells";
@@ -23,6 +24,8 @@ export interface Plan {
   flip?: Cook | "jamais";
   /** Pâques : « non » pour jouer comme si les œufs étaient des monstres ordinaires. */
   hunt?: "non";
+  /** Halloween : le verre au bon moment par défaut, sinon jamais, ou posé une fois pour toutes. */
+  glass?: "jamais" | "toujours";
 }
 
 /** Emplacements triés du plus utile au moins utile : longueur de chemin à portée, moins le temps passé sous le suc. */
@@ -74,6 +77,11 @@ export function decide(content: Content, state: GameState, plan: Plan, slots = r
     if (canUsePower(content, state) && state.enemies.length >= 4) commands.push({ type: "pouvoir" });
     // Un coup d'œil toutes les demi-secondes, sans calculer combien sauteront.
     if (state.mechanic && cookOf(content, state) === (plan.flip ?? "dore")) commands.push({ type: "mecanique" });
+    // Sous verre tant qu'il reste quelqu'un d'autre à voir, sauf quand l'une d'elles approche du Noyau.
+    if (darkOf(content) && plan.glass !== "jamais" && state.enemies.some((e) => isCandle(content, e))) {
+      const want = plan.glass === "toujours" || !timeToLift(content, state);
+      if ((state.mechanic as DarkState).glass !== want) commands.push({ type: "mecanique" });
+    }
     const type = plan.order[Math.min(count, plan.order.length - 1)]!;
     const path = plan.path ?? 0;
     const hunts = shellsOf(content) && plan.hunt !== "non";

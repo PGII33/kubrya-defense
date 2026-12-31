@@ -13,6 +13,9 @@
     "noms": { "theiere": "Théière poussin", "chaussette": "Chaussette de garenne", "botte": "Nid botté" },
     "recompense": { "prismes": 150, "colle": 1 } },
   { "id": "ete", "nom": "Été", "debut": "06-21", "duree": 7, "niveaux": [], "reskins": { "bocal": "ete-bocal", "botte": "ete-botte", "parapluie": "ete-parapluie" },"recompense": { "prismes": 150, "colle": 1 } },
-  { "id": "halloween", "nom": "Halloween", "debut": "10-25", "duree": 7, "niveaux": [], "reskins": { "chandelle": "hal-chandelle", "parapluie": "hal-parapluie", "encyclopedie": "hal-encyclopedie" },"recompense": { "prismes": 150, "colle": 1 } },
+  { "id": "halloween", "nom": "Halloween", "debut": "10-25", "duree": 7, "niveaux": ["nuit-des-encyclopedies"],
+    "reskins": { "chandelle": "hal-chandelle", "parapluie": "hal-parapluie", "encyclopedie": "hal-encyclopedie" },
+    "noms": { "chandelle": "Chandelle citrouille", "parapluie": "Chauve-pluie", "encyclopedie": "Grimoire affamé" },
+    "recompense": { "prismes": 150, "colle": 1 } },
   { "id": "noel", "nom": "Noël", "debut": "12-25", "duree": 7, "niveaux": [], "reskins": { "ourson": "noel-ourson", "boule": "noel-boule", "bocal": "noel-bocal" },"recompense": { "prismes": 150, "colle": 1 } }
 ]

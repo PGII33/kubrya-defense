@@ -398,6 +398,8 @@ export type GameEvent =
   /** Un coup fend une coquille ; left : coups restants. Puis l'œuf éclot ; who : son occupant, vide pour du chocolat. late : resté entier jusqu'au nid. */
   | { type: "fissure"; x: number; y: number; left: number }
   | { type: "eclosion"; x: number; y: number; id: number; who: string; late: boolean }
+  /** Les Chandelles passent sous verre, ou en sortent. */
+  | { type: "verre"; on: boolean }
   /** Un ennemi est avalé ; by : par une tour ou par un boss. */
   | { type: "avale"; x: number; y: number; by: "tour" | "boss" }
   /** Une liane attache ces ennemis. */
