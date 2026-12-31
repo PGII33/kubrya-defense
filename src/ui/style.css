@@ -592,6 +592,7 @@ button.keeper:hover { filter: brightness(1.1); }
 #gesture[data-look=verre] em, #gesture[data-look=flamme] em, #gesture[data-look=alerte] em { border-color: #0000; background: none; }
 #gesture[data-look=verre] em, #gesture[data-look=alerte] em { border-color: #cfe9ff; border-radius: 50% 50% 6px 6px; background: #cfe9ff33; }
 #gesture[data-look=verre] em::before, #gesture[data-look=flamme] em::before, #gesture[data-look=alerte] em::before { width: 16px; height: 22px; border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%; background: radial-gradient(circle at 50% 75%, #fff6df 25%, #ff9b3d 60%); }
+#gesture[data-look=verre] small, #gesture[data-look=flamme] small, #gesture[data-look=alerte] small { display: block; float: none; line-height: 1.2; }
 #gesture[data-look=alerte] { box-shadow: 0 4px 0 var(--edge), inset 0 0 0 3px var(--gold); animation: ready .35s ease-in-out infinite alternate; }
 #gesture i { position: relative; clear: both; display: flex; align-items: flex-end; gap: 2px; height: 14px; margin-top: 4px; }
 #gesture s { height: 7px; border-radius: 3px; background: #d8cdb0; text-decoration: none; }
@@ -607,6 +608,8 @@ button.keeper:hover { filter: brightness(1.1); }
   #power:not([hidden]) + #gesture { padding: 4px 8px 4px 6px; gap: 6px; }
   #power:not([hidden]) + #gesture b { display: block; font-size: 16px; white-space: nowrap; }
   #power:not([hidden]) + #gesture small { display: none; }
+  #power:not([hidden]) + #gesture:is([data-look=verre], [data-look=flamme], [data-look=alerte]) b { font-size: 14px; }
+  #power:not([hidden]) + #gesture:is([data-look=verre], [data-look=flamme], [data-look=alerte]) em { width: 32px; }
   #stage:has(#gesture:not([hidden])) #power { padding: 4px 8px 4px 4px; gap: 5px; }
   #stage:has(#gesture:not([hidden])) #power img { width: 38px; height: 38px; }
   #stage:has(#gesture:not([hidden])) #power b { display: block; overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }

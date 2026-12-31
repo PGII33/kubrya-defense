@@ -43,6 +43,14 @@ it("la chasse aux œufs : des tours lourdes après le nid sauvent une équipe le
   expect(ends({ ...slow, hunt: "non" }).filter((hp) => hp > 0).length).toBeLessThanOrEqual(1);
   expect(total(ends(PLANS.complete))).toBeGreaterThan(total(ends({ ...PLANS.complete, hunt: "non" })) * 1.2);
 }, 120_000);
+it("la nuit des Encyclopédies : mettre les Chandelles sous verre au bon moment aide, les y oublier perd la partie", () => {
+  const ends = (plan: Parameters<typeof play>[1]) => [1, 2, 3, 4, 5].map((seed) => play("nuit-des-encyclopedies", plan, seed).coreHp);
+  const total = (plan: Parameters<typeof play>[1]) => ends(plan).reduce((a, b) => a + b);
+  expect(Math.min(...ends(PLANS.depart))).toBeGreaterThan(0);
+  expect(total(PLANS.depart)).toBeGreaterThan(total({ ...PLANS.depart, glass: "jamais" }) * 2);
+  expect(total(PLANS.complete)).toBeGreaterThan(total({ ...PLANS.complete, glass: "jamais" }));
+  for (const plan of [PLANS.depart, evolved]) expect(total({ ...plan, glass: "toujours" })).toBe(0);
+}, 120_000);
 it.each(LEVELS)("niveau %s en Indigeste : gagnable avec une équipe évoluée", (id) => {
   expect(play(`${id}+`, evolved).phase).toBe("victoire");
 }, 60_000);

@@ -9,7 +9,7 @@ import type { EventScene, Place } from "./mechanics";
 /** Précision de la carte des lumières, en points par case, et marge autour de l'île. */
 const GRAIN = 10, MARGIN = 2;
 /** Un point garde sa distance au bord de la lumière la plus proche, de -SPAN à +SPAN cases, sur 8 bits. Le bord reste net à toute taille d'écran. */
-const SPAN = 2;
+const SPAN = 1;
 const MAX_CELLS = 420, MAX_CAGES = 24;
 const GLASS = "#cfe9ff";
 /** Un ennemi dans le noir : une silhouette. */
@@ -34,7 +34,7 @@ export class Dark implements EventScene {
   readonly group = new Group();
   private cells = new InstancedMesh(new BoxGeometry(1, 1, 0.01), new MeshBasicMaterial({ depthTest: false }), MAX_CELLS);
   private bars = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: GLASS }), MAX_CAGES * CAGE.length);
-  private panes = new InstancedMesh(new BoxGeometry(0.76, 0.98, 0.76), new MeshBasicMaterial({ color: GLASS, transparent: true, opacity: 0.2, depthWrite: false }), MAX_CAGES);
+  private panes = new InstancedMesh(new BoxGeometry(0.76, 0.98, 0.76), new MeshBasicMaterial({ color: GLASS, transparent: true, opacity: 0.14, depthWrite: false }), MAX_CAGES);
   private content: Content | null = null;
   private place!: Place;
   private origin = new Vector3();
@@ -154,7 +154,7 @@ uniform vec3 uPick;`).replace("#include <opaque_fragment>", `#include <opaque_fr
       const before = this.shades.get(enemy.id) ?? goal;
       const shade = calm ? goal : before + (goal - before) * Math.min(1, dt * 12);
       this.shades.set(enemy.id, shade);
-      const big = def.boss ? 2 : def.coreDamage > 1 ? 1.5 : 1;
+      const big = def.coreDamage > 1 ? 1.5 : 1;
       if (shade > 0.02) for (const part of actor.children as Mesh<BoxGeometry, MeshLambertMaterial>[]) {
         const { color } = part.material;
         color.lerp(this.color.copy(color).multiply(SHADE), shade);
@@ -162,7 +162,9 @@ uniform vec3 uPick;`).replace("#include <opaque_fragment>", `#include <opaque_fr
       // Dans le noir, il reste deux yeux. En amande pour ce qui vole.
       if (goal && (calm || (this.time + enemy.id * 0.73) % 3.1 > 0.13)) {
         const [w, h] = def.flying ? [0.17, 0.075] : [0.1, 0.14];
-        for (const side of [-1, 1]) this.cell(at, side * 0.12 * big, 0.45 * big, w * big, h * big, "#ffe98a");
+        // L'Œil n'est dans le noir que paupière fermée : il n'en reste qu'une fente.
+        if (def.boss) this.cell(at, 0, 0.8, 0.75, 0.09, "#ffe98a");
+        else for (const side of [-1, 1]) this.cell(at, side * 0.12 * big, 0.45 * big, w * big, h * big, "#ffe98a");
       }
       if (isGlassed(content, state, enemy) && cage < MAX_CAGES) this.cage(cage++, at, big === 1 ? 1 : 1.45);
       if (isGlassed(content, { mechanic: { id: "noir", glass: true } }, enemy)) this.candles.push(at);

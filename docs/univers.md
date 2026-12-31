@@ -126,6 +126,12 @@ Gloutombre a pondu. Personne ne veut savoir comment. Des œufs roulent sur l'Îl
 Au milieu du chemin, un nid de paille bien chaud. Les Rebâtisseurs cassent les coquilles avant : c'est plus sûr que d'attendre de voir qui en sort.
 Au fond du dernier panier, la Mâchoire de Gloutombre a gardé sa coquille pour faire la surprise.
 
+## Halloween : La nuit des Encyclopédies
+
+Quelqu'un a éteint la lumière du grenier. Gloutombre dit que ce n'est pas lui, la bouche pleine d'ampoules.
+Dans le noir, les livres ont faim, et les parapluies pendent la tête en bas. Seules les Chandelles y voient clair : les Rebâtisseurs les mettent sous globe, le temps de compter les dents des autres.
+À la dernière page, l'Œil de Gloutombre s'ouvre en grand. C'est la seule lampe qu'il n'a pas mangée.
+
 ## Apparences des événements
 
 Chaque apparence remplace le modèle d'un ennemi pendant son événement. Les statistiques et l'identifiant de l'ennemi ne changent pas.

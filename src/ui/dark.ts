@@ -25,7 +25,7 @@ const cells = (n: number) => `${String(n).replace(".", ",")} case`;
 
 export const DARK: Guide = {
   title: "Le noir",
-  text: "Une tour ne vise que ce qui est éclairé, et n'éclaire que tout près d'elle. Une Chandelle ennemie éclaire bien plus loin. Mets-les sous verre : tes tours les épargnent, elles ne soignent plus, et tu vois les autres. Pense à enlever le verre avant qu'elles n'atteignent le Noyau.",
+  text: "Tes tours ne visent que ce qui est éclairé, et les Chandelles ennemies éclairent bien mieux qu'elles. Mets-les sous verre pour les épargner, puis enlève le verre avant qu'elles n'atteignent le Noyau.",
   notes: {
     chandelle: "Éclaire ses voisins, et les soigne. Sous verre, elle ne fait plus qu'éclairer. À éteindre en dernier.",
     chandelier: "Élite : éclaire et soigne encore plus loin. Il marche au pas des gros grimoires : garde-le allumé.",
@@ -41,7 +41,7 @@ export const DARK: Guide = {
       const look = time ? "alerte" : glass ? "verre" : "flamme";
       if (button.dataset.look !== look) button.dataset.look = look;
       const [title, text] = time ? ["Enlève le verre !", time === "proches" ? "Une Chandelle approche" : "Il ne reste qu'elles"]
-        : glass ? ["Enlever le verre", "Chandelles à l'abri"] : ["Mettre sous verre", "Chandelles sans abri"];
+        : glass ? ["Enlever le verre", "Chandelles épargnées"] : ["Mettre sous verre", "Épargne les Chandelles"];
       for (const [tag, words] of [["b", title], ["small", text]] as const) {
         const node = button.querySelector(tag)!;
         if (node.textContent !== words) node.textContent = words;
@@ -67,7 +67,7 @@ type Scene = { content: Content; state: GameState } | null;
 const glassed = (game: Scene) => (game?.state.mechanic as DarkState | undefined)?.glass ?? false;
 /** Trois bulles : ce que voit une tour, poser le verre, puis l'enlever à temps. La partie attend les deux gestes. */
 export const DARK_STEPS: Step[] = [
-  { text: () => "Quelqu'un a éteint la lumière. Tes tours ne visent que ce qui est éclairé, et n'éclairent que tout près d'elles. Dans le noir, tu ne verras que des yeux.", target: () => "entree" },
+  { text: () => "Quelqu'un a éteint la lumière. Tes tours ne visent que ce qui est éclairé, et n'éclairent que tout près d'elles.", target: () => "noyau" },
   { text: () => "Une Chandelle ! Elle éclaire tous ses voisins. Mets-la sous verre : tes tours l'épargneront, et verront les autres.", target: () => "#gesture",
     when: ({ game }) => glassed(game) || !!game?.state.enemies.some((e) => isCandle(game.content, e) && e.dist > 2.5), done: ({ game }) => glassed(game), hold: true },
   { text: () => "Sous verre, elle marche toujours vers le Noyau ! Enlève le verre, et laisse tes tours souffler dessus.", target: () => "#gesture",

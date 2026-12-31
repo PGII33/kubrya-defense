@@ -115,7 +115,7 @@ Sept événements reviennent chaque année (`data/evenements.json`, règles dans
 | Halloween | 25 octobre |
 | Noël | 25 décembre |
 
-- Un événement ne se montre que pendant sa fenêtre, et seulement s'il a un niveau. Le Nouvel An, la Chandeleur et Pâques en ont un. Un événement est ouvert à tous, sans niveau à gagner avant.
+- Un événement ne se montre que pendant sa fenêtre, et seulement s'il a un niveau. Le Nouvel An, la Chandeleur, Pâques et Halloween en ont un. Un événement est ouvert à tous, sans niveau à gagner avant.
 - Ses niveaux restent hors de l'Histoire : ils n'ouvrent rien, n'ont pas d'Indigeste, et ne servent ni au défi du jour, ni au mode infini, ni aux duels.
 - Une victoire paie comme un niveau : ses Prismes et un butin. La première de l'année ajoute 150 Prismes et 1 Colle, une fois par événement. Une défaite paie comme ailleurs.
 - Avec un compte, l'heure du serveur décide. Une partie commencée avant la fin se paie encore 2 h après. Jouée hors ligne, elle doit donc arriver avant ce délai.
@@ -130,9 +130,9 @@ Un niveau peut porter `mechanic` : `{ "id": "…", … }`, transmis à la partie
 
 | Table | Fichier de la poêle | Ce qu'on y branche |
 |---|---|---|
-| `HOOKS`, dans `src/core/mechanics.ts` | `src/core/skillet.ts` | Les règles. `start` et `copy` : la mémoire de la mécanique (`GameState.mechanic`). `tick` : à chaque pas. `act` : le bouton. `pace` : la vitesse d'un ennemi. `stock` : prépare vagues et ennemis avant la partie. `parry` : un ennemi va perdre de la vie, vrai s'il est protégé. `turn` : des ennemis en deviennent d'autres, à la même place |
-| `scenesOf`, dans `src/render/mechanics.ts` | `src/render/skillet.ts` | Le décor animé. `load`, `update`, `handle` (un événement du jeu), `pose` (retouche d'un ennemi). Les modèles vont dans `MODELS` |
-| `GUIDES`, dans `src/ui/mechanics.ts` | `src/ui/skillet.ts` | Les mots. `title` et `text` : la fiche du niveau. `button` : le bouton en bas de la carte. `says` : le message d'un événement du jeu. `mystery` : la fiche tait le boss et les vagues de chaque danger |
+| `HOOKS`, dans `src/core/mechanics.ts` | `src/core/skillet.ts` | Les règles. `start` et `copy` : la mémoire de la mécanique (`GameState.mechanic`). `tick` : à chaque pas. `act` : le bouton. `pace` : la vitesse d'un ennemi. `stock` : prépare vagues et ennemis avant la partie. `parry` : un ennemi va perdre de la vie, vrai s'il est protégé. `turn` : des ennemis en deviennent d'autres, à la même place. `sight` : qui peut être visé, par une tour, un rebond ou un essaim. `hush` : un soigneur ne soigne plus |
+| `scenesOf`, dans `src/render/mechanics.ts` | `src/render/skillet.ts` | Le décor animé. `load`, `update`, `handle` (un événement du jeu), `pose` (retouche d'un ennemi), `paint` (matière de l'île), `select` (dalle et portée montrées). Les modèles vont dans `MODELS` |
+| `GUIDES`, dans `src/ui/mechanics.ts` | `src/ui/skillet.ts` | Les mots. `title` et `text` : la fiche du niveau. `button` : le bouton en bas de la carte. `says` : le message d'un événement du jeu. `mystery` : la fiche tait le boss et les vagues de chaque danger. `notes` : remplace la note d'un ennemi ou le conseil d'un danger. `about` : une ligne dans le panneau d'une dalle ou d'une tour |
 
 - **Mémoire** : du JSON, avec un `id`, ajouté à l'union `MechanicState`. Ce qui concerne un ennemi s'y range par son numéro, sans ajouter de champ à `Enemy`. `copy` recopie aussi les listes : un pas ne modifie jamais l'état reçu. Sans mémoire ni bouton, comme le Cadran, il suffit de lire `content.mechanic`.
 - **Autre moment** (arrivée d'un ennemi, coup reçu, visée, pose d'une tour…) : une fonction de plus dans `Hooks`, et un seul appel dans `sim.ts`.
@@ -204,6 +204,40 @@ Sur l'Île mal mâchée, douze vagues de Théières, de Chaussettes, de Bottes e
 | Complète, non évoluée | 10, Noyau 12 à 19 | 10, Noyau 3 à 14 |
 | Complète, évoluée | 10, Noyau 8 à 18 | 10, Noyau 5 à 11 |
 | Lente, sans aucune tour rapide | 9, Noyau 2 à 10 | 1, Noyau 3 |
+
+### Halloween : La nuit des Encyclopédies
+Dans le Grenier des orages, douze vagues d'Encyclopédies, de Parapluies et de Chandelles, avec leurs élites, puis l'Œil de Gloutombre. Il fait nuit (`mechanic` « noir », `src/core/dark.ts`).
+- **La lumière** : des disques nets, en cases. Une tour éclaire à 1,3, quels que soient son niveau et sa portée, même assommée. Le Noyau, à 2. Une Chandelle, à 2,6 ; un Grand chandelier, à 3,2. Un ennemi qui brûle, à 0,7.
+- **La visée** : une tour ne vise que ce qui est éclairé, par elle ou par n'importe quoi d'autre. Volants et élites aussi.
+- **Sous verre** (bouton ou touche S, sans coût ni attente) : toutes les Chandelles, petites et grandes, présentes et à venir. Le verre arrête tout sauf la lumière : elles ne perdent aucune vie, aucune tour ne les vise, et elles ne soignent plus personne. Elles avancent, ralentissent et reculent comme avant, et croquent le Noyau si on les oublie. Le même bouton enlève le verre.
+  Il prévient quand il ne reste qu'elles, ou quand l'une d'elles est à 14 cases du Noyau.
+- **Ce que le noir change** :
+
+| Attaque | Dans le noir |
+|---|---|
+| Tir, attache, renvoi, essaim | Ne vise que ce qui est éclairé. Un tir déjà parti touche quand même |
+| Rebond, essaim qui change de proie | Ne trouve que ce qui est éclairé |
+| Onde, attroupement | Part si quelqu'un est en vue, puis touche tout son cercle, noir compris |
+| Explosion, nuage | Se place sur une cible éclairée, puis touche tout ce qui s'y trouve |
+| Alliés, pouvoirs de gardien | N'ont pas besoin d'y voir |
+| Élan (Bernique) | Perd sa cible quand elle quitte la lumière |
+
+- **L'Œil** brille à 2 cases tant qu'il est ouvert. Paupière fermée, il est presque invincible, et il n'éclaire plus : sans autre lumière, les tours visent ailleurs.
+- **Une tour qui attend dit pourquoi** : au-dessus d'elle, « ? » si quelqu'un est à portée mais dans le noir, un globe si elle ne voit que des Chandelles sous verre. Son panneau le dit en toutes lettres.
+- **Aperçu** : une dalle choisie montre ce que la tour éclairerait, et hachure ce qui serait à portée mais dans le noir.
+- **Lisible sans les couleurs** : un liseré clair au bord de chaque halo, deux yeux pour un ennemi dans le noir (en amande s'il vole), un globe autour de chaque Chandelle épargnée.
+- **Rendu** (`src/render/dark.ts`) : aucune lumière dynamique. Une petite image, refaite à chaque instant, dit où il fait clair, et la matière de l'île la lit. Yeux, panneaux et globes tiennent en trois appels de rendu en tout.
+- **Butin** : Chandelle, Encyclopédie, Parapluie ou 2 Colle.
+- Équilibre des robots, sur dix graines (victoires, puis Noyau restant). Le robot met le verre dès qu'une Chandelle est là, et l'enlève quand le bouton prévient :
+
+| Équipe | Verre au bon moment | Jamais | Oublié |
+|---|---|---|---|
+| Départ | 10, Noyau 7 à 12 | 9, Noyau 1 à 7 | 0 |
+| Capturée dans l'Histoire | 10, Noyau 12 | 10, Noyau 12 | 0 |
+| Complète, non évoluée | 10, Noyau 16 | 10, Noyau 12 à 16 | 0 |
+| Complète, évoluée | 10, Noyau 15 à 20 | 10, Noyau 19 à 20 | 0 |
+
+Une équipe évoluée tue assez vite pour se passer du verre. Les Chandelles sont alors un danger comme un autre.
 
 ### Tenues
 Une tenue change l'apparence d'un personnage, rien d'autre. Décrites dans `data/tenues.json` (personnage, nom, modèle ; le modèle suivi de « -2 » pour la forme évoluée), possédées pour toujours (`Profile.outfits`), portées ou retirées dans sa fiche (`Profile.worn`).
