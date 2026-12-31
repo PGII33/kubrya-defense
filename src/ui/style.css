@@ -599,6 +599,22 @@ button.keeper:hover { filter: brightness(1.1); }
 #gesture[data-look=dore] { background: var(--gold); color: #35260a; animation: ready .35s ease-in-out infinite alternate; }
 #gesture[data-look=dore] small { color: inherit; }
 #gesture[data-look=brule] { box-shadow: 0 4px 0 var(--edge), inset 0 0 0 3px var(--red); }
+/* Le château de sable : quatre tours qui s'ajoutent, et la barre de ce qu'il lui reste */
+#gesture .keep { flex: none; width: 44px; height: 40px; display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding: 4px; border-radius: 6px; background: var(--ink); }
+#gesture .keep q { width: 7px; height: 10px; border: 2px dashed #6d7794; border-bottom: 0; quotes: none; }
+#gesture .keep q:nth-child(2) { height: 16px; } #gesture .keep q:nth-child(3) { height: 23px; } #gesture .keep q:nth-child(4) { height: 30px; }
+#gesture:is([data-size="1"], [data-size="2"], [data-size="3"], [data-size="4"]) .keep q:nth-child(1), #gesture:is([data-size="2"], [data-size="3"], [data-size="4"]) .keep q:nth-child(2),
+#gesture:is([data-size="3"], [data-size="4"]) .keep q:nth-child(3), #gesture[data-size="4"] .keep q:nth-child(4) { border: 0; background: #ffe0a0; }
+#gesture .keep-text b { display: block; }
+#gesture .keep-text small { float: none; display: block; line-height: 1.2; }
+#gesture .keep-bar { height: 7px; margin-top: 3px; border-radius: 4px; overflow: hidden; background: var(--ink); }
+#gesture .keep-bar u { position: static; margin: 0; height: 100%; border-radius: 0; background: #ffe0a0; box-shadow: none; }
+#gesture:is([data-look=a-poser], [data-look=tombe]) .keep-bar { display: none; }
+#gesture[data-look=a-poser] { box-shadow: 0 4px 0 var(--edge), inset 0 0 0 3px var(--gold); }
+#gesture[data-look=tombe] .keep q { transform: rotate(18deg); }
+#gesture[data-look=assiege] { box-shadow: 0 4px 0 var(--edge), inset 0 0 0 3px var(--red); }
+.aim-row { display: flex; gap: 8px; }
+.aim-row .btn { flex: 1; }
 @media (max-width: 480px), (orientation: landscape) and (max-height: 500px) {
   #power:not([hidden]) + #gesture { padding: 4px 8px 4px 6px; gap: 6px; }
   #power:not([hidden]) + #gesture b { display: block; font-size: 16px; white-space: nowrap; }

@@ -4,6 +4,7 @@ import { clockHaste, clockOf, litSlots, tollsOf, waveName, waveTitle } from "../
 import { floodOf, turnsAt, wayOf } from "../core/route";
 import { waveIncome } from "../core/rules";
 import { guideOf } from "./mechanics";
+import type { Aiming } from "./aim";
 import { AURA, powerText, SEAT_COLORS, statsOf } from "./labels";
 import { escape } from "./room";
 import { cardAt, tapCard } from "./placement";
@@ -21,6 +22,8 @@ export interface HudActions {
   arm(card: string | null): void;
   /** Mode infini : rouvre le choix du prochain thème. */
   choose(): void;
+  /** Événement : ouvre la visée d'une case du chemin, ou confirme celle qui est montrée. */
+  aim(): void;
   /** Coop : un joueur de la bande du haut a été touché. */
   mate(seat: number): void;
   /** Le bouton du pouvoir vient d'apparaître ou de disparaître : la carte doit lui laisser la place. */
@@ -125,7 +128,10 @@ export class Hud {
     else if (action === "close") this.actions.close();
     else if (action === "choose") this.actions.choose();
     else if (action === "power") this.actions.send({ type: "pouvoir" });
-    else if (action === "gesture") this.actions.send({ type: "mecanique" });
+    else if (action === "gesture" || action === "aim-ok") {
+      if (guideOf(this.content)?.aim) this.actions.aim();
+      else this.actions.send({ type: "mecanique" });
+    }
     else if (action === "raid") this.actions.send({ type: "envoyer", pack: button.dataset.pack! });
     else if (action === "launch") this.actions.send({ type: "lancerVague" });
     else if (action === "auto") {
@@ -187,7 +193,7 @@ export class Hud {
     setTimeout(() => core.classList.remove("hurt"), 350);
   }
 
-  update(state: GameState, slot: number | null, paused: boolean, speed: number, armed: string | null) {
+  update(state: GameState, slot: number | null, paused: boolean, speed: number, armed: string | null, aiming: Aiming | null = null) {
     this.state = state;
     this.armed = armed;
     this.text("#core span", String(state.coreHp));
@@ -216,7 +222,8 @@ export class Hud {
     const relics = state.run?.relics ?? [];
     if (this.relics.childElementCount !== relics.length) this.relics.innerHTML = relics.map((id) => `<img src="${this.faces[`relique-${id}`]}" alt="" />`).join("");
     const tower = slot === null ? undefined : state.towers.find((t) => t.slot === slot);
-    const key = slot === null ? `vague ${state.wave} ${state.phase === "choix"}` : tower ? `tour ${tower.id} ${tower.level} ${manages(state, tower)} ${tower.target} ${this.auraKey(tower)} ${this.juice(slot!)} ${this.clock(slot!)}` : `slot ${slot} ${this.juice(slot)} ${this.clock(slot)}`;
+    const aim = aiming && guideOf(this.content)?.aim?.panel(this.content, state, aiming.at);
+    const key = aim ? `vise ${JSON.stringify(aim)}` : slot === null ? `vague ${state.wave} ${state.phase === "choix"}` : tower ? `tour ${tower.id} ${tower.level} ${manages(state, tower)} ${tower.target} ${this.auraKey(tower)} ${this.juice(slot!)} ${this.clock(slot!)}` : `slot ${slot} ${this.juice(slot)} ${this.clock(slot)}`;
     if (key !== this.key || nextIsFree(state) !== this.free) {
       this.free = nextIsFree(state);
       // Seulement si l'on vient d'améliorer cette tour, pas si on l'ouvre.
@@ -224,7 +231,7 @@ export class Hud {
       this.key = key;
       this.sellAt = -Infinity;
       if (upgraded && choosesBranch(defOf(this.content, tower), state, tower)) this.choiceAt = performance.now();
-      this.panel.innerHTML = slot === null ? this.waveHtml() : tower ? this.towerHtml(tower) : this.slotHtml(slot);
+      this.panel.innerHTML = aim ? `<div class="aiming"><h2>${aim.title}</h2><p>${aim.text}</p></div><div class="aim-row"><button class="btn" data-do="close">Annuler</button>${aim.ok ? `<button class="btn go" data-do="aim-ok">${aim.ok}</button>` : ""}</div>` : slot === null ? this.waveHtml() : tower ? this.towerHtml(tower) : this.slotHtml(slot);
     }
     this.refresh(slot, tower);
   }

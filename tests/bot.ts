@@ -5,8 +5,9 @@ import { dailyContent, dailyOf } from "../src/core/daily";
 import { createDuel, loanOf, TRAVEL } from "../src/core/duel";
 import { pathLength, pointAt } from "../src/core/path";
 import { floodOf } from "../src/core/route";
+import { castleCells, castleIn } from "../src/core/castle";
 import { cookOf, type Cook } from "../src/core/skillet";
-import { BRANCH_LEVEL, canPlace, canSend, canUsePower, contentAs, createGame, isOver, isPedestal, seatOf, step, upgradeCost, asSeat } from "../src/core/sim";
+import { BRANCH_LEVEL, levelOf, canPlace, canSend, canUsePower, contentAs, createGame, isOver, isPedestal, seatOf, step, upgradeCost, asSeat } from "../src/core/sim";
 import type { Command, Content, GameState, PathIndex, TeamMember } from "../src/core/types";
 
 export interface Plan {
@@ -20,6 +21,8 @@ export interface Plan {
   guardian?: string;
   /** Cuisson à laquelle il fait sauter la poêle : à point par défaut. */
   flip?: Cook | "jamais";
+  /** Où il pose le château de sable : là où le plus de tours frappent par défaut. */
+  castle?: "jamais" | "entree" | "noyau";
 }
 
 /** Emplacements triés du plus utile au moins utile : longueur de chemin à portée, moins le temps passé sous le suc. */
@@ -36,6 +39,22 @@ export function rankSlots({ map, waves }: Content): number[] {
   return map.slots.map((_, i) => i).filter((i) => !isPedestal(map, i)).sort((a, b) => cover[b]! - cover[a]! || a - b);
 }
 
+/** Case où les tours couvrent le mieux le pied du château, comptées selon leur prix. La même tant qu'une autre n'est pas nettement meilleure. */
+function castleSpot(content: Content, state: GameState, where: Plan["castle"]): number | null {
+  const own = castleIn(state);
+  const cells = castleCells(content);
+  if (!own || where === "jamais") return null;
+  if (where) return where === "entree" ? cells[0]! : cells.at(-1)!;
+  const worth = (at: number) => state.towers.reduce((sum, t) => {
+    const [x, y] = content.map.slots[t.slot]!;
+    const p = pointAt(content.map.path, at - 0.7);
+    const level = levelOf(content, t);
+    return sum + (level.damage && (p.x - x) ** 2 + (p.y - y) ** 2 <= level.range ** 2 ? t.invested : 0);
+  }, 0);
+  const best = cells.reduce((a, b) => (worth(b) > worth(a) ? b : a));
+  return own.at !== null && worth(best) <= worth(own.at) * 1.15 ? null : best;
+}
+
 /** Joueur automatique simple : pose dans l'ordre, puis améliore la tour la moins chère à améliorer. */
 export function decide(content: Content, state: GameState, plan: Plan, slots = rankSlots(content)): Command[] {
   const commands: Command[] = [];
@@ -48,6 +67,8 @@ export function decide(content: Content, state: GameState, plan: Plan, slots = r
     if (canUsePower(content, state) && state.enemies.length >= 4) commands.push({ type: "pouvoir" });
     // Un coup d'œil toutes les demi-secondes, sans calculer combien sauteront.
     if (state.mechanic && cookOf(content, state) === (plan.flip ?? "dore")) commands.push({ type: "mecanique" });
+    const spot = state.phase === "preparation" ? castleSpot(content, state, plan.castle) : null;
+    if (spot !== null && spot !== castleIn(state)!.at) commands.push({ type: "mecanique", at: spot });
     const type = plan.order[Math.min(count, plan.order.length - 1)]!;
     const path = plan.path ?? 0;
     const cheapest = own

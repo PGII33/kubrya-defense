@@ -12,7 +12,7 @@ import { BLAST_STYLES, SHOT_STYLES, WAVE_STYLES, type Brush } from "./attacks";
 import { swing, type Dial } from "./dial";
 import { Effects } from "./effects";
 import { bakeIsland } from "./island";
-import { scenesOf, type EventScene } from "./mechanics";
+import { scenesOf, type AimedCells, type EventScene } from "./mechanics";
 import { MODELS, PARTS } from "./models";
 import { clampLens, isZoomed, maxZoom, moveLens, wholeView, windowOf, type Bounds, type Box, type Lens, type Point } from "./viewport";
 import { meshOf } from "./voxel";
@@ -542,6 +542,25 @@ export class View {
     return best;
   }
 
+  /** Case du chemin sous le doigt, comptée depuis l'entrée, ou null. */
+  pickPath(px: number, py: number): number | null {
+    const { path } = this.content.map;
+    const a = this.screen(0, 0), b = this.screen(1, 0);
+    let best: number | null = null;
+    let bestDistance = Math.max(24, Math.hypot(a.x - b.x, a.y - b.y) * 0.62);
+    for (let at = 0; at <= pathLength(path); at++) {
+      const { x, y } = pointAt(path, at);
+      const p = this.screen(x, y, 0);
+      const d = Math.hypot(p.x - px, p.y - py);
+      if (d < bestDistance) [best, bestDistance] = [at, d];
+    }
+    return best;
+  }
+  /** Montre les cases que l'événement laisse viser. Null : on ne vise plus. */
+  aimPath(aimed: AimedCells | null) {
+    for (const scene of this.scenes) scene.aim?.(aimed);
+  }
+
   /** Approche la caméra d'un point de la carte. Null : elle revient. */
   focus(target: { x: number; y: number; zoom: number } | null) {
     this.focusZoom = target?.zoom ?? 0;
@@ -551,7 +570,7 @@ export class View {
   /** linked : dalles des tours qui aident la tour choisie, ou qu'elle aide. */
   select(slot: number | null, range: number, linked: number[] = []) {
     this.links.forEach((mesh, i) => {
-      mesh.visible = slot !== null && i < linked.length;
+      mesh.visible = i < linked.length;
       if (mesh.visible) mesh.position.copy(this.world(...this.content.map.slots[linked[i]!]!, PAD_Y + 0.02));
     });
     this.marker.visible = slot !== null;

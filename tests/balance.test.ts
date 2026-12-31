@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { CATALOG } from "../src/content";
+import type { SkilletState } from "../src/core/skillet";
 import { LEVELS, PLANS, play } from "./bot";
 
 const evolved = { ...PLANS.complete, path: 1 } as const;
@@ -28,7 +29,7 @@ it("la pâte qui monte : bien utiliser la poêle change la partie, la brûler n'
   for (const flip of ["jamais", "cru", "brule"] as const) expect(total({ ...PLANS.depart, flip }), flip).toBeLessThan(golden / 2);
   // Il y a de quoi la faire sauter à chaque vague.
   const { mechanic } = play("pate-qui-monte", PLANS.depart, 1);
-  expect(mechanic!.flips).toBeGreaterThanOrEqual(12);
+  expect((mechanic as SkilletState).flips).toBeGreaterThanOrEqual(12);
   // Une équipe évoluée s'en passe, mais y gagne encore.
   expect(Math.min(...ends({ ...evolved, flip: "jamais" }))).toBeGreaterThan(0);
   expect(total(evolved)).toBeGreaterThan(total({ ...evolved, flip: "jamais" }));

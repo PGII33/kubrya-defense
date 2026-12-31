@@ -2,10 +2,11 @@ import { BRANCH_LEVEL, canBranch, earlyBonus, isPedestal, upgradeCost } from "..
 import { natureMultiplier, WAVE_INCOME } from "../core/rules";
 import { EVENT_LESSONS, LESSONS, type Lesson, type Profile } from "../core/profile";
 import type { Content, GameState } from "../core/types";
+import { CASTLE_STEPS } from "./castle";
 import { SKILLET_STEPS } from "./skillet";
 
 /** Ce que voit le tutoriel. En dehors d'une partie, game vaut null. */
-export interface Scene { game: { content: Content; state: GameState; selected: number | null } | null; tab: string }
+export interface Scene { game: { content: Content; state: GameState; selected: number | null } | null; tab: string; /** Le joueur vise une case du chemin. */ aiming?: boolean }
 type Game = NonNullable<Scene["game"]>;
 /** Élément de l'interface, dalle, ou bout du chemin. */
 type Target = string | number | "entree" | "noyau";
@@ -127,6 +128,7 @@ export const STEPS: Record<Lesson, Step[]> = {
     read("Chaque ennemi vaincu charge son pouvoir. Quand la jauge est pleine, c'est toi qui choisis le bon moment.", "#power"),
   ],
   "pate-qui-monte": SKILLET_STEPS,
+  "plage-de-gloutombre": CASTLE_STEPS,
 };
 
 interface CoachActions {
