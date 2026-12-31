@@ -138,6 +138,9 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 #power.full i { display: none; }
 #power.full:not([aria-disabled=true]) { animation: ready .6s ease-in-out infinite alternate; }
 @keyframes ready { from { box-shadow: 0 4px 0 #a9781a; } to { box-shadow: 0 4px 0 #a9781a, 0 0 22px 6px #ffd24daa; } }
+#recenter { position: absolute; right: 8px; bottom: 8px; min-height: 44px; pointer-events: auto; }
+#recenter[hidden] { display: none; }
+#power:not([hidden]) ~ #recenter { bottom: 70px; }
 .card.guardian { width: 100%; min-height: 96px; padding: 8px 70px 8px 86px; align-items: flex-start; justify-content: center; text-align: left; box-shadow: 0 4px 0 var(--edge), inset 0 0 0 2px var(--gold); }
 .card.guardian img { position: absolute; left: 8px; top: 50%; translate: 0 -50%; width: 72px; height: 72px; }
 .card.guardian b { font-size: 19px; }

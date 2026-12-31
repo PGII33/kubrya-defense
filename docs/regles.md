@@ -88,6 +88,10 @@ Le tirage vient de la graine. Une relique déjà prise, ou sans effet possible s
 - **Couverture du gardien** : pouvoir 25 % moins cher.
 - **Pansement** : +3 points de Noyau, tout de suite puis après chaque boss.
 
+### La vue
+En mode infini, en coop et en duel, on zoome et on se déplace sur la carte : pincer et glisser au doigt ; molette, glisser, + - 0 et flèches au clavier et à la souris ; bouton « Recentrer ».
+Le dézoom s'arrête à l'île entière. La vue est propre à chaque joueur et ne change rien à la partie (`src/render/viewport.ts`).
+
 ## Défi du jour
 S'ouvre après le niveau 1-4 (`src/core/daily.ts`, règles dans `data/regles-defi.json`). Tout se déduit du jour : même défi et même hasard pour tous, sans serveur.
 - La carte d'un des 32 niveaux, 10 vagues de deux thèmes avec leurs boss, et une règle. Deux jours de suite n'ont jamais la même.

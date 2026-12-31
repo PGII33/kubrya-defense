@@ -43,6 +43,7 @@ import { Lobby, showDoor, showDuelEnd, showWaiting } from "./ui/duel";
 import { Hud } from "./ui/hud";
 import { Menu } from "./ui/menu";
 import { cardAt, fits, previewRange, tapSlot } from "./ui/placement";
+import { Gestures } from "./ui/gestures";
 import { shortcutOf } from "./ui/keys";
 import { relicList, showChecking, showChoice, showDuelMenu, showEnd, showEndlessEnd, showEpilogue, showPause, showRelics, showSettings, showUnpaid, type Vote } from "./ui/screens";
 import { closeSheet, escapeSheet, sheetOpen } from "./ui/sheet";
@@ -575,6 +576,8 @@ function frameTable(game: Match, dt: number) {
 
 function start(game: Pick<Match, "id" | "seed" | "daily" | "event" | "log" | "duel" | "shared" | "content" | "state">, themes: string[], title: string) {
   cut();
+  gestures.reset();
+  view.recenter();
   match = { ...game, theme: themes.at(-1)!, previous: game.state, accumulator: 0, endDelay: 0, showResult: null };
   show(game.content, themes, game.event, game.duel || game.shared ? {} : outfitsOf(profile));
   // Lancer un niveau termine l'accueil ; quitter les menus n'interrompt pas leur leçon, elle reprendra.
@@ -732,11 +735,17 @@ function float(x: number, y: number, text: string, kind = "") {
   const span = document.createElement("span");
   span.textContent = text;
   span.className = kind;
+  Object.assign(span.dataset, { x, y });
   floats.append(span);
-  const p = view.screen(x, y, 0.8);
-  const from = `translate(${p.x - 12}px, ${p.y - 14}px)`;
-  span.animate([{ transform: from, opacity: 1 }, { transform: `${from} translateY(-34px)`, opacity: 0 }], { duration: 800, easing: "ease-out" })
+  pin(span);
+  span.animate([{ transform: "none", opacity: 1 }, { transform: "translateY(-34px)", opacity: 0 }], { duration: 800, easing: "ease-out" })
     .onfinish = () => span.remove();
+}
+/** Pose un texte flottant au-dessus de son point de la carte, qui peut bouger à l'écran. */
+function pin(span: HTMLElement) {
+  const p = view.screen(Number(span.dataset.x), Number(span.dataset.y), 0.8);
+  span.style.left = `${p.x - 12}px`;
+  span.style.top = `${p.y - 14}px`;
 }
 
 function pause(value: boolean) {
@@ -936,17 +945,27 @@ function finish(game: Match) {
 
 // Toucher : même geste à la souris et au doigt. Un glissement n'est pas un appui.
 let down: { x: number; y: number } | null = null;
-canvas.addEventListener("pointerdown", (event) => {
-  if (event.isPrimary) down = { x: event.clientX, y: event.clientY };
-});
-canvas.addEventListener("pointerup", (event) => {
-  if (!down || !event.isPrimary || !match) return;
-  const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y);
-  down = null;
-  // Un appui passe l'entrée d'un boss.
-  if (film?.rate === 0) return cut();
-  if (moved > 16 || isOver(match.state)) return;
-  const slot = view.pick(event.clientX, event.clientY);
+const gestures = new Gestures();
+/** La carte se zoome et se déplace là où elle grandit ou s'observe : mode infini, coop et duel. */
+const movable = () => !!match && (match.id === ENDLESS || !!match.duel || !!match.shared);
+/** Dernière place de la souris sur la carte, pour le survol. */
+let mouse: { x: number; y: number } | null = null;
+function hover() {
+  hovered = mouse && match && !gestures.dragging ? view.pick(mouse.x, mouse.y) : null;
+  canvas.style.cursor = gestures.dragging ? "grabbing" : hovered !== null ? "pointer" : movable() && view.zoomed ? "grab" : "";
+}
+/** Zoom ou déplacement : le point sous `from` passe sous `to`. */
+function moveView(factor: number, from?: { x: number; y: number }, to = from) {
+  view.moveView(factor, from, to);
+  hover();
+}
+function recenter() {
+  view.recenter();
+  hover();
+}
+function tapAt(x: number, y: number) {
+  if (!match || isOver(match.state)) return;
+  const slot = view.pick(x, y);
   const card = armed;
   const byKey = armedByKey;
   const tap = tapSlot(match.content, match.state, selected, slot, card, byKey);
@@ -956,14 +975,49 @@ canvas.addEventListener("pointerup", (event) => {
   if (tap.place) send({ type: "poser", slot: slot!, tower: tap.place });
   // Choisie au clavier mais refusée : on dit pourquoi.
   else if (byKey && card && armed && slot !== null) hud.toast(hud.why(slot, card));
+}
+canvas.addEventListener("pointerdown", (event) => {
+  if (movable()) {
+    // Un premier doigt : ceux qu'on aurait crus encore posés ne le sont plus.
+    if (event.isPrimary) gestures.reset();
+    gestures.down(event.pointerId, event.clientX, event.clientY);
+    canvas.setPointerCapture(event.pointerId);
+  } else if (event.isPrimary) down = { x: event.clientX, y: event.clientY };
 });
-canvas.addEventListener("pointercancel", () => { down = null; });
+canvas.addEventListener("pointerup", (event) => {
+  if (movable()) {
+    const tap = gestures.up(event.pointerId);
+    // Un appui passe l'entrée d'un boss.
+    if (film?.rate === 0) return cut();
+    if (tap) tapAt(event.clientX, event.clientY);
+    if (event.pointerType === "mouse") hover();
+    return;
+  }
+  if (!down || !event.isPrimary || !match) return;
+  const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y);
+  down = null;
+  if (film?.rate === 0) return cut();
+  if (moved <= 16) tapAt(event.clientX, event.clientY);
+});
+canvas.addEventListener("pointercancel", (event) => { down = null; gestures.cancel(event.pointerId); });
+canvas.addEventListener("lostpointercapture", (event) => gestures.cancel(event.pointerId));
 canvas.addEventListener("pointermove", (event) => {
-  if (event.pointerType !== "mouse" || !match) return;
-  hovered = view.pick(event.clientX, event.clientY);
-  canvas.style.cursor = hovered === null ? "" : "pointer";
+  if (!match) return;
+  if (event.pointerType === "mouse") mouse = { x: event.clientX, y: event.clientY };
+  const move = movable() ? gestures.move(event.pointerId, event.clientX, event.clientY) : null;
+  if (move) moveView(move.factor, move.from, move.to);
+  else if (event.pointerType === "mouse") hover();
 });
-canvas.addEventListener("pointerleave", () => { hovered = null; });
+canvas.addEventListener("pointerleave", () => { mouse = null; hovered = null; });
+canvas.addEventListener("wheel", (event) => {
+  if (!movable()) return;
+  event.preventDefault();
+  const pixels = event.deltaY * (event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? 300 : 1);
+  // Ctrl : le pincement d'un pavé tactile, aux petits pas.
+  moveView(Math.exp(-pixels * (event.ctrlKey ? 0.01 : 0.0015)), { x: event.clientX, y: event.clientY });
+}, { passive: false });
+const recenterButton = document.querySelector<HTMLButtonElement>("#recenter")!;
+recenterButton.addEventListener("click", recenter);
 /** Touche 1 à 6 : comme toucher la carte, ou la choisir avant la dalle. */
 function pickCard(index: number) {
   if (!match) return;
@@ -979,6 +1033,8 @@ function pickCard(index: number) {
   armedByKey = true;
   hud.toast(`${def.short} : clique sur une dalle libre`);
 }
+/** Pixels parcourus par un appui sur une flèche. */
+const ARROW_STEP = 60;
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || target.matches("input:not([type=range]), textarea, select"));
 /** En partie, Espace lance la vague et n'appuie pas en plus sur le bouton qui a le focus. */
 function holdSpace(event: KeyboardEvent) {
@@ -992,7 +1048,14 @@ addEventListener("keydown", (event) => {
   if (!shortcut) return;
   if (shortcut === "echap" && escapeSheet()) return;
   if (!match || isOver(match.state)) return;
-  if (typeof shortcut === "object") pickCard(shortcut.carte);
+  if (typeof shortcut === "object" && "vers" in shortcut) {
+    if (!movable()) return;
+    event.preventDefault();
+    const [x, y] = shortcut.vers;
+    moveView(1, { x: x * ARROW_STEP, y: y * ARROW_STEP }, { x: 0, y: 0 });
+  } else if (shortcut === "zoomer" || shortcut === "dezoomer") { if (movable()) moveView(shortcut === "zoomer" ? 1.25 : 0.8); }
+  else if (shortcut === "recentrer") { if (movable()) recenter(); }
+  else if (typeof shortcut === "object") pickCard(shortcut.carte);
   else if (shortcut === "echap" && (selected !== null || armed !== null)) select(null);
   else if (shortcut === "echap" || shortcut === "pause") pause(!paused);
   else if (shortcut === "pouvoir") { if (!paused) send({ type: "pouvoir" }); }
@@ -1028,6 +1091,8 @@ function listen() {
 }
 
 const TICK = 1 / TICKS_PER_SECOND;
+/** Dernier déplacement de l'écran suivi par les textes flottants. */
+let pinned = 0;
 let last = performance.now();
 function frame(now: number) {
   requestAnimationFrame(frame);
@@ -1090,6 +1155,12 @@ function frame(now: number) {
   hud.update(state, selected, paused, match.shared ? table?.rate || 1 : speed, armed);
   view.focus(film);
   view.render(previous, state, isOver(state) ? 1 : accumulator / TICK, paused ? 0 : dt * (film?.effects ?? 1), !paused);
+  if (view.stamp !== pinned) {
+    pinned = view.stamp;
+    for (const span of floats.children) pin(span as HTMLElement);
+  }
+  const moved = movable() && view.zoomed;
+  if (recenterButton.hidden === moved) recenterButton.hidden = !moved;
   if (!paused && view.adapt(real)) reframe();
 }
 openMenu("histoire");

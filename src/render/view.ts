@@ -13,11 +13,14 @@ import { Dial, swing } from "./dial";
 import { Effects } from "./effects";
 import { bakeIsland } from "./island";
 import { MODELS, PARTS } from "./models";
+import { clampLens, isZoomed, maxZoom, moveLens, wholeView, windowOf, type Bounds, type Box, type Lens, type Point } from "./viewport";
 import { meshOf } from "./voxel";
 import { motion } from "../settings";
 import { SEAT_COLORS } from "../ui/labels";
 
 const FLY_HEIGHT = 0.45;
+/** Hauteur du point de carte que la vue du joueur garde quand la zone libre ou la carte change. */
+const ANCHOR_Y = 0.25;
 /** Hauteur d'un rayonnage rangé sous le chemin. */
 const SUNK = -1.3;
 /** Hauteur du suc : caché sous la dalle, juste à fleur quand il s'annonce, puis au-dessus. Le modèle fait 0,625 de haut. */
@@ -206,6 +209,18 @@ export class View {
   private coreHit = 0;
   private shake = 0;
   private cameraBase = new Vector3();
+  /** Vue du joueur : un rectangle de la vue entière. La caméra elle-même ne bouge pas. */
+  private lens: Lens = { zoom: 1, x: 0, y: 0 };
+  private bounds: Bounds = { stage: { left: 0, top: 0, right: 1, bottom: 1 }, island: [], max: 1 };
+  /** La caméra sans zoom ni plan, et la largeur d'une dalle qu'elle montre. */
+  private whole = new PerspectiveCamera();
+  private tile = 1;
+  /** Ce que le joueur veut garder : la taille d'une dalle et le point de la carte au centre, compté depuis le Noyau. */
+  private kept: { tile: number; x: number; y: number } | null = null;
+  /** Part de la vue entière pendant un plan : 0, la vue du joueur. */
+  private away = 0;
+  /** Change quand ce qui est à l'écran se déplace. */
+  stamp = 0;
   private slow = 0;
   private frames = 0;
   private slowWindows = 0;
@@ -390,6 +405,7 @@ export class View {
   /** Cadre l'île dans la zone libre de l'écran ; en portrait, la caméra tourne d'un quart de tour. */
   frame(stage: StageRect) {
     const { innerWidth: w, innerHeight: h, devicePixelRatio: ratio } = window;
+    this.camera.clearViewOffset();
     this.renderer.setPixelRatio(Math.min(ratio, [2, 1.25, 1][this.quality]!));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
@@ -427,12 +443,83 @@ export class View {
       distance *= Math.max((x1 - x0) / want.w, (y1 - y0) / want.h) ** 0.8;
     }
     this.cameraBase.copy(this.camera.position);
+    this.camera.updateMatrixWorld();
+    this.whole.copy(this.camera);
+    this.limit(stage);
+  }
+
+  /** Bornes de la vue du joueur après un cadrage, et la vue gardée replacée dedans. */
+  private limit(stage: StageRect) {
+    const { width, height, zones } = this.content.map;
+    const island = (zones ?? [{ x: 0, y: 0, width, height }]).map((zone): Box => {
+      const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+      for (const x of [zone.x - 0.85, zone.x + zone.width - 0.15]) for (const y of [zone.y - 0.85, zone.y + zone.height - 0.15]) {
+        const p = this.screenOf(this.world(x, y, ANCHOR_Y), this.whole);
+        box.left = Math.min(box.left, p.x); box.right = Math.max(box.right, p.x);
+        box.top = Math.min(box.top, p.y); box.bottom = Math.max(box.bottom, p.y);
+      }
+      return box;
+    });
+    const right = new Vector3().setFromMatrixColumn(this.whole.matrixWorld, 0).multiplyScalar(0.5);
+    const a = this.screenOf(new Vector3(0, ANCHOR_Y, 0).sub(right), this.whole);
+    const b = this.screenOf(new Vector3(0, ANCHOR_Y, 0).add(right), this.whole);
+    this.tile = Math.hypot(a.x - b.x, a.y - b.y);
+    this.bounds = { stage: { left: stage.left, top: stage.top, right: stage.left + stage.width, bottom: stage.top + stage.height }, island, max: maxZoom(this.tile) };
+    this.lens = wholeView(this.bounds);
+    if (this.kept) {
+      const core = pointAt(this.content.map.path, pathLength(this.content.map.path));
+      const p = this.screenOf(this.world(core.x + this.kept.x, core.y + this.kept.y, ANCHOR_Y), this.whole);
+      this.lens = clampLens({ zoom: this.kept.tile / this.tile, ...p }, this.bounds);
+      // S'il voit de nouveau toute l'île, il la verra encore en entier quand elle grandira.
+      if (!isZoomed(this.lens)) this.kept = null;
+    }
+    this.aim();
+  }
+
+  get zoomed() { return isZoomed(this.lens); }
+
+  /** Le point de la carte sous `from` passe sous `to`, au zoom multiplié par `factor`. Sans point : au centre. */
+  moveView(factor: number, from?: Point, to = from) {
+    const { left, top, right, bottom } = this.bounds.stage;
+    const centre = { x: (left + right) / 2, y: (top + bottom) / 2 };
+    this.lens = moveLens(this.lens, this.bounds, factor, from ?? centre, to ?? centre);
+    this.kept = null;
+    if (isZoomed(this.lens)) {
+      // Le point de la carte au centre : le rayon de la caméra, jusqu'à la hauteur des dalles.
+      const ray = new Vector3((this.lens.x / window.innerWidth) * 2 - 1, 1 - (this.lens.y / window.innerHeight) * 2, 0.5).unproject(this.whole).sub(this.whole.position);
+      const at = ray.multiplyScalar((ANCHOR_Y - this.whole.position.y) / ray.y).add(this.whole.position);
+      const { width, height, path } = this.content.map;
+      const core = pointAt(path, pathLength(path));
+      this.kept = { tile: this.lens.zoom * this.tile, x: at.x + (width - 1) / 2 - core.x, y: at.z + (height - 1) / 2 - core.y };
+    }
+    this.aim();
+  }
+
+  /** Revient à la vue entière. */
+  recenter() {
+    this.kept = null;
+    this.lens = wholeView(this.bounds);
+    this.aim();
+  }
+
+  /** Applique la vue du joueur à la caméra. */
+  private aim() {
+    const { innerWidth: w, innerHeight: h } = window;
+    if (isZoomed(this.lens) && this.away < 1) {
+      const view = windowOf(this.lens, this.bounds, w, h, this.away);
+      this.camera.setViewOffset(w, h, view.x, view.y, view.width, view.height);
+    } else this.camera.clearViewOffset();
+    this.stamp++;
+  }
+
+  private screenOf(point: Vector3, camera: PerspectiveCamera): Point {
+    const p = point.project(camera);
+    return { x: ((p.x + 1) / 2) * window.innerWidth, y: ((1 - p.y) / 2) * window.innerHeight };
   }
 
   /** Position à l'écran, en pixels CSS, d'un point de la carte. */
   screen(x: number, y: number, height = 0.4): { x: number; y: number } {
-    const p = this.world(x, y, height).project(this.camera);
-    return { x: ((p.x + 1) / 2) * window.innerWidth, y: ((1 - p.y) / 2) * window.innerHeight };
+    return this.screenOf(this.world(x, y, height), this.camera);
   }
 
   /** Emplacement le plus proche du doigt, ou null. */
@@ -967,6 +1054,12 @@ export class View {
     }
     this.camera.position.x += (Math.random() - 0.5) * amount;
     this.camera.position.y += (Math.random() - 0.5) * amount;
+    // Un grand plan part de la vue du joueur, passe par la vue entière et y revient ; un petit n'en sort qu'à moitié.
+    const away = this.zoom > 0.002 ? Math.min(1, this.zoom / 0.6) : 0;
+    if (away !== this.away) {
+      this.away = away;
+      this.aim();
+    } else if (away) this.stamp++;
     this.renderer.render(this.scene, this.camera);
   }
 
