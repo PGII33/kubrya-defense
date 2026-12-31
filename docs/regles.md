@@ -188,7 +188,7 @@ Dans la Bibliothèque, sur un chemin en forme de cœur, douze vagues d'Oursons, 
 - **La consigne** (bouton ou touche S) vaut pour toutes les tours qui visent. *Affaiblir les deux* : le couple de tête, en commençant par le plus en forme des deux. *Achever* : d'abord les cœurs seuls, le plus pressé en premier, puis le réglage de chaque tour. On alterne autant qu'on veut. Les tours à zone frappent comme d'habitude.
 - **Cas à part** : un Ourson qui se relève n'est pas tombé. Si l'un atteint le Noyau, l'autre redevient célibataire, sans fureur ni bonus. Repoussé ou renvoyé à l'entrée, un couple reste un couple. Un boss n'a pas de partenaire. Ce qui sort d'un boss ou d'un monstre vaincu est célibataire, comme le dernier d'une vague impaire (la chaussette de la vague 4).
 - Un couple ne paie qu'une fois, et les vagues sont comptées : 110 couples par partie, donc un bonus plafonné.
-- **Lisible sans les couleurs** : un ruban et un petit cœur entre les deux ; un grand cœur qui se vide au-dessus de celui qui reste ; un cœur brisé en deux et la tête en avant pour un furieux. Le bouton donne le temps du cœur le plus pressé.
+- **Lisible sans les couleurs** : un ruban bordé sous leurs pieds et un petit cœur entre les deux ; un grand cœur qui se vide au-dessus de celui qui reste ; un cœur brisé en deux et la tête en avant pour un furieux. Le bouton donne le temps du cœur le plus pressé.
 - **Butin** : Ourson, Chandelle, Bocal ou 2 Colle.
 - Équilibre des robots, sur dix graines (victoires, puis Noyau restant, puis couples vaincus ensemble). Le robot regarde la partie toutes les demi-secondes :
 

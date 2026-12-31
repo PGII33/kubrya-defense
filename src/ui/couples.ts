@@ -36,7 +36,7 @@ export const COUPLES: Guide = {
 const when = (test: (now: RomanceState) => boolean) => ({ game }: Scene) => !!game && !!own(game.state) && test(own(game.state)!);
 /** Qui va avec qui, puis les deux consignes au moment où chacune sert. La partie attend. */
 export const COUPLES_STEPS: Step[] = [
-  { text: () => "C'est le bal, et ils viennent en couple. Le ruban dit qui va avec qui.", when: when((now) => now.couples.length > 0) },
+  { text: () => "C'est le bal, et ils viennent en couple. Le ruban sous leurs pieds dit qui va avec qui.", when: when((now) => now.couples.length > 0) },
   { text: () => "Affaiblis les deux avant d'achever. Touche : tes tours viseront toujours le plus en forme du couple.", target: () => "#gesture", when: when((now) => now.couples.length > 0 || now.gentle), done: when((now) => now.gentle), hold: true },
   { text: () => "L'un est tombé, et le cœur de l'autre se vide. Vite, touche pour achever !", target: () => "#gesture", when: when((now) => now.alone.length > 0), done: when((now) => !now.gentle), hold: true },
   { text: () => "À temps : des Gravats en plus. Trop tard : il devient furieux et accélère. À toi d'alterner !", target: () => "#gesture" },

@@ -12,21 +12,22 @@ const RIBBONS = ["#ff7a9c", "#ffd24d", "#b79cff"];
 const DARK = "#1d2433", EMPTY = "#5a5470", FULL = "#ff4d6d", ANGRY = "#ff3b30";
 const HEARTS = ["#ff4d6d", "#ffd0dc", "#ffffff"];
 const MAX_STRIPS = 1200;
-const MAX_KNOTS = 500;
-/** Nœuds d'un ruban : un tous les 0,2 case, sans dépasser ce nombre s'il s'étire. */
-const KNOTS = 22;
+/** Le ruban, à plat sous leurs pieds : hauteur du chemin, largeur, et distance où, trop étiré, il devient un trait. */
+const RUG_Y = -0.235, RUG = 0.62, FAR = 1.6;
+const MAX_RUGS = 160;
 
-/** Les âmes sœurs : un ruban et un cœur entre les deux ; un cœur qui se vide sur celui qui reste ; un cœur brisé sur un furieux. */
+/** Les âmes sœurs : un ruban sous leurs pieds et un cœur pour deux ; un cœur qui se vide sur celui qui reste ; un cœur brisé sur un furieux. */
 export class Couples implements EventScene {
   readonly group = new Group();
   private strips = new InstancedMesh(new BoxGeometry(1, 1, 0.01), new MeshBasicMaterial({ depthTest: false }), MAX_STRIPS);
-  private knots = new InstancedMesh(new BoxGeometry(0.1, 0.1, 0.1), new MeshBasicMaterial({ depthTest: false }), MAX_KNOTS);
+  private rugs = new InstancedMesh(new BoxGeometry(1, 0.012, 1), new MeshBasicMaterial(), MAX_RUGS);
   private content: Content | null = null;
   private place!: Place;
   private time = 0;
   private count = 0;
   private places = new Map<number, Vector3>();
   private furious = new Set<number>();
+  private colors = new Map<number, string>();
   private tint = new Color();
   private matrix = new Matrix4();
   private at = new Vector3();
@@ -36,15 +37,13 @@ export class Couples implements EventScene {
 
   constructor(private effects: Effects) {
     this.group.visible = false;
-    for (const mesh of [this.strips, this.knots]) {
+    for (const mesh of [this.strips, this.rugs]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false;
       for (let i = 0; i < mesh.instanceMatrix.count; i++) mesh.setColorAt(i, this.tint.set("#ffffff"));
       mesh.count = 0;
       this.group.add(mesh);
     }
-    // Le ruban passe devant les modèles, sinon une foule le cache ; les barres de vie, puis les cœurs, restent devant lui.
-    this.knots.renderOrder = 4;
     this.strips.renderOrder = 6;
   }
 
@@ -54,6 +53,7 @@ export class Couples implements EventScene {
     this.place = place;
     this.places.clear();
     this.furious.clear();
+    this.colors.clear();
   }
 
   update(state: GameState, dt: number, camera: Camera) {
@@ -67,23 +67,25 @@ export class Couples implements EventScene {
     this.right.setFromMatrixColumn(camera.matrixWorld, 0);
     this.up.setFromMatrixColumn(camera.matrixWorld, 1);
     this.count = 0;
-    let knot = 0;
+    let rug = 0;
     for (const { a, b } of couples) {
       const [from, to] = [places.get(a), places.get(b)];
       if (!from || !to) continue;
       const span = from.distanceTo(to);
-      const steps = Math.min(KNOTS, Math.max(2, Math.ceil(span / 0.2)));
-      for (let i = 0; i <= steps && knot < MAX_KNOTS; i++) {
-        const t = i / steps;
-        // Il part de la tête de chacun, monte jusqu'au cœur et ondule en mesure.
-        this.at.lerpVectors(from, to, t);
-        this.at.y += 0.6 + Math.sin(t * Math.PI) * 0.18 + (still ? 0 : Math.sin(this.time * 5 + t * 6 + a) * 0.02);
-        this.knots.setMatrixAt(knot, this.matrix.makeTranslation(this.at));
-        this.knots.setColorAt(knot++, this.tint.set(i % 3 === 2 ? "#ffffff" : RIBBONS[a % RIBBONS.length]!));
+      if (!this.colors.has(a)) this.colors.set(a, RIBBONS[this.colors.size % RIBBONS.length]!);
+      const color = this.colors.get(a)!;
+      // Il est bordé : même dans la foule, on voit où finit un couple et où commence l'autre.
+      const [wide, more] = span > FAR ? [0.12, 0] : [RUG, 0.52];
+      this.at.lerpVectors(from, to, 0.5);
+      for (const [edge, y, shade] of [[0.1, RUG_Y, DARK], [0, RUG_Y + 0.008, color]] as const) {
+        if (rug >= MAX_RUGS) break;
+        this.matrix.makeRotationY(Math.atan2(to.x - from.x, to.z - from.z)).scale(this.size.set(wide + edge, 1, Math.hypot(to.x - from.x, to.z - from.z) + more + edge)).setPosition(this.at.x, y, this.at.z);
+        this.rugs.setMatrixAt(rug, this.matrix);
+        this.rugs.setColorAt(rug++, this.tint.set(shade));
       }
       this.at.lerpVectors(from, to, 0.5);
-      this.at.y += 0.8;
-      this.heart(this.at, 0.045, camera, 1, RIBBONS[a % RIBBONS.length]);
+      this.at.y += 0.92;
+      this.heart(this.at, 0.038, camera, 1, color);
     }
     for (const { id, ticks } of alone) {
       const [enemy, where] = [enemies.get(id), places.get(id)];
@@ -99,8 +101,8 @@ export class Couples implements EventScene {
     }
     places.clear();
     this.strips.count = this.count;
-    this.knots.count = knot;
-    for (const mesh of [this.strips, this.knots]) {
+    this.rugs.count = rug;
+    for (const mesh of [this.strips, this.rugs]) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor!.needsUpdate = true;
     }
