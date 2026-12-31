@@ -28,7 +28,8 @@ export const isGlassed = (content: Content, state: Pick<GameState, "mechanic">, 
   state.mechanic?.id === "noir" && state.mechanic.glass && isCandle(content, enemy);
 
 /** Rayon éclairé par un ennemi, 0 s'il n'éclaire pas. L'Œil ne brille que paupière ouverte. */
-function glowOf(content: Content, dark: Dark, enemy: Enemy): number {
+export function glowOf(content: Content, enemy: Enemy): number {
+  const dark = darkOf(content)!;
   const { id, boss } = content.enemies[enemy.type]!;
   const lamp = boss && enemy.shieldTicks > 0 ? 0 : dark.lamps[id] ?? 0;
   return Math.max(lamp, enemy.burnTicks > 0 ? dark.burn : 0);
@@ -42,10 +43,9 @@ export function fixedLights(content: Content, towers: Pick<Tower, "slot">[]): Li
 }
 /** Tout ce qui éclaire la carte à cet instant. */
 export function lightsOf(content: Content, state: Pick<GameState, "towers" | "enemies">): Light[] {
-  const dark = darkOf(content)!;
   const lights = fixedLights(content, state.towers);
   for (const enemy of state.enemies) {
-    const radius = enemy.hp > 0 ? glowOf(content, dark, enemy) : 0;
+    const radius = enemy.hp > 0 ? glowOf(content, enemy) : 0;
     if (radius) lights.push({ ...placeOf(content, enemy), radius, flame: true });
   }
   return lights;

@@ -6,7 +6,7 @@ const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRigh
 /** Liste montrée dans les réglages. */
 export const SHORTCUTS: [keys: string, action: string][] = [
   ["Espace", "Lancer la vague"], ["V", "Changer la vitesse"], ["A", "Améliorer la tour choisie"], ["Suppr", "Revendre la tour choisie (deux fois)"],
-  ["1 à 5", "Choisir une tour, puis cliquer sur une dalle libre"], ["6", "Choisir le gardien"], ["E", "Pouvoir du gardien"], ["S", "Faire sauter la poêle (Chandeleur)"],
+  ["1 à 5", "Choisir une tour, puis cliquer sur une dalle libre"], ["6", "Choisir le gardien"], ["E", "Pouvoir du gardien"], ["S", "Bouton de l'événement : poêle (Chandeleur), verre (Halloween)"],
   ["+ et -, molette", "Zoomer (infini, coop, duel). En AZERTY : « = » et « ) », ou le pavé numérique"], ["Flèches, glisser", "Se déplacer sur la carte zoomée"], ["0", "Revoir toute l'île"], ["P", "Pause"], ["Échap", "Fermer, ou pause"],
 ];
 

@@ -322,7 +322,7 @@ export class Menu {
       const special = this.catalog.specials.find((s) => s.id === id);
       const [name, text] = special ? [special.name, special.text] : THREAT[id as keyof typeof THREAT];
       const when = guideOf(level)?.mystery?.when ?? (waves.length === level.waves.length ? "À chaque vague" : waves.length > 4 ? `Dès la vague ${waveName(level, waves[0]!)}` : `Vague${waves.length > 1 ? "s" : ""} ${waves.map((n) => waveName(level, n)).join(", ")}`);
-      return `<li${special ? ` class="special" style="--c:${special.color}"` : ""}><div><b>${name}</b><small>${when}</small></div><span>${text}</span>
+      return `<li${special ? ` class="special" style="--c:${special.color}"` : ""}><div><b>${name}</b><small>${when}</small></div><span>${guideOf(level)?.notes?.[id] ?? text}</span>
         <p>${answers.length ? `${answers.map((unit) => `<img src="${this.face(unit)}" alt="${this.catalog.towers[unit]!.short}" />`).join("")}<em>${answers.length > 1 ? "savent" : "sait"} y répondre</em>` : "<strong>Personne dans ton équipe n'est fait pour ça.</strong>"}</p></li>`;
     }).join("");
     return `<h2>À prévoir</h2><ul class="threats">${rows}</ul>`;
@@ -351,7 +351,7 @@ export class Menu {
     const boss = mystery && this.foes(level).some((id) => this.catalog.enemies[id]!.boss) ? `<li><img src="${this.faces[mystery.face]}" alt="" /><div><b>${mystery.name}</b><span>${mystery.note}</span></div></li>` : "";
     const foes = this.foes(level).filter((id) => !boss || !this.catalog.enemies[id]!.boss).map((id) => {
       const def = this.catalog.enemies[id]!;
-      return `<li><img src="${this.faces[season?.event.reskins[id] ?? def.model]}" alt="" /><div><b>${season?.event.noms?.[id] ?? def.name}</b><span>${def.note}</span></div></li>`;
+      return `<li><img src="${this.faces[season?.event.reskins[id] ?? def.model]}" alt="" /><div><b>${season?.event.noms?.[id] ?? def.name}</b><span>${guideOf(level)?.notes?.[id] ?? def.note}</span></div></li>`;
     }).join("");
     const total = level.drops.reduce((sum, d) => sum + d.weight, 0);
     // Tant que le boss n'est pas capturé, il est le seul butin possible.

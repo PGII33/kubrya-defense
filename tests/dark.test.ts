@@ -49,8 +49,8 @@ const targets = (state: GameState) => step(STILL, state).projectiles.map((p) => 
 
 describe("ce qui éclaire", () => {
   it("une tour ne vise pas, à portée, ce qui est dans le noir", () => {
-    // À deux cases dans le couloir : dans la portée de Nilo, hors de sa lumière.
-    const state = withTower(field([["encyclopedie", FRONT - 2]]), "nilo");
+    // Deux cases plus loin dans le couloir : dans la portée de Nilo, hors de sa lumière.
+    const state = withTower(field([["encyclopedie", FRONT + 2]]), "nilo");
     expect(run(state, 60).events.some((e) => e.type === "tir")).toBe(false);
     expect(targets(withTower(field([["encyclopedie", FRONT]]), "nilo"))).toHaveLength(1);
     // Ailleurs, elle le verrait.
@@ -58,16 +58,15 @@ describe("ce qui éclaire", () => {
     expect(step(plain, { ...state, mechanic: null }).projectiles).toHaveLength(1);
   });
   it("une Chandelle éclaire ses voisins, un Grand chandelier plus loin, et une autre tour aide aussi", () => {
-    const foes = (lamp: string, gap: number): GameState => withTower(field([["encyclopedie", FRONT - 2], [lamp, FRONT - 2 - gap]]), "nilo", { target: "proche" });
+    const foes = (lamp: string, gap: number): GameState => withTower(field([["encyclopedie", FRONT + 2], [lamp, FRONT + 2 - gap]]), "nilo");
     const first = (s: GameState) => targets(s)[0] === s.enemies[0]!.id;
     expect(first(foes("chandelle", 2.5))).toBe(true);
     expect(first(foes("chandelle", 2.7))).toBe(false);
     expect(first(foes("chandelier", 3.1))).toBe(true);
-    const near = LEVEL.map.slots.findIndex(([x, y]) => x === 4 && y === 5);
-    const pair = withTower(field([["encyclopedie", FRONT - 2]]), "nilo");
+    const pair = withTower(field([["encyclopedie", FRONT + 2]]), "nilo");
     expect(targets(pair)).toHaveLength(0);
-    const beside = LEVEL.map.slots.findIndex(([x, y]) => x === 7 && y === 7);
-    expect([near, beside].every((s) => s >= 0)).toBe(true);
+    const beside = LEVEL.map.slots.findIndex(([x, y]) => x === 7 && y === 2);
+    expect(beside).toBeGreaterThanOrEqual(0);
     expect(targets(withTower(pair, "boulon", { slot: beside }))).toHaveLength(1);
   });
   it("le Noyau éclaire son entrée, un ennemi qui brûle se voit, l'Œil brille sauf paupière fermée", () => {
@@ -86,12 +85,12 @@ describe("ce qui éclaire", () => {
 
 describe("ce que le noir change", () => {
   it("une onde part si quelqu'un est en vue, puis touche tout son cercle, même dans le noir", () => {
-    const pair: Parameters<typeof field>[0] = [["encyclopedie", FRONT], ["encyclopedie", FRONT - 2]];
+    const pair: Parameters<typeof field>[0] = [["encyclopedie", FRONT], ["encyclopedie", FRONT + 2]];
     expect(hurt(run(withTower(field(pair), "cigale"), 1).state)).toEqual([true, true]);
     expect(hurt(run(withTower(field(pair.slice(1)), "cigale"), 60).state)).toEqual([false]);
   });
   it("une explosion et un nuage touchent aussi ceux du noir", () => {
-    const pair = field([["encyclopedie", FRONT], ["encyclopedie", FRONT - 1.4]]);
+    const pair = field([["encyclopedie", FRONT], ["encyclopedie", FRONT + 1.4]]);
     expect(hurt(run(withTower(pair, "pip", { level: 4, path: 1 }), 25).state)[0]).toBe(true);
     const { x, y } = pointAt(STILL.map.path, 4);
     const cloud = { id: 700, x, y, radius: 1, ticks: 30, damage: 50, nature: "vif" as const, slow: 0 };
@@ -102,18 +101,18 @@ describe("ce que le noir change", () => {
       const state = field([["encyclopedie", FRONT], ["encyclopedie", dist]]);
       return hurt(run(withTower(state, "marquepage"), 25).state);
     };
-    expect(shot(FRONT + 0.5)).toEqual([true, true]);
-    expect(shot(FRONT + 1.6)).toEqual([true, false]);
+    expect(shot(FRONT - 0.5)).toEqual([true, true]);
+    expect(shot(FRONT - 1.6)).toEqual([true, false]);
     const swarm = (dist: number) => {
       const state = field([["encyclopedie", dist]]);
       const { x, y } = pointAt(STILL.map.path, FRONT);
       return run({ ...withTower(state, "boulon"), swarms: [{ id: 700, from: "moucherons", x, y, prey: -1, damage: 50, nature: "vif", ticks: 90, time: 90, hops: 1, grow: 0 }] }, 30).state.swarms.length;
     };
-    expect([swarm(FRONT), swarm(FRONT - 2)]).toEqual([1, 0]);
+    expect([swarm(FRONT), swarm(FRONT + 2)]).toEqual([1, 0]);
   });
   it("un tir déjà parti, un allié et un pouvoir de gardien atteignent leur cible dans le noir", () => {
     const flying = step(STILL, withTower(field([["encyclopedie", FRONT]]), "nilo"));
-    expect(hurt(run({ ...flying, towers: [], enemies: flying.enemies.map((e) => ({ ...e, dist: FRONT - 2 })) }, 30).state)).toEqual([true]);
+    expect(hurt(run({ ...flying, towers: [], enemies: flying.enemies.map((e) => ({ ...e, dist: FRONT + 2 })) }, 30).state)).toEqual([true]);
     const ally = { id: 700, look: "orpheline", route: 0 as const, dist: 9, hits: 2, damage: 50, nature: "vif" as const, hit: [] };
     expect(hurt(run({ ...field([["encyclopedie", 9]]), allies: [ally] }, 1).state)).toEqual([true]);
     const guard = { ...withTower(field([["encyclopedie", 4], ["parapluie", 9]]), "mini-gloutombre", { slot: LEVEL.map.pedestal, cooldown: 900 }), gauge: 999 };
@@ -121,20 +120,20 @@ describe("ce que le noir change", () => {
   });
   it("élites et volants suivent la même règle", () => {
     for (const type of ["parapluie", "ouragan", "dictionnaire", "marquepage"]) {
-      expect(targets(withTower(field([[type, FRONT - 2]]), "nilo")), type).toHaveLength(0);
+      expect(targets(withTower(field([[type, FRONT + 2]]), "nilo")), type).toHaveLength(0);
       expect(targets(withTower(field([[type, FRONT]]), "nilo")), type).toHaveLength(1);
     }
   });
   it("on sait toujours pourquoi une tour à portée ne tire pas", () => {
     const why = (state: GameState) => blindness(STILL, state, state.towers[0]!);
-    expect(why(withTower(field([["encyclopedie", FRONT - 2]]), "nilo"))).toBe("noir");
+    expect(why(withTower(field([["encyclopedie", FRONT + 2]]), "nilo"))).toBe("noir");
     expect(why(withTower(field([["encyclopedie", FRONT]]), "nilo"))).toBeNull();
     expect(why(withTower(field([["encyclopedie", 1]]), "nilo"))).toBeNull();
     expect(why(glassOn(withTower(field([["chandelle", FRONT]]), "nilo")))).toBe("verre");
-    expect(why(glassOn(withTower(field([["chandelle", FRONT], ["encyclopedie", FRONT - 1]]), "nilo")))).toBeNull();
+    expect(why(glassOn(withTower(field([["chandelle", FRONT], ["encyclopedie", FRONT + 1]]), "nilo")))).toBeNull();
     // Mousso ne touche pas les volants, dans le noir ou non.
-    expect(why(withTower(field([["parapluie", FRONT - 1.4]]), "mousso"))).toBeNull();
-    expect(why(withTower(field([["encyclopedie", FRONT - 2]]), "boulon"))).toBeNull();
+    expect(why(withTower(field([["parapluie", FRONT + 1.4]]), "mousso"))).toBeNull();
+    expect(why(withTower(field([["encyclopedie", FRONT + 2]]), "boulon"))).toBeNull();
   });
 });
 
@@ -147,9 +146,9 @@ describe("les Chandelles sous verre", () => {
     expect(state.mechanic).toEqual({ id: "noir", glass: false });
   });
   it("sous verre, rien ne la vise ni ne la blesse, et elle éclaire toujours", () => {
-    const pair = field([["chandelle", FRONT + 0.5], ["encyclopedie", FRONT - 1.8]]);
-    expect(targets(withTower(pair, "nilo"))).toEqual([pair.enemies[0]!.id]);
-    expect(targets(glassOn(withTower(pair, "nilo")))).toEqual([pair.enemies[1]!.id]);
+    const pair = field([["chandelle", FRONT - 0.5], ["encyclopedie", FRONT + 1.8]]);
+    expect(targets(withTower(pair, "nilo", { target: "proche" }))).toEqual([pair.enemies[0]!.id]);
+    expect(targets(glassOn(withTower(pair, "nilo", { target: "proche" })))).toEqual([pair.enemies[1]!.id]);
     expect(hurt(run(glassOn(withTower(pair, "cigale")), 1).state)).toEqual([false, true]);
     const burning = glassOn(field([["chandelle", 4, { burn: 50, burnTicks: 60 }], ["chandelier", 9, { burn: 50, burnTicks: 60 }]]));
     expect(hurt(run(burning, 30).state)).toEqual([false, false]);

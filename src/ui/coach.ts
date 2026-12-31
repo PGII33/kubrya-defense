@@ -2,6 +2,7 @@ import { BRANCH_LEVEL, canBranch, earlyBonus, isPedestal, upgradeCost } from "..
 import { natureMultiplier, WAVE_INCOME } from "../core/rules";
 import { EVENT_LESSONS, LESSONS, type Lesson, type Profile } from "../core/profile";
 import type { Content, GameState } from "../core/types";
+import { DARK_STEPS } from "./dark";
 import { SHELLS_STEPS } from "./shells";
 import { SKILLET_STEPS } from "./skillet";
 
@@ -129,6 +130,7 @@ export const STEPS: Record<Lesson, Step[]> = {
   ],
   "pate-qui-monte": SKILLET_STEPS,
   "chasse-aux-oeufs": SHELLS_STEPS,
+  "nuit-des-encyclopedies": DARK_STEPS,
 };
 
 interface CoachActions {
