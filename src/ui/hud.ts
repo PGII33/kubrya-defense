@@ -216,7 +216,7 @@ export class Hud {
     const relics = state.run?.relics ?? [];
     if (this.relics.childElementCount !== relics.length) this.relics.innerHTML = relics.map((id) => `<img src="${this.faces[`relique-${id}`]}" alt="" />`).join("");
     const tower = slot === null ? undefined : state.towers.find((t) => t.slot === slot);
-    const key = slot === null ? `vague ${state.wave} ${state.phase === "choix"}` : tower ? `tour ${tower.id} ${tower.level} ${manages(state, tower)} ${tower.target} ${this.auraKey(tower)} ${this.juice(slot!)} ${this.clock(slot!)}` : `slot ${slot} ${this.juice(slot)} ${this.clock(slot)}`;
+    const key = slot === null ? `vague ${state.wave} ${state.phase === "choix"}` : tower ? `tour ${tower.id} ${tower.level} ${manages(state, tower)} ${tower.target} ${this.auraKey(tower)} ${this.juice(slot!)} ${this.clock(slot!)} ${this.event(slot!)}` : `slot ${slot} ${this.juice(slot)} ${this.clock(slot)} ${this.event(slot)}`;
     if (key !== this.key || nextIsFree(state) !== this.free) {
       this.free = nextIsFree(state);
       // Seulement si l'on vient d'améliorer cette tour, pas si on l'ouvre.
@@ -373,6 +373,10 @@ export class Hud {
     const pace = `+${Math.round(clockOf(content)!.haste * 100)}\u00a0%`;
     return clockHaste(content, state, slot) ? `Réveillée : vitesse ${pace}` : `Bientôt réveillée : vitesse ${pace}`;
   }
+  /** Ce que la mécanique de l'événement réserve à une dalle, ou rien. */
+  private event(slot: number): string {
+    return guideOf(this.content)?.slot?.(this.content, this.state, slot) ?? "";
+  }
   /** Ce que le suc réserve à une dalle, ou rien. */
   private juice(slot: number): string {
     const { content, state } = this;
@@ -394,7 +398,7 @@ export class Hud {
       return `<button class="card guardian r-${def.rarity}" data-do="place" data-slot="${slot}" data-tower="${def.id}" title="Poser le gardien (6)" aria-keyshortcuts="6"><img src="${this.faces[def.id]}" alt="" /><b>${def.name}</b><span>${def.power!.name} : ${powerText(def)}</span><em class="price">${this.price(def.base[0]!.cost)}</em></button>`;
     }
     const juice = this.juice(slot);
-    const clock = this.clock(slot);
+    const clock = this.clock(slot) || this.event(slot);
     return `${juice ? `<p class="warn juice">${juice}</p>` : clock ? `<p class="warn turn">${clock}</p>` : ""}<div class="cards" style="--n:${team.length}">${team.map(({ id, evolved }) => {
       const def = this.content.towers[id]!;
       return `<button class="card" data-do="place" data-slot="${slot}" data-tower="${id}" title="${def.summary} (${this.keyOf(id)})" aria-keyshortcuts="${this.keyOf(id)}">
@@ -417,7 +421,8 @@ export class Hud {
     const { content, state } = this;
     const attack = attackOf(content, tower);
     const juice = this.juice(tower.slot);
-    const wet = juice ? `<span class="chip juice">${juice}</span>` : "";
+    const event = this.event(tower.slot);
+    const wet = (juice ? `<span class="chip juice">${juice}</span>` : "") + (event ? `<span class="chip event">${event}</span>` : "");
     if (attack === "aura") {
       const helped = linkedTo(content, state, tower);
       return `<p class="auras">${wet}${helped.length ? `<span class="chip">Aide ${helped.map((t) => this.faceOf(t.id)).join("")}</span>` : `<span class="chip off">N'aide personne : pose une tour dans son cercle</span>`}</p>`;

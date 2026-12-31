@@ -1,3 +1,4 @@
+import type { Surprise } from "./gifts";
 import type { MechanicState } from "./mechanics";
 import type { Route, Way } from "./route";
 import type { Faction, Nature, Rarity, Role } from "./rules";
@@ -402,6 +403,11 @@ export type GameEvent =
   /** Un coup fend une coquille ; left : coups restants. Puis l'œuf éclot ; who : son occupant, vide pour du chocolat. late : resté entier jusqu'au nid. */
   | { type: "fissure"; x: number; y: number; left: number }
   | { type: "eclosion"; x: number; y: number; id: number; who: string; late: boolean }
+  /** Des paquets tombent sur ces dalles, puis une tour en ouvre un. gain : Gravats reçus tout de suite. Une voleuse s'échappe par l'entrée, ou rend son butin. */
+  | { type: "livraison"; slots: number[] }
+  | { type: "cadeau"; tower: number; slot: number; x: number; y: number; what: Surprise; gain: number }
+  | { type: "filee"; x: number; y: number }
+  | { type: "rattrapee"; x: number; y: number; gain: number }
   /** Un ennemi est avalé ; by : par une tour ou par un boss. */
   | { type: "avale"; x: number; y: number; by: "tour" | "boss" }
   /** Une liane attache ces ennemis. */

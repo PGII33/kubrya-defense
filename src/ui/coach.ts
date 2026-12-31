@@ -3,6 +3,7 @@ import { natureMultiplier, WAVE_INCOME } from "../core/rules";
 import { EVENT_LESSONS, LESSONS, type Lesson, type Profile } from "../core/profile";
 import type { Content, GameState } from "../core/types";
 import { COUPLES_STEPS } from "./couples";
+import { GIFTS_STEPS } from "./gifts";
 import { SHELLS_STEPS } from "./shells";
 import { SKILLET_STEPS } from "./skillet";
 
@@ -131,6 +132,7 @@ export const STEPS: Record<Lesson, Step[]> = {
   "pate-qui-monte": SKILLET_STEPS,
   "bal-des-bibelots": COUPLES_STEPS,
   "chasse-aux-oeufs": SHELLS_STEPS,
+  "marche-gele": GIFTS_STEPS,
 };
 
 interface CoachActions {

@@ -104,5 +104,29 @@
       { "hp": 9.9, "groups": [{ "enemy": "botte", "count": 12, "interval": 0.7, "delay": 0 }, { "enemy": "chaussette", "count": 12, "interval": 0.7, "delay": 0 }, { "enemy": "parapluie", "count": 6, "interval": 0.7, "delay": 0 }, { "enemy": "reine", "count": 1, "interval": 0.7, "delay": 0 }] },
       { "hp": 12, "groups": [{ "enemy": "theiere", "count": 10, "interval": 0.9, "delay": 0 }, { "enemy": "chaussette", "count": 10, "interval": 0.9, "delay": 0 }, { "enemy": "botte", "count": 6, "interval": 0.9, "delay": 0 }, { "enemy": "machoire", "count": 1, "interval": 0.9, "delay": 0 }] }
     ]
+  },
+  {
+    "id": "marche-gele", "theme": "foire",
+    "name": "Le marché gelé",
+    "story": "Gloutombre a mangé la hotte, mais pas les paquets. Ils pleuvent sur les étals, et certains ont des jambes.",
+    "prismes": 120,
+    "drops": [ { "id": "ourson", "weight": 30 }, { "id": "boule", "weight": 25 }, { "id": "bocal", "weight": 25 }, { "id": "colle", "weight": 20 } ],
+    "emblem": "ourson",
+    "mechanic": { "id": "paquets", "count": 2, "odds": { "amelioration": 3, "gravats": 3, "chaussette": 4 }, "back": 0.5, "tough": 4 },
+    "map": { "width": 12, "height": 8, "coreHp": 20, "startGravats": 210, "prepTime": 12, "earlyBonusPerSecond": 2, "sellRatio": 0.7, "path": [ [ 11, 6 ], [ 8, 6 ], [ 8, 4 ], [ 10, 4 ], [ 10, 1 ], [ 5, 1 ], [ 5, 6 ], [ 1, 6 ], [ 1, 2 ], [ 3, 2 ] ], "slots": [ [ 9, 3 ], [ 7, 3 ], [ 6, 2 ], [ 4, 3 ], [ 4, 5 ], [ 2, 5 ], [ 7, 5 ], [ 9, 5 ], [ 8, 2 ], [ 2, 3 ], [ 0, 3 ], [ 7, 0 ], [ 11, 3 ], [ 6, 7 ], [ 3, 0 ], [ 0, 7 ], [ 1, 0 ], [ 11, 0 ], [ 3, 4 ] ], "pedestal": 18 },
+    "waves": [
+      { "hp": 1, "groups": [{ "enemy": "ourson", "count": 6, "interval": 1.6, "delay": 0 }] },
+      { "hp": 1.35, "groups": [{ "enemy": "boule", "count": 7, "interval": 1.4, "delay": 0 }] },
+      { "hp": 1.75, "groups": [{ "enemy": "ourson", "count": 6, "interval": 1.4, "delay": 0 }, { "enemy": "bocal", "count": 4, "interval": 1.8, "delay": 2 }] },
+      { "hp": 2.3, "groups": [{ "enemy": "chaussette", "count": 22, "interval": 0.45, "delay": 0 }] },
+      { "hp": 3, "groups": [{ "enemy": "boule", "count": 8, "interval": 1.2, "delay": 0 }, { "enemy": "ourson", "count": 6, "interval": 1.4, "delay": 3 }] },
+      { "hp": 3.8, "groups": [{ "enemy": "bocal", "count": 12, "interval": 1, "delay": 0 }, { "enemy": "ours-foire", "count": 1, "interval": 1, "delay": 5 }] },
+      { "hp": 4.7, "special": "ruee", "groups": [{ "enemy": "ourson", "count": 15, "interval": 0.85, "delay": 0 }] },
+      { "hp": 5.7, "groups": [{ "enemy": "boule", "count": 14, "interval": 0.85, "delay": 0 }, { "enemy": "tempete", "count": 1, "interval": 1, "delay": 5 }] },
+      { "hp": 6.8, "groups": [{ "enemy": "chaussette", "count": 20, "interval": 0.5, "delay": 0 }, { "enemy": "bocal", "count": 9, "interval": 1.2, "delay": 2 }] },
+      { "hp": 8, "special": "cuirasse", "groups": [{ "enemy": "ourson", "count": 16, "interval": 0.8, "delay": 0 }, { "enemy": "ours-foire", "count": 1, "interval": 1, "delay": 5 }] },
+      { "hp": 9.3, "groups": [{ "enemy": "boule", "count": 14, "interval": 0.8, "delay": 0 }, { "enemy": "bocal", "count": 8, "interval": 1.2, "delay": 3 }, { "enemy": "aquarium", "count": 1, "interval": 1, "delay": 6 }] },
+      { "hp": 10.8, "groups": [{ "enemy": "ourson", "count": 12, "interval": 0.9, "delay": 0 }, { "enemy": "nez", "count": 1, "interval": 1, "delay": 7 }, { "enemy": "boule", "count": 10, "interval": 1.2, "delay": 10 }] }
+    ]
   }
 ]

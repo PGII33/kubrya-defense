@@ -1,7 +1,7 @@
 import { clockHaste, ringTolls } from "./countdown";
 import { fly, ignite, settleChains } from "./fireworks";
 import {
-  actMechanic, aimMechanic, copyMechanic, fallMechanic, greetMechanic, paceOf, parryMechanic, startMechanic, tickMechanic, turnMechanic,
+  actMechanic, aimMechanic, buyMechanic, copyMechanic, fallMechanic, greetMechanic, paceOf, parryMechanic, startMechanic, tickMechanic, turnMechanic,
 } from "./mechanics";
 import { nearestDistance, pathLength, pointAt } from "./path";
 import { RELIC } from "./relics";
@@ -348,6 +348,7 @@ function run(content: Content, state: GameState, command: Command) {
     state.purchases++;
     state.towers.push({ id, owner: seatOf(state), type: command.tower, slot: command.slot, level: 0, path: 0, cooldown: 0, harvest: 0, stun: 0, target: "premier", invested: cost, strikes: 0, prey: 0, grip: 0, noise: 0, guise: "" });
     state.events.push({ type: "pose", tower: id });
+    state.gravats += buyMechanic(content, state, state.towers.at(-1)!, cost);
     return;
   }
   const tower = state.towers.find((t) => t.id === command.id);
@@ -370,6 +371,7 @@ function run(content: Content, state: GameState, command: Command) {
     tower.invested += cost;
     tower.level++;
     state.events.push({ type: "amelioration", tower: tower.id });
+    state.gravats += buyMechanic(content, state, tower, cost);
   }
 }
 
