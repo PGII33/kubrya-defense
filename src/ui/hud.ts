@@ -3,6 +3,7 @@ import { CATALOG } from "../content";
 import { clockHaste, clockOf, litSlots, tollsOf, waveName, waveTitle } from "../core/countdown";
 import { floodOf, turnsAt, wayOf } from "../core/route";
 import { waveIncome } from "../core/rules";
+import { guideOf } from "./mechanics";
 import { AURA, powerText, SEAT_COLORS, statsOf } from "./labels";
 import { escape } from "./room";
 import { cardAt, tapCard } from "./placement";
@@ -38,6 +39,7 @@ export class Hud {
   private panel = document.querySelector<HTMLElement>("#panel")!;
   private relics = document.querySelector<HTMLElement>("#relics")!;
   private power = document.querySelector<HTMLElement>("#power")!;
+  private gestureBox = document.querySelector<HTMLElement>("#gesture")!;
   private tollBox = document.querySelector<HTMLElement>("#tolls")!;
   private rivalBox = document.querySelector<HTMLElement>("#rival")!;
   private matesBox = document.querySelector<HTMLElement>("#mates")!;
@@ -68,7 +70,7 @@ export class Hud {
       <button class="btn" data-do="pause" aria-label="Pause" title="Pause (P)" aria-keyshortcuts="P">${PAUSE}</button>`;
     this.power.title = "Pouvoir du gardien (E)";
     this.power.setAttribute("aria-keyshortcuts", "E");
-    for (const root of [this.top, this.panel, this.power]) root.addEventListener("click", (event) => this.click(event));
+    for (const root of [this.top, this.panel, this.power, this.gestureBox]) root.addEventListener("click", (event) => this.click(event));
     this.matesBox.addEventListener("click", (event) => {
       const button = (event.target as Element).closest<HTMLElement>("[data-seat]");
       if (button) actions.mate(Number(button.dataset.seat));
@@ -88,6 +90,9 @@ export class Hud {
     this.power.hidden = true;
     this.rivalBox.hidden = !content.duel;
     this.tollBox.hidden = true;
+    const button = guideOf(content)?.button;
+    this.gestureBox.hidden = !button;
+    Object.assign(this.gestureBox, { innerHTML: button?.html ?? "", title: button?.title ?? "" });
     this.matesBox.hidden = !content.seats;
     this.matesBox.parentElement!.classList.toggle("shared", !!content.seats);
     this.top.querySelector<HTMLElement>('[data-do="speed"]')!.hidden = !!content.duel;
@@ -120,6 +125,7 @@ export class Hud {
     else if (action === "close") this.actions.close();
     else if (action === "choose") this.actions.choose();
     else if (action === "power") this.actions.send({ type: "pouvoir" });
+    else if (action === "gesture") this.actions.send({ type: "mecanique" });
     else if (action === "raid") this.actions.send({ type: "envoyer", pack: button.dataset.pack! });
     else if (action === "launch") this.actions.send({ type: "lancerVague" });
     else if (action === "auto") {
@@ -137,6 +143,10 @@ export class Hud {
   /** Raccourci clavier : touche le bouton du panneau, avec ses refus et sa confirmation. */
   press(selector: string) {
     this.panel.querySelector<HTMLElement>(selector)?.click();
+  }
+  /** Raccourci du bouton de l'événement, s'il y en a un. */
+  gesture() {
+    if (!this.gestureBox.hidden) this.gestureBox.click();
   }
   /** Raccourci « Améliorer ». Entre deux branches, c'est au joueur de cliquer. */
   upgrade() {
@@ -197,6 +207,11 @@ export class Hud {
     rate.setAttribute("aria-pressed", String(speed > 1));
 
     this.gauge();
+    const why = guideOf(this.content)?.button?.update(this.gestureBox, this.content, state);
+    if (why !== undefined) {
+      this.disable(this.gestureBox, why !== null);
+      this.gestureBox.dataset.why = why ?? "";
+    }
     this.tolls();
     const relics = state.run?.relics ?? [];
     if (this.relics.childElementCount !== relics.length) this.relics.innerHTML = relics.map((id) => `<img src="${this.faces[`relique-${id}`]}" alt="" />`).join("");

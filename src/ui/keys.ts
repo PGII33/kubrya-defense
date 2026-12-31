@@ -1,9 +1,9 @@
-export type Shortcut = "echap" | "pause" | "pouvoir" | "lancer" | "vitesse" | "ameliorer" | "revendre" | { carte: number };
+export type Shortcut = "echap" | "pause" | "pouvoir" | "mecanique" | "lancer" | "vitesse" | "ameliorer" | "revendre" | { carte: number };
 
 /** Liste montrée dans les réglages. */
 export const SHORTCUTS: [keys: string, action: string][] = [
   ["Espace", "Lancer la vague"], ["V", "Changer la vitesse"], ["A", "Améliorer la tour choisie"], ["Suppr", "Revendre la tour choisie (deux fois)"],
-  ["1 à 5", "Choisir une tour, puis cliquer sur une dalle libre"], ["6", "Choisir le gardien"], ["E", "Pouvoir du gardien"], ["P", "Pause"], ["Échap", "Fermer, ou pause"],
+  ["1 à 5", "Choisir une tour, puis cliquer sur une dalle libre"], ["6", "Choisir le gardien"], ["E", "Pouvoir du gardien"], ["S", "Faire sauter la poêle (Chandeleur)"], ["P", "Pause"], ["Échap", "Fermer, ou pause"],
 ];
 
 interface Press { key: string; code: string; repeat: boolean; ctrlKey: boolean; altKey: boolean; metaKey: boolean }
@@ -18,5 +18,5 @@ export function shortcutOf(press: Press, { typing, sheet }: { typing: boolean; s
   if (digit) return { carte: Number(digit[1]) - 1 };
   if (press.code === "Space") return "lancer";
   if (press.key === "Delete") return "revendre";
-  return ({ p: "pause", e: "pouvoir", v: "vitesse", a: "ameliorer" } as const)[press.key.toLowerCase() as "p" | "e" | "v" | "a"] ?? null;
+  return ({ p: "pause", e: "pouvoir", s: "mecanique", v: "vitesse", a: "ameliorer" } as const)[press.key.toLowerCase() as "p" | "e" | "s" | "v" | "a"] ?? null;
 }

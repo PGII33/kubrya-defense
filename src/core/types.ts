@@ -1,5 +1,7 @@
+import type { MechanicState } from "./mechanics";
 import type { Route, Way } from "./route";
 import type { Faction, Nature, Rarity, Role } from "./rules";
+import type { Cook } from "./skillet";
 
 export type TargetMode = "premier" | "solide" | "proche";
 /** aura : aide les tours voisines. invocation : envoie des alliés sur le chemin. aucune : ne fait que récolter. nuage : blesse ce qui le traverse. lien : attache des ennemis entre eux. renvoi : fait repartir un ennemi du début. essaim : passe d'un ennemi vaincu au suivant. copie : attaque comme la plus forte tour voisine. attroupement : fait reculer les premiers vers le dernier du groupe. */
@@ -198,6 +200,8 @@ export interface MapDef {
    */
   detour?: { path: [number, number][]; look: "rayons" | "gare"; every?: number; plan?: Way[] };
   slots: [number, number][];
+  /** Cases creusées à hauteur du chemin, sans dalle ni décor : la place d'un grand objet, comme la poêle. */
+  hollow?: [number, number][];
   /** Bassins de dalles que le suc peut noyer, et vague par vague ceux qui se remplissent : 1 le premier, 2 le deuxième, 4 le troisième, à additionner. */
   flood?: { pools: number[][]; plan: number[] };
   /** Numéro de la dalle réservée au gardien, la première s'il y en a plusieurs. */
@@ -387,6 +391,10 @@ export type GameEvent =
   | { type: "bouquet"; x: number; y: number; links: number; gain: number }
   /** La cloche sonne. toll : numéro du coup. gulp : elle avale au passage. */
   | { type: "coup"; x: number; y: number; toll: number; gulp: boolean }
+  /** La cuisson de la poêle change d'état, la crêpe oubliée part à la poubelle, ou tout saute. from : là où ils étaient. */
+  | { type: "cuisson"; cook: Cook }
+  | { type: "poubelle" }
+  | { type: "saute"; cook: Cook; moved: { id: number; from: { x: number; y: number } }[] }
   /** Un ennemi est avalé ; by : par une tour ou par un boss. */
   | { type: "avale"; x: number; y: number; by: "tour" | "boss" }
   /** Une liane attache ces ennemis. */
@@ -463,6 +471,8 @@ export interface GameState {
   /** Temps restant où toutes les tours attaquent plus vite, et de combien. */
   frenzyTicks: number; frenzy: number;
   spawnQueue: { at: number; enemy: string; hp: number }[];
+  /** Mémoire de la mécanique d'un niveau d'événement (src/core/mechanics.ts). Null ailleurs. */
+  mechanic: MechanicState | null;
   /** Ce qui s'est passé pendant le dernier pas, pour l'affichage. */
   events: GameEvent[];
 }
@@ -475,6 +485,8 @@ export type Command =
   | { type: "lancerVague" }
   /** Déclenche le pouvoir du gardien. */
   | { type: "pouvoir" }
+  /** Le bouton d'un niveau d'événement : fait sauter ce qui est dans la poêle. */
+  | { type: "mecanique" }
   /** Coop : donne des Gravats, ou vote pour une relique ou un thème. */
   | { type: "donner"; to: number; amount: number }
   | { type: "voter"; id: string }

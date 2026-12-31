@@ -20,6 +20,7 @@ import { bonusText, FACTION, hint, powerText, RARITY, ROLE, statsOf, strongAgain
 import { playEvolution, playSummon } from "./ceremony";
 import { showBackup } from "./backup";
 import { boardSlot, fillBoard } from "./board";
+import { guideOf } from "./mechanics";
 import { seasonCards, seasonNote, seasonReward, vowsHtml } from "./event";
 import { isOnline } from "../online";
 import { showAccount, type AccountActions } from "./account";
@@ -366,6 +367,7 @@ export class Menu {
       ${level.map.detour ? `<div class="power">${level.map.detour.look === "gare" ? "<h2>Tableau des départs</h2><p>Deux entrées. Avant chaque vague, le tableau annonce la voie 1, la voie 2, ou les deux à la fois. Les barrières ferment celle qui ne sert pas.</p>" : `<h2>Rayonnages coulissants</h2><p>Deux chemins. Ils changent toutes les ${level.map.detour.every} vagues, et tu le vois venir. Pose tes tours là où elles couvrent les deux.</p>`}</div>` : ""}
       ${level.map.flood ? `<div class="power"><h2>Le suc monte</h2><p>À certaines vagues, il noie des dalles jusqu'à la fin de la vague. Il affleure avant de monter, et le panneau l'annonce. Une tour noyée s'arrête, mais n'est jamais perdue.</p></div>` : ""}
       ${clockOf(level) ? `<div class="power"><h2>L'aiguille</h2><p>Les vagues se comptent à l'envers. À la vague 5, l'aiguille montre 5\u00a0h : les tours posées à 4\u00a0h, 5\u00a0h et 6\u00a0h attaquent ${Math.round(clockOf(level)!.haste * 100)} % plus vite. À minuit, ce sont tes dégâts qui la font tourner.</p></div>` : ""}
+      ${guideOf(level) ? `<div class="power"><h2>${guideOf(level)!.title}</h2><p>${guideOf(level)!.text}</p></div>` : ""}
       ${vowsHtml(this.catalog, this.faces, this.profile, level, this.vows)}${this.threats(level)}<h2>Ennemis</h2><ul class="foe-list">${foes}</ul>
       <h2>Butin d'une victoire</h2><p class="note">${season ? seasonReward(season, level, this.profile) : `${level.prismes} Prismes et un de ces butins.${level.id in this.profile.cleared ? "" : " Première victoire : 100 Prismes et 1 Colle de plus."}`}</p><ul class="drops">${drops}</ul>${gift}
       <h2>Ton équipe</h2><div class="team-line">${membersOf(this.profile).map((id) => `<img src="${this.face(id)}" alt="${this.catalog.towers[id]!.short}" />`).join("")}</div>

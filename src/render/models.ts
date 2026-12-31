@@ -1,5 +1,6 @@
 import { apparences } from "./apparences";
 import { AIGUILLE, CLOCHE, PORTIQUE } from "./cadran";
+import { CREPE, POELE } from "./poele";
 import { ball, bakeModel, type VoxelBox, type VoxelModel } from "./voxel";
 
 // Les modèles regardent vers +z.
@@ -830,6 +831,8 @@ export const MODELS: Record<string, VoxelModel> = {
   "luette-portique": bakeModel(PORTIQUE, 0.056),
   "luette-cloche": bakeModel(CLOCHE, 0.056),
   aiguille: bakeModel(AIGUILLE, 0.1),
+  poele: bakeModel(POELE, 0.125),
+  crepe: bakeModel(CREPE, 0.125),
   suc: bakeModel(SUC, 0.125),
   chef: bakeModel(CHEF, 0.048),
   "grand-chef": bakeModel(CHEF, 0.074),

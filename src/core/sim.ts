@@ -1,5 +1,6 @@
 import { clockHaste, ringTolls } from "./countdown";
 import { fly, ignite, settleChains } from "./fireworks";
+import { actMechanic, copyMechanic, paceOf, startMechanic, tickMechanic } from "./mechanics";
 import { nearestDistance, pathLength, pointAt } from "./path";
 import { RELIC } from "./relics";
 import { nextRandom } from "./rng";
@@ -58,7 +59,7 @@ export function createGame(content: Content, team: TeamMember[], seed: number, a
     auto, run: null, coop: null, duel: null,
     tick: 0, rng: seed | 0, phase: "preparation", team, wave: 0, prepTicks: -1,
     gravats: content.map.startGravats, coreHp: content.map.coreHp, kills: 0, nextId: 1, purchases: 0,
-    towers: [], enemies: [], projectiles: [], allies: [], tides: [], clouds: [], swarms: [], rockets: [], chains: [], gauge: 0, frenzyTicks: 0, frenzy: 0, spawnQueue: [], events: [],
+    towers: [], enemies: [], projectiles: [], allies: [], tides: [], clouds: [], swarms: [], rockets: [], chains: [], gauge: 0, frenzyTicks: 0, frenzy: 0, spawnQueue: [], mechanic: startMechanic(content), events: [],
   };
 }
 
@@ -230,6 +231,7 @@ export function step(content: Content, previous: GameState, commands: Command[] 
   runCountdowns(content, state);
   changePhases(content, state);
   ringTolls(content, state);
+  tickMechanic(content, state);
   collectDefeated(content, state);
   if (state.phase === "vague" && !state.enemies.length && !state.spawnQueue.length && !state.rockets.length) {
     state.projectiles = [];
@@ -264,6 +266,7 @@ function copy(state: GameState): GameState {
     rockets: state.rockets.map((r) => ({ ...r })),
     chains: state.chains.map((c) => ({ ...c })),
     spawnQueue: [...state.spawnQueue],
+    mechanic: copyMechanic(state.mechanic),
     events: [],
   };
 }
@@ -310,6 +313,10 @@ function run(content: Content, state: GameState, command: Command) {
   }
   if (command.type === "pouvoir") {
     if (canUsePower(content, state)) unleash(content, state);
+    return;
+  }
+  if (command.type === "mecanique") {
+    actMechanic(content, state);
     return;
   }
   if (command.type === "envoyer") {
@@ -472,7 +479,7 @@ function moveEnemies(content: Content, state: GameState) {
       continue;
     }
     const rage = def.rage && enemy.hp <= enemy.maxHp / 2 ? def.rage : 1;
-    enemy.dist += def.speed * rage * (1 + (pushed.get(enemy.id) ?? 0)) * (1 - enemy.slow * (1 - def.slowResist)) * DT;
+    enemy.dist += def.speed * rage * paceOf(content, state, enemy) * (1 + (pushed.get(enemy.id) ?? 0)) * (1 - enemy.slow * (1 - def.slowResist)) * DT;
     if (def.boss) runBoss(content, state, enemy);
     if (def.jab) jab(content, state, enemy, def.jab);
     const spit = bossOf(content, enemy)?.spit ?? def.spit;
